@@ -78,7 +78,7 @@ export class Missions {
     if (d.intro && G.director) G.director.play(d.intro, { onDone: begin }); else begin();
   }
   pass(reward, text) {
-    const G = this.G; const d = this.active.def; this.done.add(d.id); this.active.cleanup?.(); this.active = null;
+    const G = this.G; const d = this.active.def; this.done.add(d.id); this.active.cleanup?.(); this.active = null; G.duo?.onMission();
     G.cash += reward; G.audio.passed(); G.hud.big('MISSION PASSED', `${text || d.title}  ·  +$${reward.toLocaleString()}`, '#ffc145', 5);
     G.hud.objective(''); G.waypoint = null; G.persist();
     if (d.outro && G.director) setTimeout(() => { if (!G.director.active) G.director.play(d.outro, { onDone: () => { if (d.id === 'dorado') G.hud.big('CARAVAGGIO', 'The end. For now. Solana is still yours to roam.', '#ff4f8b', 8); } }); }, 4500);

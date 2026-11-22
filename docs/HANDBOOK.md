@@ -93,6 +93,17 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 - **Bus Line 1:** wait at a 🚌 stop. When the bus pulls in, press **E** to board ($3); press **E** at any later stop to get off.
 - **Opening hours:** cafés 06:00 to 24:00, Hopper's Diner 24 hours, bars 16:00 to 04:00, Galleria Solana 10:00 to 22:00, Thread Haus 10:00 to 21:00, the gym 05:00 to 23:00, fuel 24 hours.
 
+## Life in v5.1
+- **Solana Link (light rail):** stations sit at the Ocean Drive and Palmira Key ends of the beach viaduct. Walk to the stair base (🚆 on the map), press E to board for $2 when the tram is docked. Press E at the far station to step off. The prompt shows the next arrival.
+- **Trunk (B):** stand at the back of the last car you drove and press B to stash or take the SMG. While it's in the trunk you can't draw it on foot. Carrying it openly counts as brandishing and witnesses call it in.
+- **Turn signals and hazards:** traffic signals before turns. A car you hit puts its hazards on and the driver leans on the horn a moment later. Stopping in a lane makes the cars behind you honk.
+- **Skid marks:** hard braking, the handbrake and sideways slides leave marks that fade slowly.
+- **Duo trust:** shown on the pause screen with its tier (Ride or die, Solid, Strained, Breaking). Finishing a mission adds 4. Getting wasted or busted costs 4. Killing someone near your partner costs 3. At 75 or higher, your partner adds $150 to every payout.
+- **Hangouts (key 7):** near a café, buy coffee together for $12 (+5 trust). On the beach between about 5:20 pm and 7:50 pm, watch the sunset (+7). Hangouts need a four-minute break between them. Your partner also texts you now and then.
+- **Street vendors:** coffee ($3), empanadas ($4) and coconut water ($5) on Ocean Drive (☕ on the map). Food counts toward your body like a café meal.
+- **Buskers:** walk up and press E to tip $5. Bench sitters and crowds react when something happens nearby.
+- **Graphics card banner:** if a yellow banner says the browser is drawing without your graphics card, turn on hardware acceleration in the browser settings, restart it, and set the browser to High performance in Windows Settings → Display → Graphics.
+
 ## Pets
 Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds.
 - **Pet (E)** when you're close. Every pat builds **bond**, shown as hearts.

@@ -10,6 +10,7 @@ import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
 import { Vehicle, FX, registerCar, ASSET_FOR, REFLECT } from './vehicles.js';
 import { Life } from './life.js';
+import { Life2 } from './life2.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { prepareCharacters, Character, registerPed } from './characters.js';
@@ -77,6 +78,16 @@ const QUALITY = {
   low: { pr: Math.min(devicePixelRatio, 1) * 0.75, shadow: 1024, traffic: 16, peds: 14, bloom: false },
 };
 let qName = save.quality || 'high';
+// Detect software WebGL (GPU acceleration off): drop to the lightest settings and tell the player how to fix it
+const SOFT_GPU = (() => { try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); const r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; return /swiftshader|basic render|llvmpipe|software/i.test(r) ? r : null; } catch (e) { return null; } })();
+if (SOFT_GPU) { QUALITY.low.pr = 0.55; if (!save.quality) qName = 'low'; }
+function softGpuBanner() {
+  if (!SOFT_GPU || document.getElementById('gpuwarn')) return;
+  const d = document.createElement('div'); d.id = 'gpuwarn';
+  d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);max-width:640px;background:rgba(17,19,23,.94);color:#fff;font:500 13px/1.45 Inter,sans-serif;padding:12px 16px;border-radius:10px;border-left:4px solid #ffc145;z-index:50;box-shadow:0 8px 30px #0008';
+  d.innerHTML = '<b>Your browser is drawing the game without your graphics card</b> (software renderer). Turn on <b>Settings → System → Use graphics acceleration when available</b>, restart the browser, and in Windows <b>Settings → Display → Graphics</b> set the browser to <b>High performance</b>. Running on the lightest settings until then. <span style="cursor:pointer;opacity:.7;margin-left:6px" onclick="this.parentNode.remove()">✕</span>';
+  document.body.appendChild(d);
+}
 function applyQuality() {
   const q = QUALITY[qName]; G.quality = q;
   renderer.setPixelRatio(q.pr); composer.setPixelRatio(q.pr); resize();
@@ -168,11 +179,11 @@ function init() {
   rafa.attachWeapon('pistol'); frida.attachWeapon('pistol');
   G.missions = new Missions(G); G.feed = new Feed(G);
   G.weather = new Weather(scene); G.director = new Director(G); G.tutorial = new Tutorial(G);
-  G.animals = new Animals(G); G.activities = new Activities(G); G.quests = new Quests(G); G.life = new Life(G);
-  { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); return r; }; }
+  G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
+  { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
   G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
-  G.phoneOpen = () => phoneOpen; G._test = { enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
+  G.phoneOpen = () => phoneOpen; G.setWeapon = setWeapon; G._test = { enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
   // speedboats: Palmira Key marina + Solana Beach
   for (const [x, z, h, kind] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2], [868, 60, Math.PI / 2, 'jetski'], [868, 70, Math.PI / 2, 'jetski'], [1405, 52, 0, 'jetski'], [1520, 470, Math.PI / 2, 'jetski']]) { const b = new Vehicle(kind || 'tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }
   // POI markers
@@ -286,7 +297,7 @@ G.exitCar = (quiet) => exitCar(quiet);
 let shootCD = 0, lock = null, robbing = null, shopOpen = null;
 const WEAPONS = { fists: { dmg: 34, rate: 0.45 }, pistol: { dmg: 38, rate: 0.26, spread: 0.008 }, smg: { dmg: 20, rate: 0.085, spread: 0.022, auto: true } };
 function cycleWeapon(d) { const order = ['fists', 'pistol', 'smg']; setWeapon(order[(order.indexOf(G.weapon) + d + 3) % 3]); }
-function setWeapon(w) { G.weapon = w; G.playerChar().attachWeapon(w); G.audio.click(); }
+function setWeapon(w) { if (w === 'smg' && G.save.carry && !G.save.carry.smg && !G.inCar()) { G.hud.note('Your SMG is in the trunk of your car. Open it with B.'); return; } G.weapon = w; G.playerChar().attachWeapon(w); G.audio.click(); }
 
 function nearestVehicle(p, r) { let best = null, bd = 99; for (const v of G.vehicles) { const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z) - (v.m.boat ? 1.5 : 0); if (d < r && d < bd && v.health > 0 && !v.flooded) { bd = d; best = v; } } return best; }
 
@@ -494,7 +505,7 @@ function vehicleCollisions(dt) {
         const rv = (B.vel.x - A.vel.x) * nx + (B.vel.y - A.vel.y) * nz;
         if (rv < 0) {
           const imp = -rv * 1.3; if (!kA) { A.vel.x -= nx * imp * mB / tot; A.vel.y -= nz * imp * mB / tot; } if (!kB) { B.vel.x += nx * imp * mA / tot; B.vel.y += nz * imp * mA / tot; }
-          if (-rv > 3) { A.damage(rv * rv * 0.9); B.damage(rv * rv * 0.9); if (A === G.inCar() || B === G.inCar()) { G.life?.onCrash(-rv * 2.4, A.pos); G.audio.crash(-rv / 14); G.shake = Math.min(1, -rv / 14); const other = A === G.inCar() ? B : A; if (other.m.police && G.wanted.level === 0) G.wanted.crime('copAssault', G.playerPos()); } }
+          if (-rv > 3) { A.damage(rv * rv * 0.9); B.damage(rv * rv * 0.9); if (A === G.inCar() || B === G.inCar()) { G.life?.onCrash(-rv * 2.4, A.pos); if (-rv > 6) G.life2?.ambient.onEvent(A.pos.x, A.pos.z); { const o = A === G.inCar() ? B : A; if (o.mode === 'ai' || o.mode === 'loose') { o.hazard = true; setTimeout(() => G.audio.horn(), 700); } } G.audio.crash(-rv / 14); G.shake = Math.min(1, -rv / 14); const other = A === G.inCar() ? B : A; if (other.m.police && G.wanted.level === 0) G.wanted.crime('copAssault', G.playerPos()); } }
           if (-rv > 4) { if (kA) { G.npcs.loosen(A); A.vel.set(-nx * -rv * 0.4, -nz * -rv * 0.4); } if (kB) { G.npcs.loosen(B); B.vel.set(nx * -rv * 0.4, nz * -rv * 0.4); } }
         }
       }
@@ -572,10 +583,10 @@ function cancelRob() { if (robbing) { if (robbing.t > 0.2 && !robbing.alarm) { G
 // ---------------- death / busted ----------------
 let deadT = 0, deadKind = null;
 function wasted() {
-  if (deadKind) return; const ch = G.playerChar(); ch.health = 0; deadKind = 'wasted'; deadT = 0; if (!G.inCar()) ch.die(); G.audio.wasted();
+  if (deadKind) return; G.duo?.onDown(); const ch = G.playerChar(); ch.health = 0; deadKind = 'wasted'; deadT = 0; if (!G.inCar()) ch.die(); G.audio.wasted();
   G.hud.big('WASTED', '', '#d61f1f', 5); G.missions.fail('You died.'); G.quests.fail('You died.');
 }
-function busted() { if (deadKind) return; deadKind = 'busted'; deadT = 0; G.audio.wasted(); G.hud.big('BUSTED', '', '#ffffff', 5); G.missions.fail('You got arrested.'); G.quests.fail('You got arrested.'); }
+function busted() { if (deadKind) return; G.duo?.onDown(); deadKind = 'busted'; deadT = 0; G.audio.wasted(); G.hud.big('BUSTED', '', '#ffffff', 5); G.missions.fail('You got arrested.'); G.quests.fail('You got arrested.'); }
 function respawn() {
   const P = G.player(), ch = P.ch; const kind = deadKind; deadKind = null;
   const poi = G.world.pois.find(p => p.type === (kind === 'busted' ? 'police' : 'hospital'));
@@ -631,7 +642,7 @@ function updateCamera(rdt) {
   const v = G.inCar() || G.riding, ch = G.playerChar();
   let dist, fov = 62, right = 0;
   if (v) {
-    camTarget.set(v.pos.x, 1.3 + v.m.L * 0.08, v.pos.z);
+    camTarget.set(v.pos.x, 1.3 + v.m.L * 0.08 + (v.pos.y || 0), v.pos.z);
     if (G.t - lastMouseT > 1.4) { const want = Math.abs(v.speed) > 1 || true ? (v.speed < -2 ? v.heading + Math.PI : v.heading) : G.camYaw; G.camYaw = lerpAngle(G.camYaw, want, 1 - Math.exp(-2.6 * rdt)); G.camPitch = lerp(G.camPitch, 0.16, 1 - Math.exp(-2 * rdt)); }
     dist = 5.4 + v.m.L * 0.45; fov = 62 + clamp(Math.abs(v.speed), 0, 55) * 0.32;
   } else {
@@ -726,7 +737,7 @@ function loop(now) {
     const aHelp = inCine ? null : G.animals.update(dt);
     const qHelp = inCine ? null : G.quests.update(dt);
     const actHelp = inCine ? null : G.activities.update(dt);
-    if (!inCine) G.life.update(dt); const lHelp = inCine ? null : G.life.help;
+    if (!inCine) G.life.update(dt); const lHelp = inCine ? null : (G.life2.update(dt) || G.life.help);
     help = inCine ? null : (lHelp || G.missions.update(dt) || qHelp || aHelp || actHelp || interactions(dt));
     if (!help && !G.inCar() && !lock) { const v = nearestVehicle(G.playerChar().pos, 4.6); if (v) help = v.mode === 'ai' || (v.driver && v.mode !== 'player') ? `Press <b>F</b> to carjack the ${v.m.name}.` : v.locked && v.mode === 'parked' && v.role !== 'free' && v.role !== 'player' ? `Press <b>F</b> to break into the ${v.m.name}.` : `Press <b>F</b> to drive the ${v.m.name}.`; }
     G.feed.update(dt);

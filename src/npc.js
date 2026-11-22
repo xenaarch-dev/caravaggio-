@@ -79,7 +79,7 @@ export class NPCs {
     for (const o of this.G.vehicles) {
       if (o === v) continue; const rx = o.pos.x - px, rz = o.pos.z - pz; if (Math.abs(rx) > 18 || Math.abs(rz) > 18) continue;
       const ahead = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
-      if (ahead > 0 && ahead < 15 && lat < 2.6) target = Math.min(target, Math.max(0, (ahead - 5.5) * 1.3));
+      if (ahead > 0 && ahead < 15 && lat < 2.6) { target = Math.min(target, Math.max(0, (ahead - 5.5) * 1.3)); if (o === this.G.inCar() && Math.abs(o.speed) < 0.5 && ahead < 11) { ai.stuckT = (ai.stuckT || 0) + dt; if (ai.stuckT > 2.5 && (ai.honkT -= dt) < 0) { ai.honkT = rand(2.5, 4.5); if (Math.hypot(rx, rz) < 40) this.G.audio.horn(); } } else ai.stuckT = 0; }
     }
     const pl = this.G.playerChar();
     if (!this.G.inCar() && pl && !pl.dead) {
@@ -88,6 +88,14 @@ export class NPCs {
     }
     for (const p of this.peds) { if (p.ch.dead) continue; const rx = p.ch.pos.x - px, rz = p.ch.pos.z - pz; if (Math.abs(rx) > 10 || Math.abs(rz) > 10) continue; const ahead = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx); if (ahead > 0 && ahead < 8 && lat < 1.8) target = Math.min(target, Math.max(0, (ahead - 3) * 1.5)); }
     // intersection reservation
+    // v5.1: decide the next turn ~30 m early so indicators blink before the junction
+    if (!ai.turn && ai.plan === undefined && ai.s >= S - 32) {
+      const bi0 = ai.i + DV[ai.d][0], bj0 = ai.j + DV[ai.d][1];
+      const o0 = [ai.d, (ai.d + 1) % 4, (ai.d + 3) % 4].filter(nd => validNode(bi0 + DV[nd][0], bj0 + DV[nd][1]));
+      ai.plan = o0.length ? (Math.random() < 0.55 && o0.includes(ai.d) ? ai.d : pick(o0)) : (ai.d + 2) % 4;
+    }
+    { const nd = ai.turn ? ai.turn.nd : ai.plan; const r = rightOf(ai.d);
+      v.signal = nd === undefined || nd === ai.d ? null : (DV[nd][0] === r[0] && DV[nd][1] === r[1] ? 'R' : 'L'); }
     if (!ai.turn && ai.s >= S - 9.5) {
       const bi = ai.i + DV[ai.d][0], bj = ai.j + DV[ai.d][1]; const key = bi * N + bj; const holder = this.nodeBusy.get(key);
       const red = this.G.world.lightState && this.G.world.lightState(ai.d % 2 === 0 ? 'ew' : 'ns') !== 'g' && !v.mission;
@@ -95,7 +103,7 @@ export class NPCs {
       else {
         this.nodeBusy.set(key, v);
         const opts = [ai.d, (ai.d + 1) % 4, (ai.d + 3) % 4].filter(nd => validNode(bi + DV[nd][0], bj + DV[nd][1]));
-        let nd = opts.length ? (Math.random() < 0.55 && opts.includes(ai.d) ? ai.d : pick(opts)) : (ai.d + 2) % 4;
+        let nd = ai.plan !== undefined && (opts.includes(ai.plan) || !opts.length) ? ai.plan : opts.length ? (Math.random() < 0.55 && opts.includes(ai.d) ? ai.d : pick(opts)) : (ai.d + 2) % 4; ai.plan = undefined;
         const P0 = lanePoint(ai.i, ai.j, ai.d, S - 9.5, V2()), P2 = lanePoint(bi, bj, nd, 9.5, V2());
         let P1;
         if (nd === ai.d) P1 = V2((P0.x + P2.x) / 2, (P0.z + P2.z) / 2);

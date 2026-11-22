@@ -119,6 +119,7 @@ export function buildProps(scene, world) {
     const r = rng(); const item = { x, z, ang: vert ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : (side > 0 ? Math.PI : 0) };
     if (r < 0.3) hyd.push(item); else if (r < 0.65) bins.push(item); else benches.push(item);
   }
+  world.benches = benches;
   inst(scene, mergeGeometries([new THREE.CylinderGeometry(0.16, 0.2, 0.75, 8).translate(0, 0.37, 0), new THREE.SphereGeometry(0.17, 8, 6).translate(0, 0.78, 0), new THREE.CylinderGeometry(0.06, 0.06, 0.5, 6).rotateZ(Math.PI / 2).translate(0, 0.5, 0)]), new THREE.MeshStandardMaterial({ color: 0xc8261e, roughness: 0.5 }), hyd, (h, m) => m.compose(v3.set(h.x, 0, h.z), q.identity(), s3.set(1, 1, 1)));
   inst(scene, new THREE.CylinderGeometry(0.32, 0.28, 0.95, 10).translate(0, 0.47, 0), new THREE.MeshStandardMaterial({ color: 0x1f5a3a, roughness: 0.6 }), bins, (h, m) => m.compose(v3.set(h.x, 0, h.z), q.identity(), s3.set(1, 1, 1)));
   inst(scene, mergeGeometries([new THREE.BoxGeometry(1.8, 0.08, 0.5).translate(0, 0.45, 0), new THREE.BoxGeometry(1.8, 0.45, 0.06).translate(0, 0.75, 0.22), new THREE.BoxGeometry(0.08, 0.45, 0.5).translate(-0.8, 0.22, 0), new THREE.BoxGeometry(0.08, 0.45, 0.5).translate(0.8, 0.22, 0)]), new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.85 }), benches, (h, m) => m.compose(v3.set(h.x, 0, h.z), q.setFromAxisAngle(Y, h.ang), s3.set(1, 1, 1)));

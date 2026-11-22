@@ -6,6 +6,15 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v5.1
+The pass that fills in what v5 left out and adds street-level detail:
+- **Solana Link light rail:** an elevated two-car tram on a viaduct along the beach between Ocean Drive and Palmira Key. Stairs at each station, $2 with E, ride on the deck and press E to get off at the far end.
+- **Trunk storage:** the SMG lives in the trunk of your last car. Press B at the rear to stash or take it. Walk around with it out and people report a brandished weapon.
+- **Duo trust:** Frida and Rafa's trust is a 0 to 100 meter shown in the pause menu. Missions and hangouts raise it, getting downed or killing near your partner lowers it. Hangouts (press 7 near a café, or on the beach at sunset) build it fastest. High trust pays a bonus after every job.
+- **Street life:** coffee, empanada and coconut carts on Ocean Drive, buskers you can tip, locals who sit on benches, and crowds that turn to stare (and film) after a gunshot or a wreck.
+- **Traffic detail:** turn signals before every turn, hazards after a crash, honks when you block a lane, and tire marks that stay on the asphalt after hard braking and drifts.
+- **Software rendering check:** if the browser is drawing without the graphics card, the game drops to its lightest settings and shows how to turn acceleration on.
+
 ## What's new in v5
 Built from what GTA 6 players praised at launch (see the v5 spec):
 - **Fuel and engine health:** gauges while driving, six Solana Fuel stations (hold E at the pump), cars that run dry, crash damage that bends steering, cuts power and causes stalls, and smoke from wrecked engines.

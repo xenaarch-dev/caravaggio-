@@ -222,6 +222,7 @@ export class Life {
   updateRiding(dt) {
     const G = this.G, pc = G.playerChar();
     if (G.riding) {
+      if (G.riding.kind === 'tram') return;
       const v = G.riding; pc.pos.copy(v.pos); pc.root.visible = false;
       if (v.bus.wait > 0 && v.bus.atStop >= 0) { this.help = `<b>Bus Line 1</b> · Stop ${v.bus.atStop + 1}<br>Press <b>E</b> to get off`; if (G.keysOnce.has('KeyE')) this.alight(); }
       else this.help = `<b>Bus Line 1</b> · Next stop ${(this.wp[v.bus.wi].stop ?? '') === '' ? '' : this.wp[v.bus.wi].stop + 1}`;

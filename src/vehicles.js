@@ -277,6 +277,12 @@ export class Vehicle {
       const t = new THREE.Mesh(tg, this.tailMat); t.position.set(sx * (W / 2 - 0.34), ly + 0.12, -L / 2 + 0.02); t.rotation.y = Math.PI; this.visual.add(t); this.assetTails.push(t);
     }
     const wr = Object.values(meta.wheels || {})[0]?.r; this.wheelR = wr || this.m.wheelR;
+    // v5.1 indicators: amber lamps at all four corners, blink at ~1.5 Hz when signalling
+    if (!this.indMat) { this.indMatL = new THREE.MeshBasicMaterial({ color: 0x331a00, toneMapped: false }); this.indMatR = new THREE.MeshBasicMaterial({ color: 0x331a00, toneMapped: false }); }
+    const ig = new THREE.PlaneGeometry(0.13, 0.09);
+    for (const [sx, mat] of [[1, this.indMatL], [-1, this.indMatR]]) for (const fz of [1, -1]) {
+      const m2 = new THREE.Mesh(ig, mat); m2.position.set(sx * (W / 2 - 0.12), ly - 0.02, fz * (L / 2 - 0.03)); if (fz < 0) m2.rotation.y = Math.PI; this.visual.add(m2);
+    }
     if (m.police && this.lightbarR) {
       const lb1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.11, 0.24), this.lightbarR), lb2 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.11, 0.24), this.lightbarB);
       lb1.position.set(-0.3, H - 0.02, -0.15); lb2.position.set(0.3, H - 0.02, -0.15); this.visual.add(lb1, lb2);
@@ -297,6 +303,9 @@ export class Vehicle {
     const on = night > 0.3 || this.lights;
     this.headMat.color.setScalar(on ? 4 : 0.6);
     this.tailMat.color.setRGB(braking ? 5 : on ? 1.6 : 0.5, 0.05, 0.05);
+    if (this.indMatL) { const on = this.blinkT = ((this.blinkT || 0) + dt) % 0.66, lit = on < 0.36, hz = this.hazard;
+      this.indMatL.color.setHex((this.signal === 'L' || hz) && lit ? 0xffa21a : 0x2a1500); this.indMatR.color.setHex((this.signal === 'R' || hz) && lit ? 0xffa21a : 0x2a1500);
+      if (lit && this.indMatL.color.r > 0.5) this.indMatL.color.multiplyScalar(3); if (lit && this.indMatR.color.r > 0.5) this.indMatR.color.multiplyScalar(3); }
     if (this.assetHeads) { for (const h of this.assetHeads) h.visible = on; for (const t of this.assetTails) t.visible = on || braking; }
     if (this.health < 300) this.paint.color.lerp(new THREE.Color(0x222222), 0.002);
   }
