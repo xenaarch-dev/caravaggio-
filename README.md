@@ -14,12 +14,14 @@ The pass that fills in what v5 left out and adds street-level detail:
 - **Street life:** coffee, empanada and coconut carts on Ocean Drive, buskers you can tip, locals who sit on benches, and crowds that turn to stare (and film) after a gunshot or a wreck.
 - **Traffic detail:** turn signals before every turn, hazards after a crash, honks when you block a lane, and tire marks that stay on the asphalt after hard braking and drifts.
 - **Software rendering check:** if the browser is drawing without the graphics card, the game drops to its lightest settings and shows how to turn acceleration on.
+- **Faster on real GPUs:** palms, lamps, signs and other repeated props are split into map tiles, so the game only draws what the camera can see. Small props fade out past a draw distance, and reflections refresh one side at a time. Graphics now cycles Low, High and Ultra (Ultra adds ambient occlusion).
+- **Tuning from play:** sprinting no longer uses stamina, health refills fully a few seconds after you stop taking damage, and a full day now lasts 48 real minutes instead of 12.
 
 ## What's new in v5
 Built from what GTA 6 players praised at launch (see the v5 spec):
 - **Fuel and engine health:** gauges while driving, six Solana Fuel stations (hold E at the pump), cars that run dry, crash damage that bends steering, cuts power and causes stalls, and smoke from wrecked engines.
 - **Three lock tiers:** hotwire economy cars (hold F), slim jim mid-range cars, key cloner sequence for luxury cars. Two fails trip the alarm.
-- **Body and stamina:** meals add weight, the gym adds muscle (and it fades without training), both visible on Frida and Rafa. A stamina bar limits sprinting.
+- **Body and stamina:** meals add weight, the gym adds muscle (and it fades without training), both visible on Frida and Rafa. (Stamina was removed in v5.1.)
 - **Wound vs kill:** leg shots and fists incapacitate instead of killing. The Criminal Profile is now Professional, Hardened or Irredeemable, and Irredeemable never gets a soft police response.
 - **Bus Line 1:** three buses loop downtown with marked stops. Board for $3 with E, get off at any stop.
 - **Living city:** cafés, the mall, Thread Haus and the gym keep real opening hours. Crimes, wrecks and long chases show up on Glimpse and in radio bulletins.

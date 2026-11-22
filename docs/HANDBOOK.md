@@ -87,8 +87,9 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 - **Fuel:** watch the FUEL bar while driving. Stop under a Solana Fuel canopy (⛽ on the map) and hold **E** to refuel for cash. At 0 the engine cuts out.
 - **Engine:** the ENGINE bar drops in crashes. Below 60% the car pulls to one side and loses speed; below 30% it smokes and stalls. A respray shop fixes it.
 - **Stealing cars:** press **F** at a locked car. Economy cars: keep holding **F** to hotwire. Mid-range: slim jim, press **F** in the green. Luxury: key cloner, type the arrow sequence before the timer runs out. Two fails trip the alarm. **E** always smashes the window.
-- **Body:** sit-down meals add weight, gym sessions add muscle. Heavier means slower and less stamina; stronger means more of both. Muscle slowly fades without training.
-- **Stamina:** sprinting drains the bar under the screen. When it's empty you can only jog.
+- **Body:** sit-down meals add weight, gym sessions add muscle. Heavier means a bit slower; stronger means a bit faster. Muscle slowly fades without training.
+- **Sprinting:** hold Shift as long as you like. There's no stamina limit.
+- **Health:** after about five seconds without taking damage, health refills to full.
 - **Non-lethal:** shoot the legs or use fists to take people down without killing them. Your Criminal Profile (Professional, Hardened, Irredeemable) decides how hard police come at you, and Irredeemable is permanent.
 - **Bus Line 1:** wait at a 🚌 stop. When the bus pulls in, press **E** to board ($3); press **E** at any later stop to get off.
 - **Opening hours:** cafés 06:00 to 24:00, Hopper's Diner 24 hours, bars 16:00 to 04:00, Galleria Solana 10:00 to 22:00, Thread Haus 10:00 to 21:00, the gym 05:00 to 23:00, fuel 24 hours.
@@ -169,6 +170,7 @@ Failing a step (Wasted or Busted) resets the mission, not the questline.
 - At golden hour (18:00–19:30), Ocean Drive looks its best. Drive it with SUNWAVE on.
 - Lost the cops but still flashing red? Get out of the circle, then stop moving and hide behind buildings.
 - The causeway runs east from Ocean Drive at 17th Street, mid-beach, out to the Keys.
-- If performance drops, open Esc → Graphics: Low.
+- Graphics cycles Low, High and Ultra. High is the default. Ultra adds ambient occlusion and faster reflections, and Low is for weak or software-only graphics.
+- A full day lasts 48 real minutes.
 - Fully healed and broke? A delivery shift pays fast and keeps you off the police radar.
 - Your adopted pet rides along when you get in a car.

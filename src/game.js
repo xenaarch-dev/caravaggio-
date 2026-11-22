@@ -11,6 +11,7 @@ import { buildProps } from './props.js';
 import { Vehicle, FX, registerCar, ASSET_FOR, REFLECT } from './vehicles.js';
 import { Life } from './life.js';
 import { Life2 } from './life2.js';
+import { chunkInstances, cullChunks } from './perf.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { prepareCharacters, Character, registerPed } from './characters.js';
@@ -74,7 +75,8 @@ const grade = new ShaderPass({
 composer.addPass(grade);
 
 const QUALITY = {
-  high: { pr: Math.min(devicePixelRatio, 1.5), shadow: 2048, traffic: 30, peds: 34, bloom: true },
+  ultra: { pr: Math.min(devicePixelRatio, 1.5), shadow: 2048, traffic: 30, peds: 34, bloom: true, gtao: true },
+  high: { pr: Math.min(devicePixelRatio, 1.25), shadow: 2048, traffic: 30, peds: 34, bloom: true },
   low: { pr: Math.min(devicePixelRatio, 1) * 0.75, shadow: 1024, traffic: 16, peds: 14, bloom: false },
 };
 let qName = save.quality || 'high';
@@ -91,7 +93,7 @@ function softGpuBanner() {
 function applyQuality() {
   const q = QUALITY[qName]; G.quality = q;
   renderer.setPixelRatio(q.pr); composer.setPixelRatio(q.pr); resize();
-  bloom.enabled = q.bloom; gtao.enabled = q.bloom; $('gfx').textContent = 'GRAPHICS: ' + qName.toUpperCase();
+  bloom.enabled = q.bloom; gtao.enabled = !!q.gtao; $('gfx').textContent = 'GRAPHICS: ' + qName.toUpperCase();
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
@@ -180,6 +182,7 @@ function init() {
   G.missions = new Missions(G); G.feed = new Feed(G);
   G.weather = new Weather(scene); G.director = new Director(G); G.tutorial = new Tutorial(G);
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
+  G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
   G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
@@ -224,7 +227,7 @@ function unlockPointer() { if (document.pointerLockElement) { expectUnlock = tru
 $('play').onclick = () => { G.audio.init(); $('title').style.display = 'none'; $('fade').style.opacity = 0; G.state = 'play'; G.hud.show(true); lockPointer(); if (!G.tutorial.done) setTimeout(() => G.tutorial.start(), 1200); G.hud.area(districtName(G.playerPos().x, G.playerPos().z)); if (G.tutorial.done) { G.hud.note('Open the map with M. Yellow blips are story jobs.', 6); } };
 $('controls').onclick = () => { $('title').style.display = 'none'; G.state = 'title-pause'; $('pause').style.display = 'flex'; };
 $('resume').onclick = () => { if (G.state === 'title-pause') { $('pause').style.display = 'none'; $('title').style.display = 'flex'; G.state = 'title'; return; } pause(false); };
-$('gfx').onclick = () => { qName = qName === 'high' ? 'low' : 'high'; applyQuality(); shadowsize(); G.persist(); };
+$('gfx').onclick = () => { qName = qName === 'low' ? 'high' : qName === 'high' ? 'ultra' : 'low'; applyQuality(); shadowsize(); G.persist(); };
 $('skiptut').onclick = () => { if (G.tutorial.active) G.tutorial.skip(); pause(false); };
 $('handbookBtn').onclick = () => { $('handbook').style.display = 'block'; };
 $('hbClose').onclick = () => { $('handbook').style.display = 'none'; };
@@ -383,7 +386,9 @@ function updateOnFoot(dt, rdt) {
   G.punchT = (G.punchT || 0) - rdt;
   ch.animate(dt, speed * (ml > 0.01 ? 1 : 0));
   // regen
-  if (ch.health < 50) ch.health += dt * 1.2;
+  if (ch.health < (G._hpPrev ?? 100) - 0.01) G._hurtT = G.t;
+  if (ch.health > 0 && ch.health < 100) ch.health = Math.min(100, ch.health + dt * (G.t - (G._hurtT || -99) > 5 ? 6 : 1.2));
+  G._hpPrev = ch.health;
   // shooting
   shootCD -= rdt;
   const w = WEAPONS[G.weapon];
@@ -694,7 +699,7 @@ function loop(now) {
   G.focus = clamp(G.focus + (wantSlow ? -22 : 5) * rdt, 0, 100);
   const dt = rdt * G.slowmo;
 
-  G.hours = (G.hours + dt / 30) % 24;
+  G.hours = (G.hours + dt / 120) % 24; // 48 real minutes per in-game day
   const tod = G.world.setTime(G.hours, G.playerPos()); G.night = tod.night; G.dusk = tod.dusk;
   G.world.update(dt, G.t); G.props.update(G.t);
 
@@ -766,20 +771,28 @@ function loop(now) {
 // Local reflection probe: a low-res cube map of the real street around the camera, refreshed a few
 // times a second and used by car paint + glass (live reflections of buildings, palms, neon).
 const probeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-const probeCam = new THREE.CubeCamera(1.5, 900, probeRT); let probeT = 0;
+const probeCam = new THREE.CubeCamera(1.5, 600, probeRT); let probeT = 0;
 REFLECT.tex = probeRT.texture;
+let probeFace = -1, probeTick = 0;
 function updateProbe(rdt) {
-  probeT -= rdt; if (probeT > 0 || qName === 'low') return; probeT = 0.35;
-  const v = G.inCar(); const at = v ? v.pos : camera.position;
-  probeCam.position.set(at.x, 1.4, at.z);
+  if (qName === 'low') return;
+  if (probeFace < 0) { probeCam.position.copy(camera.position).setY(1.4); probeCam.update(renderer, scene); probeRT.texture.needsPMREMUpdate = true; probeFace = 0; return; }
+  if (++probeTick % (qName === 'ultra' ? 2 : 4)) return;
+  const v = G.inCar();
+  if (probeFace === 0) { const at = v ? v.pos : camera.position; probeCam.position.set(at.x, 1.4, at.z); probeCam.updateMatrixWorld(true); }
   const hidden = []; if (v) { v.group.visible = false; hidden.push(v.group); }
   const pc = G.playerChar?.(); if (pc && !v) { pc.root.visible = false; hidden.push(pc.root); }
-  const fogBefore = scene.fog; probeCam.update(renderer, scene); scene.fog = fogBefore;
+  const prev = renderer.getRenderTarget(), sm = renderer.shadowMap.autoUpdate, gm = probeRT.texture.generateMipmaps;
+  renderer.shadowMap.autoUpdate = false; probeRT.texture.generateMipmaps = probeFace === 5 && gm;
+  renderer.setRenderTarget(probeRT, probeFace); renderer.render(scene, probeCam.children[probeFace]);
+  renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = sm; probeRT.texture.generateMipmaps = gm;
   for (const h of hidden) h.visible = true;
-  probeRT.texture.needsPMREMUpdate = true;
+  if (probeFace === 5) probeRT.texture.needsPMREMUpdate = true;
+  probeFace = (probeFace + 1) % 6;
 }
 function render(rdt) {
   if (G.noRender) return;
+  if (G.chunks) cullChunks(G.chunks, camera, qName === 'low' ? 240 : qName === 'high' ? 340 : 460);
   updateProbe(rdt);
   grade.uniforms.uTime.value = G.t; grade.uniforms.uDusk.value = G.dusk;
   bloom.strength = 0.4 + G.night * 0.35 + G.dusk * 0.15; bloom.threshold = 3.0 - G.night * 1.9 - G.dusk * 0.6;

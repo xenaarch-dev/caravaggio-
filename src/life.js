@@ -138,7 +138,7 @@ export class Life {
   eat(amount) { const b = this.body(); b.weight = clamp(b.weight + amount, 0, 1); this.G.persist?.(); if (b.weight > 0.6) this.G.hud.note('You feel heavier. The gym on Muscle Beach would help.'); }
   train(gain) { const b = this.body(); b.muscle = clamp(b.muscle + gain * 0.02, 0, 1); b.weight = clamp(b.weight - gain * 0.006, 0, 1); this.G.persist?.(); }
   staminaMax() { const b = this.body(); return 100 + b.muscle * 60 - b.weight * 45; }
-  canSprint() { return this.stamina > 4; }
+  canSprint() { return true; } // stamina removed: sprint is unlimited
   applyShape(ch, b) {
     const B = ch.bones; if (!B) return;
     const w = b.weight, m = b.muscle;
@@ -206,11 +206,8 @@ export class Life {
     } else { panel.style.display = 'none'; this.beam.intensity = 0; this.help = null; }
     // stations glow at night
     for (const s of this.stations) s.under.material.color.setScalar(G.night > 0.3 ? 2.2 : 0.9);
-    // stamina
-    const sbar = $('stamina'); const max = this.staminaMax();
-    const sprinting = !car && !G.riding && (G.keys.has('ShiftLeft') || G.keys.has('ShiftRight')) && (G.keys.has('KeyW') || G.keys.has('KeyA') || G.keys.has('KeyS') || G.keys.has('KeyD'));
-    this.stamina = clamp(this.stamina + (sprinting ? -16 : 11) * dt, 0, max);
-    sbar.style.display = this.stamina < max - 0.5 ? 'block' : 'none'; sbar.firstChild.style.width = (this.stamina / max * 100) + '%';
+    // stamina removed by request: sprinting never tires the player
+    $('stamina').style.display = 'none';
     // body decay (muscle fades without training, about 1% per in-game day) + live shape
     const b = this.body(); b.muscle = Math.max(0.05, b.muscle - dt * 0.000012);
     for (let i = 0; i < G.players.length; i++) this.applyShape(G.players[i].ch, G.save.body[i] || b);

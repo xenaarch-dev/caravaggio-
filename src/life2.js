@@ -14,7 +14,7 @@ class Skids {
   constructor(scene) {
     const g = new THREE.PlaneGeometry(0.24, 0.62); g.rotateX(-Math.PI / 2);
     this.n = 3000; this.i = 0;
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x070707, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), this.n);
+    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x070707, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), this.n); this.mesh.userData.dynamic = true;
     this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh);
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.last = new WeakMap(); this.tmp = new THREE.Vector3();
   }

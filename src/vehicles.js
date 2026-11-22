@@ -319,7 +319,7 @@ export class FX {
     const MAX = 1200; this.skidMax = MAX; this.skidI = 0;
     const g = new THREE.PlaneGeometry(0.28, 0.9); g.rotateX(-Math.PI / 2);
     this.skids = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), MAX);
-    this.skids.frustumCulled = false; const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MAX; i++) this.skids.setMatrixAt(i, z); scene.add(this.skids);
+    this.skids.frustumCulled = false; this.skids.userData.dynamic = true; const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MAX; i++) this.skids.setMatrixAt(i, z); scene.add(this.skids);
     // smoke / sparks / blood particles (simple sprite pool)
     const sTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
     this.parts = [];
