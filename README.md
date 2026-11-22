@@ -6,6 +6,12 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v4
+- **Character pipeline:** 24 unique pedestrians generated in Blender with MPFB2 (MakeHuman). Each gets a random body, age, height and skin tone, a curated Miami wardrobe (tees, polos, dresses, suits, shorts, hats, glasses) and real hair. They're rigged, trimmed to about 21k triangles, compressed to about 0.7 MB each, and streamed in after startup. They're driven by the game's Mixamo animations through a retargeter that handles their A-pose rest. Re-run `tools/pipeline/gen_peds.py` for a fresh crowd.
+- **Real vehicles:** 20 models: 8 everyday cars, police, taxi, ambulance, fire truck, garbage truck, post van, tow truck, two buses, a V12 supercar, a concept car and a hero supercar. Each is normalized by `tools/pipeline/prep_cars.py` (orientation, real-world scale, separate spinning and steering wheels, triangle cap). Buses and service trucks now drive in traffic.
+- **Car rendering:** clear-coat paint, tinted reflective glass, and a live reflection probe that captures the actual street, so cars reflect the buildings, palms and neon around them. A high-speed radial blur kicks in above 80 km/h.
+- See [`docs/CREDITS.md`](docs/CREDITS.md) for asset licenses.
+
 ## Features
 - **A city with seven regions and five islands:** the art deco hotels of Ocean Drive with neon, fins, awnings and café terraces; Solana Beach with lifeguard towers and umbrellas; the Downtown glass towers; Midtown; Coral Gardens; Little Port's container yards; and the Grassmarsh swamp. A causeway leads to **Palmira Key** (villas and a marina) and on to **Isla Dorado** (a walled mansion). Pelican Isle (lighthouse), Coconut Key (beach bar) and Star Cay sit farther out, reachable by boat or jet ski.
 - **Street detail:** storefront signs and awnings on every block, rooftop parapets, bus shelters, ten named cafés and restaurants with terraces, and the Galleria Solana mall.
@@ -47,6 +53,8 @@ npm run serve          # http://localhost:8123
 | `src/animals.js` | Dogs, cats, adoption, fetch, birds, alligators |
 | `src/activities.js` | Cafés, deliveries, wardrobe, gym, fishing, photo mode, collectibles |
 | `src/quests.js` | Data-driven side questlines |
+| `tools/pipeline/` | Blender scripts: pedestrian generator (MPFB2), vehicle prep, render checks, meshopt packer |
+| `tools/pack_peds.sh`, `tools/pack_cars.sh` | Compress GLBs (WebP, meshopt) and wrap them for the web build |
 | `src/hud.js` | HUD, minimap, map, stars |
 | `src/audio.js` | Procedural audio and radio |
 | `src/game.js` | Main loop, input, player, driving, combat, interactions, phone, camera, post-processing |

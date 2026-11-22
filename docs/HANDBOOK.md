@@ -68,6 +68,7 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 | Interceptor | Police. Stealing one is a 3-star crime. |
 | Manatee Armored | A story vehicle. |
 | Tarpon 28 speedboat | Found at the Palmira Key marina and off Solana Beach. Drive it on the water with W/S/A/D. |
+| Real-world traffic (v4) | Sedans, wagons, hatchbacks, compacts, coupes, SUVs, offroaders, pickups, city and school buses, garbage trucks, post vans, tow trucks, ambulances and fire trucks all share the road. Mako-class cars can turn out to be the V12, the concept car or the hero supercar. |
 | Wave Dart jet ski | Fast and twitchy. Parked off Solana Beach, at the marina and on Coconut Key. |
 
 **Stealing.** Parked cars are locked. Press **F** to start the Slim Jim: press F again while the needle is in the green for a silent entry. Miss, or press **E**, and you smash the window, which sets off the alarm and may be reported. High-security cars have to be smashed. Cars with trackers alert the police after about 25 seconds unless you respray them. Occupied cars can be **carjacked** with F.

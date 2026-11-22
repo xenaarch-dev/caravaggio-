@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { S, N, LANE, roadCoord, nearestRoadIndex, clamp, lerp, rand, pick, wrapAngle, BEACH_X } from './config.js';
 import { Vehicle, randomTrafficModel } from './vehicles.js';
-import { Character, randomLook, applyLook } from './characters.js';
+import { Character, randomLook, applyLook, PED_KINDS } from './characters.js';
+const pedKind = (fallback) => PED_KINDS.length && Math.random() < 0.88 ? PED_KINDS[(Math.random() * PED_KINDS.length) | 0] : fallback;
 
 export const DV = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const CLOTHES = [0x1f2a44, 0x2b2b2b, 0xe8e4dc, 0x6b6f74, 0x8a7a5a, 0x9b2c2c, 0x2f5d50, 0x3b5b8a, 0xc9b28a, 0x4a3b5c, 0xd8d0c0, 0x111111, 0x5a6b3a, 0xb05a3a];
@@ -141,7 +142,7 @@ export class NPCs {
       }
       if (x === undefined) return;
     }
-    const kind = ai.mode === 'dance' ? 'female' : Math.random() < 0.45 ? 'civ' : 'female';
+    const kind = ai.mode === 'dance' ? 'female' : pedKind(Math.random() < 0.45 ? 'civ' : 'female');
     const ch = new Character(this.G.scene, kind);
     const look = randomLook(); look.phone = false;
     if (kind === 'civ') { look.tint = new THREE.Color(pick(CLOTHES)); look.tint2 = new THREE.Color(pick(CLOTHES)).multiplyScalar(0.6); }
@@ -160,7 +161,7 @@ export class NPCs {
     this.peds.push(ped); return ped;
   }
   spawnPedAt(x, z, kind) {
-    const kk = Math.random() < 0.5 ? 'civ' : 'female'; const ch = new Character(this.G.scene, kk); const lk = randomLook(); if (kk === 'civ') { lk.tint = new THREE.Color(pick(CLOTHES)); lk.tint2 = new THREE.Color(pick(CLOTHES)).multiplyScalar(0.6); } applyLook(ch, lk); ch.pos.set(x, 0, z);
+    const kk = pedKind(Math.random() < 0.5 ? 'civ' : 'female'); const ch = new Character(this.G.scene, kk); const lk = randomLook(); if (kk === 'civ') { lk.tint = new THREE.Color(pick(CLOTHES)); lk.tint2 = new THREE.Color(pick(CLOTHES)).multiplyScalar(0.6); } applyLook(ch, lk); ch.pos.set(x, 0, z);
     const ped = { ch, ai: { mode: 'idle' }, style: 'chat', speed: 1.3, fleeT: 0, witnessT: 0, talkT: rand(2, 6) }; this.peds.push(ped); return ped;
   }
   updatePed(p, dt) {

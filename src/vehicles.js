@@ -23,8 +23,38 @@ export const MODELS = {
   van:     { name: 'Manatee Armored',   maker: 'Gruber',   L: 5.8, W: 2.2, wheelR: 0.44, accel: 6,  top: 32, grip: 5.5, mass: 2.5, value: 0, security: 9,
              body: [[0, .55], [0, 2.5], [4.3, 2.5], [4.6, 2.1], [5.8, 1.5], [5.8, .55]], cab: [[4.35, 2.45], [4.62, 2.08], [5.55, 1.52], [4.4, 1.52]], roof: [0.1, 4.2, 2.5] },
 };
-const TRAFFIC_POOL = ['marlin', 'marlin', 'marlin', 'caiman', 'caiman', 'pelican', 'taxi', 'taxi', 'mako'];
-export const randomTrafficModel = () => pick(TRAFFIC_POOL);
+MODELS.bus = { name: 'Transit Coach', maker: 'Solana Transit', L: 11.5, W: 2.6, wheelR: 0.5, accel: 4, top: 26, grip: 4.5, mass: 4, value: 0, security: 3, body: [[0, .5], [0, 3], [11.5, 3], [11.5, .5]], cab: [[10.6, 2.9], [11.4, 2.9], [11.4, 1.4], [10.6, 1.4]], roof: [0.2, 11.2, 3] };
+MODELS.truck = { name: 'Service Truck', maker: 'Gruber', L: 7, W: 2.4, wheelR: 0.48, accel: 5, top: 30, grip: 5, mass: 3, value: 9000, security: 2, body: [[0, .5], [0, 2.6], [5.2, 2.6], [5.4, 2.2], [7, 1.6], [7, .5]], cab: [[5.3, 2.5], [5.5, 2.1], [6.8, 1.6], [5.3, 1.6]], roof: [0.1, 5.2, 2.6] };
+// Real vehicle models (Blender-prepped Sketchfab/Khronos assets) per gameplay class
+export const ASSET_FOR = { marlin: ['sedan', 'wagon', 'hatch', 'compact', 'coupe'], caiman: ['suv', 'offroad'], pelican: ['pickup'], taxi: ['taxi'], police: ['police'], mako: ['goblin', 'concept1', 'hero'], bus: ['citybus', 'schoolbus'], truck: ['garbage', 'postvan', 'towtruck', 'ambulance', 'firetruck'] };
+export const CAR_ASSETS = {};
+export const REFLECT = { tex: null };
+const TRAFFIC_POOL = ['marlin', 'marlin', 'marlin', 'marlin', 'caiman', 'caiman', 'pelican', 'taxi', 'taxi', 'mako', 'bus', 'truck', 'truck'];
+const hasAsset = k => (ASSET_FOR[k] || []).some(id => CAR_ASSETS[id]);
+export const randomTrafficModel = () => { for (let i = 0; i < 8; i++) { const k = pick(TRAFFIC_POOL); if ((k !== 'bus' && k !== 'truck') || hasAsset(k)) return k; } return 'marlin'; };
+const GLASS = new THREE.MeshPhysicalMaterial({ color: 0x0b1218, metalness: 0, roughness: 0.04, transmission: 0, transparent: true, opacity: 0.62, clearcoat: 1, envMapIntensity: 1.8 });
+export function registerCar(id, gltf, meta) {
+  const root = gltf.scene; const parts = { body: null, wheels: {} };
+  root.traverse(o => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = false;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const up = mats.map(m => {
+        const n = (m.name || '').toLowerCase();
+        if (/glass|window|windshield/.test(n)) return GLASS;
+        if (m.name === meta.paint_guess || /paint|car_body|^body/.test(n)) {
+          const p = new THREE.MeshPhysicalMaterial({ map: m.map, normalMap: m.normalMap, color: m.color, metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.25 });
+          p.userData.paint = true; p.name = m.name; return p; }
+        if (/chrome|rim|metal/.test(n)) { m.metalness = Math.max(m.metalness, 0.9); m.roughness = Math.min(m.roughness, 0.25); }
+        if (/tire|tyre|rubber|wheel/.test(n)) { m.roughness = 0.85; m.metalness = 0; }
+        return m;
+      });
+      o.material = Array.isArray(o.material) ? up : up[0];
+    }
+  });
+  root.traverse(o => { if (/^wheel_[FR][LR]/.test(o.name) && !parts.wheels[o.name.slice(6, 8)]) parts.wheels[o.name.slice(6, 8)] = o; });
+  root.traverse(o => { if (o.name === 'body' && !parts.body) parts.body = o; });
+  CAR_ASSETS[id] = { root, parts, meta };
+}
 const MIAMI_PAINT = [0xff4f8b, 0x2ad4c4, 0xf5f5f0, 0x111317, 0xffc145, 0x5b6cff, 0xb7bcc2, 0xe8402a, 0x7fd36b, 0xf28fb5, 0x1c3d6e, 0x8a1c2b, 0xe8e2d0];
 
 function chaikin(pts, iters = 2) {
@@ -80,6 +110,7 @@ export class Vehicle {
     this.group = new THREE.Group();
     this.visual = new THREE.Group(); this.group.add(this.visual);
     const paintCol = color ?? (m.police ? 0x10131a : m.taxi ? 0x2ad4c4 : key === 'van' ? 0x4a5560 : pick(MIAMI_PAINT));
+    this.paintColor = color ?? (m.police || m.taxi ? null : (Math.random() < 0.55 ? null : paintCol)); this.keepLivery = !!(m.police || m.taxi || key === 'bus' || key === 'truck');
     this.paint = new THREE.MeshPhysicalMaterial({ color: paintCol, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 });
     const body = new THREE.Mesh(g.body, this.paint); body.position.y = 0.05; body.castShadow = true; body.receiveShadow = true;
     const cab = new THREE.Mesh(g.cab, MAT.glass); cab.position.y = 0.05;
@@ -122,6 +153,7 @@ export class Vehicle {
     this.identified = false; this.tracker = m.security >= 2; this.locked = true;
     this.r = Math.min(m.W, m.L) / 2; this.lenHalf = m.L / 2;
     scene.add(this.group);
+    this.applyAsset();
   }
   _boat(color) {
     const m = this.m; this.group = new THREE.Group(); this.visual = new THREE.Group(); this.group.add(this.visual);
@@ -210,6 +242,42 @@ export class Vehicle {
     return impact;
   }
   damage(a) { const wasAlive = this.health > 0; this.health -= a; if (this.health < 0) this.health = 0; return wasAlive && this.health <= 0; }
+  applyAsset(assetId) {
+    if (this.m.boat || this.key === 'van') return false;
+    const opts = (ASSET_FOR[this.key] || []).filter(id => CAR_ASSETS[id]);
+    const A = CAR_ASSETS[assetId] || CAR_ASSETS[pick(opts)]; if (!A) return false;
+    const meta = A.meta, m = this.m;
+    // drop procedural visuals
+    this.visual.clear(); for (const w of this.wheels) this.group.remove(w.g); this.wheels = [];
+    const body = A.parts.body ? A.parts.body.clone(true) : A.root.clone(true);
+    body.position.set(0, 0, 0);
+    // per-instance paint (clone paint materials so each car can have its own colour)
+    const col = this.paintColor;
+    body.traverse(o => { if (!o.isMesh) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const nm = mats.map(mt => { if (mt === GLASS && REFLECT.tex && !GLASS.envMap) { GLASS.envMap = REFLECT.tex; GLASS.needsUpdate = true; } if (!mt.userData?.paint) return mt; const c = mt.clone(); c.userData.paint = true; if (REFLECT.tex) { c.envMap = REFLECT.tex; c.envMapIntensity = 1.6; } if (col != null && !this.keepLivery) { c.map = null; c.color.set(col); } this.paint = c; return c; });
+      o.material = Array.isArray(o.material) ? nm : nm[0]; });
+    if (!this.paint || !this.paint.userData?.paint) this.paint = new THREE.MeshPhysicalMaterial({ color: col ?? 0xffffff });
+    this.visual.add(body);
+    for (const [k, w0] of Object.entries(A.parts.wheels)) {
+      const g = new THREE.Group(), spin = new THREE.Group(), w = w0.clone(true); w.position.set(0, 0, 0);
+      spin.add(w); g.add(spin); g.position.copy(w0.position); this.group.add(g); this.wheels.push({ g, spin, front: k[0] === 'F' });
+    }
+    // lights hugging the real bodywork
+    const L = meta.L, W = meta.W, H = meta.H, ly = Math.min(0.85, Math.max(0.55, H * 0.42));
+    const hg = new THREE.PlaneGeometry(0.34, 0.1), tg = new THREE.PlaneGeometry(0.38, 0.09);
+    this.assetHeads = []; this.assetTails = [];
+    for (const sx of [-1, 1]) {
+      const h = new THREE.Mesh(hg, this.headMat); h.position.set(sx * (W / 2 - 0.38), ly, L / 2 - 0.02); this.visual.add(h); this.assetHeads.push(h);
+      const t = new THREE.Mesh(tg, this.tailMat); t.position.set(sx * (W / 2 - 0.34), ly + 0.12, -L / 2 + 0.02); t.rotation.y = Math.PI; this.visual.add(t); this.assetTails.push(t);
+    }
+    const wr = Object.values(meta.wheels || {})[0]?.r; this.wheelR = wr || this.m.wheelR;
+    if (m.police && this.lightbarR) {
+      const lb1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.11, 0.24), this.lightbarR), lb2 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.11, 0.24), this.lightbarB);
+      lb1.position.set(-0.3, H - 0.02, -0.15); lb2.position.set(0.3, H - 0.02, -0.15); this.visual.add(lb1, lb2);
+    }
+    this.r = Math.min(W, L) / 2; this.lenHalf = L / 2; this.assetId = meta.id; this.assetMeta = meta;
+    return true;
+  }
   syncVisual(dt, night, braking) {
     this.group.rotation.y = this.heading;
     if (this.m.boat) { this.headMat.color.setScalar(night > 0.3 ? 4 : 0.6); return; }
@@ -218,11 +286,12 @@ export class Vehicle {
     this.roll = lerp(this.roll, clamp(-this.angVel * this.speed * 0.006, -0.09, 0.09), 1 - Math.exp(-6 * dt));
     this.pitch = lerp(this.pitch, clamp((braking ? 0.035 : 0) - this.throttle * 0.02, -0.04, 0.05), 1 - Math.exp(-5 * dt));
     this.visual.rotation.set(this.pitch, 0, this.roll);
-    this.wheelRot += this.speed * dt / this.m.wheelR;
+    this.wheelRot += this.speed * dt / (this.wheelR || this.m.wheelR);
     for (const w of this.wheels) { w.spin.rotation.x = this.wheelRot; if (w.front) w.g.rotation.y = this.steer * 0.5; }
     const on = night > 0.3 || this.lights;
     this.headMat.color.setScalar(on ? 4 : 0.6);
     this.tailMat.color.setRGB(braking ? 5 : on ? 1.6 : 0.5, 0.05, 0.05);
+    if (this.assetHeads) { for (const h of this.assetHeads) h.visible = on; for (const t of this.assetTails) t.visible = on || braking; }
     if (this.health < 300) this.paint.color.lerp(new THREE.Color(0x222222), 0.002);
   }
   remove() { this.scene.remove(this.group); }

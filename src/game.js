@@ -8,8 +8,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { clamp, lerp, rand, pick, wrapAngle, roadCoord, districtName, BEACH_X, SEA_X, SWAMP_X, LANE } from './config.js';
 import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
-import { Vehicle, FX } from './vehicles.js';
-import { prepareCharacters, Character } from './characters.js';
+import { Vehicle, FX, registerCar, ASSET_FOR, REFLECT } from './vehicles.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { prepareCharacters, Character, registerPed } from './characters.js';
 import { NPCs, roadPath, navPath, trimPath, lerpAngle } from './npc.js';
 import { Weather } from './weather.js';
 import { Director, Tutorial } from './story.js';
@@ -40,14 +41,20 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.55, 0.9); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSat: { value: 1.12 }, uWasted: { value: 0 }, uSlow: { value: 0 }, uDusk: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSat: { value: 1.12 }, uWasted: { value: 0 }, uSlow: { value: 0 }, uDusk: { value: 0 }, uSpeed: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uSat,uWasted,uSlow,uDusk; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uSat,uWasted,uSlow,uDusk,uSpeed; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){
       vec2 c = vUv-0.5; float r2 = dot(c,c);
       vec2 off = c*r2*0.012*(1.+uSlow*2.);
       vec3 col = vec3(texture2D(tDiffuse,vUv+off).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv-off).b);
+      // high-speed radial blur toward the vanishing point (strongest at the frame edges)
+      if (uSpeed > 0.001) {
+        vec3 acc = col; float wsum = 1.; float k = uSpeed * 0.06 * smoothstep(0.02, 0.25, r2);
+        for (int i = 1; i <= 6; i++) { float t = float(i) / 6.; vec2 uv2 = vUv - c * k * t; acc += texture2D(tDiffuse, uv2).rgb * (1. - t * 0.5); wsum += 1. - t * 0.5; }
+        col = acc / wsum;
+      }
       float l = dot(col, vec3(0.299,0.587,0.114));
       col += mix(vec3(-0.01,0.015,0.035), vec3(0.04,0.015,-0.025), smoothstep(0.15,0.75,l)) * (0.8+uDusk*0.6);
       col = mix(vec3(l), col, uSat - uWasted*1.05 - uSlow*0.45);
@@ -75,7 +82,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); composer.s
 addEventListener('resize', resize);
 
 // ---------------- game state ----------------
-const G = window.G = {
+const G = window.G = { CharacterClass: Character, VehicleClass: Vehicle,
   scene, camera, renderer, t: 0, hours: save.hours ?? 18.1, night: 0, dusk: 0, state: 'loading',
   cash: save.cash ?? 1500, bank: save.bank ?? 8000, mask: false, focus: 100, slowmo: 1,
   weapon: 'pistol', ammo: { pistol: 96, smg: 180 }, vehicles: [], camYaw: Math.PI, camPitch: 0.2, camFwd: new THREE.Vector3(),
@@ -105,12 +112,44 @@ function loadModel(name) {
   });
 }
 let loadedModels = 0;
+// Streams MPFB-generated pedestrians in after the world is up (non-blocking)
+function loadScriptModel(path, key, loader) {
+  return new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = path; sc.async = true;
+    sc.onload = () => { try { const bin = atob(window[key]); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); delete window[key]; loader.parse(u8.buffer, '', res, rej); } catch (e) { rej(e); } };
+    sc.onerror = rej; document.head.appendChild(sc);
+  });
+}
+async function streamCars() {
+  const cl = new GLTFLoader(); cl.setMeshoptDecoder(MeshoptDecoder);
+  try { await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'assets/cars/index.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); } catch (e) { return; }
+  // traffic classes first, showcase cars last
+  const order = ['sedan', 'suv', 'taxi', 'police', 'hatch', 'pickup', 'compact', 'wagon', 'coupe', 'offroad', 'citybus', 'postvan', 'garbage', 'goblin', 'ambulance', 'towtruck', 'schoolbus', 'firetruck', 'concept1', 'hero'];
+  const list = (window.__CAR_LIST || []).slice().sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  for (const meta of list) {
+    try {
+      const g = await loadScriptModel(`assets/cars/${meta.id}.js`, '__CAR_' + meta.id, cl); registerCar(meta.id, g, meta); G.carsLoaded = (G.carsLoaded || 0) + 1;
+      for (const v of G.vehicles) if (!v.assetId && (ASSET_FOR[v.key] || []).includes(meta.id)) v.applyAsset(Math.random() < 0.5 ? meta.id : undefined);
+    } catch (e) { console.warn('car', meta.id, e); }
+    await new Promise(r => setTimeout(r, 30));
+  }
+}
+async function streamPeds(male) {
+  const pl = new GLTFLoader(); pl.setMeshoptDecoder(MeshoptDecoder);
+  try { await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'assets/peds/index.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); } catch (e) { return; }
+  for (const p of window.__PED_LIST || []) {
+    try { const g = await loadScriptModel(`assets/peds/${p.id}.js`, '__PED_' + p.id, pl); registerPed(p.id, g, male, p); G.pedsLoaded = (G.pedsLoaded || 0) + 1; }
+    catch (e) { console.warn('ped', p.id, e); }
+    await new Promise(r => setTimeout(r, 30));
+  }
+}
 Promise.all([loadModel('soldier'), loadModel('michelle'), load(tl, 'assets/waternormals.jpg'), loadModel('xbot'), loadModel('flamingo'), loadModel('parrot'), document.fonts?.ready]).then(([male, female, wn, civ, flamingo, parrot]) => {
   prepareCharacters(male, female, civ); G.birdModels = { flamingo, parrot };
   G.world = buildWorld(scene, renderer, { waterNormals: wn });
   G.props = buildProps(scene, G.world);
   G.cityplus = buildCityPlus(scene, G.world);
   init();
+  streamCars().then(() => streamPeds(male));
 }).catch(err => { console.error(err); $('play').textContent = 'LOAD FAILED'; });
 
 function init() {
@@ -681,11 +720,28 @@ function loop(now) {
   G.audio.update({ inCar: !!G.inCar(), speed: G.inCar()?.speed || 0, throttle: G.inCar() ? G.inCar().throttle > 0 : false, slip: G.inCar()?.slip || 0, sirenDist: G.npcs.policeCars.reduce((m, v) => Math.min(m, v.pos.distanceTo(camera.position)), 999), beach: clamp((G.playerPos().x - (BEACH_X - 80)) / 120, 0, 1), heliDist: G.npcs.heli ? G.npcs.heli.g.position.distanceTo(camera.position) : 999, slowmo: G.slowmo < 0.8 });
   grade.uniforms.uWasted.value = lerp(grade.uniforms.uWasted.value, deadKind ? 1 : G.hurtT > 0 ? 0.35 : 0, 1 - Math.exp(-4 * rdt)); G.hurtT = (G.hurtT || 0) - rdt;
   grade.uniforms.uSlow.value = 1 - (G.slowmo - 0.3) / 0.7;
+  { const v = G.inCar(); const sp = v && !v.m.boat ? Math.abs(v.speed) : 0; grade.uniforms.uSpeed.value = lerp(grade.uniforms.uSpeed.value, clamp((sp - 22) / 30, 0, 1), 1 - Math.exp(-3 * rdt)); }
   render(rdt);
   G.keysOnce.clear(); G.mouse.lOnce = false;
 }
+// Local reflection probe: a low-res cube map of the real street around the camera, refreshed a few
+// times a second and used by car paint + glass (live reflections of buildings, palms, neon).
+const probeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+const probeCam = new THREE.CubeCamera(1.5, 900, probeRT); let probeT = 0;
+REFLECT.tex = probeRT.texture;
+function updateProbe(rdt) {
+  probeT -= rdt; if (probeT > 0 || qName === 'low') return; probeT = 0.35;
+  const v = G.inCar(); const at = v ? v.pos : camera.position;
+  probeCam.position.set(at.x, 1.4, at.z);
+  const hidden = []; if (v) { v.group.visible = false; hidden.push(v.group); }
+  const pc = G.playerChar?.(); if (pc && !v) { pc.root.visible = false; hidden.push(pc.root); }
+  const fogBefore = scene.fog; probeCam.update(renderer, scene); scene.fog = fogBefore;
+  for (const h of hidden) h.visible = true;
+  probeRT.texture.needsPMREMUpdate = true;
+}
 function render(rdt) {
   if (G.noRender) return;
+  updateProbe(rdt);
   grade.uniforms.uTime.value = G.t; grade.uniforms.uDusk.value = G.dusk;
   bloom.strength = 0.4 + G.night * 0.35 + G.dusk * 0.15; bloom.threshold = 3.0 - G.night * 1.9 - G.dusk * 0.6;
   renderer.toneMappingExposure = 0.72 + G.night * 0.4 + G.dusk * 0.14;

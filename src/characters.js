@@ -4,6 +4,135 @@ import { lerp } from './config.js';
 
 let SRC = null; // { male: {scene, clips}, female: {scene, clips} }
 
+
+const boneMap = root => { const m = {}; root.traverse(o => { if (o.isBone) m[o.name] = o; }); return m; };
+const wq = o => o.getWorldQuaternion(new THREE.Quaternion());
+function facingOf(root) { root.updateMatrixWorld(true); const B = boneMap(root); const t = new THREE.Vector3(), h = new THREE.Vector3(); B.mixamorigLeftToeBase.getWorldPosition(t); B.mixamorigHips.getWorldPosition(h); return Math.sign(t.z - h.z) || 1; }
+// World-space retarget of Mixamo clips between rigs whose rest orientations differ (Soldier -> Michelle, Soldier -> MPFB peds)
+export function retargetClips(srcGltf, tgtScene, clips, names, keepFingers = false) {
+  const SB = boneMap(srcGltf.scene), TB = boneMap(tgtScene);
+  srcGltf.scene.updateMatrixWorld(true); tgtScene.updateMatrixWorld(true);
+  const sFace = facingOf(srcGltf.scene), tFace = facingOf(tgtScene);
+  const C = sFace === tFace ? new THREE.Quaternion() : new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), Ci = C.clone().invert();
+  const srcRest = {}, tgtRest = {}, srcLocal0 = {};
+  for (const n in SB) { srcRest[n] = wq(SB[n]); srcLocal0[n] = SB[n].quaternion.clone(); }
+  for (const n in TB) tgtRest[n] = wq(TB[n]);
+  // arm-chain rest alignment: A-pose targets (MakeHuman) driven by T-pose Mixamo clips.
+  // Only the arm chain differs between the two rests, so only those bones are corrected.
+  const align = {};
+  for (const n in TB) {
+    align[n] = new THREE.Quaternion();
+    if (!/(Left|Right)(Arm|ForeArm|Hand)$/.test(n) || !SB[n]) continue;
+    const child = n.endsWith('Arm') && !n.endsWith('ForeArm') ? n.replace('Arm', 'ForeArm') : n.endsWith('ForeArm') ? n.replace('ForeArm', 'Hand') : n.replace('Hand', 'HandMiddle1');
+    if (!TB[child] || !SB[child]) continue;
+    const dir = (B, a, b) => B[b].getWorldPosition(new THREE.Vector3()).sub(B[a].getWorldPosition(new THREE.Vector3())).normalize();
+    align[n].setFromUnitVectors(dir(TB, n, child), dir(SB, n, child).applyQuaternion(C));
+  }
+  // fingers inherit their hand's correction so they stay rigid relative to the palm
+  for (const n in TB) { const m = /(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)\d/.exec(n); if (m) { const h = Object.keys(TB).find(k => k.endsWith(m[1] + 'Hand')); if (h) align[n] = align[h].clone(); } }
+  const order = []; TB.mixamorigHips.traverse(o => { if (o.isBone) order.push(o); });
+  const hipsParentW = wq(TB.mixamorigHips.parent);
+  // hips height ratio so root motion (bob) scales to the target's leg length
+  const sh = new THREE.Vector3(), th = new THREE.Vector3(); SB.mixamorigHips.getWorldPosition(sh); TB.mixamorigHips.getWorldPosition(th);
+  const out = {}, mx = new THREE.AnimationMixer(srcGltf.scene);
+  for (const name of names) {
+    const clip = clips[name]; if (!clip) continue; const fps = 30, nF = Math.max(2, Math.round(clip.duration * fps) + 1);
+    const act = mx.clipAction(clip); act.play();
+    const times = [], vals = {}; for (const b of order) vals[b.name] = [];
+    for (let f = 0; f < nF; f++) {
+      const t = Math.min(clip.duration, f / fps); times.push(t); mx.setTime(t); srcGltf.scene.updateMatrixWorld(true);
+      const W = {};
+      for (const b of order) {
+        const sb = /Hand(Thumb|Index|Middle|Ring|Pinky)\d/.test(b.name) && keepFingers ? null : SB[b.name];
+        let w = sb ? C.clone().multiply(wq(sb).multiply(srcRest[b.name].clone().invert())).multiply(Ci).multiply(align[b.name]).multiply(tgtRest[b.name]) : null;
+        const pw = b.parent && W[b.parent.name] ? W[b.parent.name] : (b === TB.mixamorigHips ? hipsParentW : wq(b.parent));
+        if (!w) w = pw.clone().multiply(b.quaternion);
+        W[b.name] = w;
+        const L = pw.clone().invert().multiply(w);
+        vals[b.name].push(L.x, L.y, L.z, L.w);
+      }
+    }
+    act.stop();
+    out[name] = new THREE.AnimationClip(name, clip.duration, order.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, vals[b.name])));
+  }
+  mx.stopAllAction(); mx.uncacheRoot(srcGltf.scene);
+  for (const n in SB) SB[n].quaternion.copy(srcLocal0[n]);
+  srcGltf.scene.updateMatrixWorld(true);
+  return out;
+}
+
+// Register an MPFB-generated pedestrian (metric scale, real height kept) as a Character kind
+export const PED_KINDS = [];
+if (typeof window !== 'undefined') window.__chr = { facingOf, get SRC() { return SRC; } };
+export const isPed = k => !!SRC?.[k]?.ped;
+// Rebuild a skeleton's rest transforms from its inverse bind matrices (how Blender reads glTF skins).
+// MPFB exports can carry bone node TRS that disagree with the bind; the bind is the truth.
+function restFromBind(root) {
+  root.updateMatrixWorld(true);
+  let sm = null; root.traverse(o => { if (o.isSkinnedMesh && !sm) sm = o; }); if (!sm) return;
+  const sk = sm.skeleton, target = new Map();
+  sk.bones.forEach((b, i) => target.set(b, sm.bindMatrix.clone().multiply(sk.boneInverses[i].clone().invert())));
+  const order = []; sk.bones.forEach(b => { let d = 0, p = b; while (p.parent) { d++; p = p.parent; } order.push([d, b]); }); order.sort((a, b) => a[0] - b[0]);
+  const inv = new THREE.Matrix4(), loc = new THREE.Matrix4();
+  for (const [, b] of order) {
+    b.parent.updateMatrixWorld(true);
+    loc.copy(inv.copy(b.parent.matrixWorld).invert()).multiply(target.get(b));
+    loc.decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(true);
+  }
+  root.updateMatrixWorld(true);
+  // Some exports carry a skeleton translated away from its mesh. Measure it at the hips (centroid of
+  // hip-weighted body vertices vs the Hips joint) and move the skeleton onto the mesh.
+  let body = null; root.traverse(o => { if (o.isSkinnedMesh && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
+  const hi = body.skeleton.bones.findIndex(b => /Hips$/.test(b.name)); if (hi < 0) return;
+  const P = body.geometry.attributes.position, SI = body.geometry.attributes.skinIndex, SW = body.geometry.attributes.skinWeight;
+  const c = new THREE.Vector3(), v = new THREE.Vector3(); let n = 0;
+  for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === hi && SW.getComponent(i, k) > 0.6) { c.add(v.fromBufferAttribute(P, i).applyMatrix4(body.bindMatrix)); n++; }
+  if (!n) return; c.divideScalar(n);
+  const hp = body.skeleton.bones[hi].getWorldPosition(new THREE.Vector3()); const d = c.sub(hp);
+  if (d.length() < 0.2) return;
+  const tops = body.skeleton.bones.filter(b => !b.parent?.isBone);
+  for (const t of tops) { const pd = d.clone(); const pm = new THREE.Matrix4().copy(t.parent.matrixWorld).invert(); pd.transformDirection(pm).multiplyScalar(d.length()); t.position.add(pd); }
+  root.updateMatrixWorld(true);
+  root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.calculateInverses(); });
+  console.log('[ped] skeleton realigned by', d.toArray().map(x => x.toFixed(2)).join(','));
+}
+// Vertices that lost every bone weight collapse to the origin under skinning (ribbon artifacts).
+// Give each one the weights of its nearest properly weighted vertex.
+function repairWeights(root) {
+  let fixed = 0;
+  root.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight;
+    const bad = [], good = [];
+    for (let i = 0; i < P.count; i++) { const w = SW.getX(i) + SW.getY(i) + SW.getZ(i) + SW.getW(i); (w < 0.01 ? bad : good).push(i); }
+    if (!bad.length || !good.length) return;
+    const stride = Math.max(1, Math.floor(good.length / 4000));
+    for (const i of bad) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i); let best = -1, bd = 1e9;
+      for (let k = 0; k < good.length; k += stride) { const j = good[k]; const d = (P.getX(j) - x) ** 2 + (P.getY(j) - y) ** 2 + (P.getZ(j) - z) ** 2; if (d < bd) { bd = d; best = j; } }
+      for (let c = 0; c < 4; c++) { SI.setComponent(i, c, SI.getComponent(best, c)); SW.setComponent(i, c, SW.getComponent(best, c)); }
+    }
+    SI.needsUpdate = SW.needsUpdate = true; fixed += bad.length;
+  });
+  if (fixed) console.log('[ped] repaired weights on', fixed, 'vertices');
+}
+export function registerPed(id, gltf, maleGltf, info) {
+  const root = gltf.scene;
+  repairWeights(root);
+  restFromBind(root);
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+    const m = o.material; if (!m) return;
+    if (m.transparent || m.alphaTest > 0 || /brow|hair|lash/i.test(o.name + m.name)) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.side = THREE.DoubleSide; }
+    m.metalness = 0; if (m.roughness < 0.45) m.roughness = 0.6;
+    if (/body/i.test(m.name)) { m.roughness = 0.52; }
+  });
+  const clips = retargetClips(maleGltf, root, SRC.male.clips, ['Idle', 'Walk', 'Run'], true);
+  SRC[id] = { scene: root, scale: 1, faceYaw: facingOf(root) < 0 ? Math.PI : 0, clips, ped: true, info };
+  PED_KINDS.push(id);
+}
+
 export function prepareCharacters(maleGltf, femaleGltf, civGltf) {
   const fix = (gltf) => {
     const root = gltf.scene;
@@ -14,55 +143,14 @@ export function prepareCharacters(maleGltf, femaleGltf, civGltf) {
   const male = fix(maleGltf), female = fix(femaleGltf);
   const clips = {};
   for (const c of maleGltf.animations) clips[c.name] = c;
-  // female uses male clips: world-space retarget between the two Mixamo rigs (their rest orientations differ)
-  const fclips = {};
-  const boneMap = root => { const m = {}; root.traverse(o => { if (o.isBone) m[o.name] = o; }); return m; };
-  const SB = boneMap(maleGltf.scene), TB = boneMap(femaleGltf.scene);
-  maleGltf.scene.updateMatrixWorld(true); femaleGltf.scene.updateMatrixWorld(true);
-  const wq = o => o.getWorldQuaternion(new THREE.Quaternion());
-  const facing = (B, root) => { const t = new THREE.Vector3(), h = new THREE.Vector3(); B.mixamorigLeftToeBase.getWorldPosition(t); B.mixamorigHips.getWorldPosition(h); return Math.sign(t.z - h.z) || 1; };
-  const sFace = facing(SB), tFace = facing(TB);
-  male.faceYaw = sFace < 0 ? Math.PI : 0; female.faceYaw = tFace < 0 ? Math.PI : 0;
-  const C = sFace === tFace ? new THREE.Quaternion() : new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), Ci = C.clone().invert();
-  const srcRest = {}, tgtRest = {}, srcLocal0 = {};
-  for (const n in SB) { srcRest[n] = wq(SB[n]); srcLocal0[n] = SB[n].quaternion.clone(); }
-  for (const n in TB) tgtRest[n] = wq(TB[n]);
-  const order = []; TB.mixamorigHips.traverse(o => { if (o.isBone) order.push(o); });
-  const hipsParentW = wq(TB.mixamorigHips.parent);
-  const mx = new THREE.AnimationMixer(maleGltf.scene);
-  for (const name of ['Idle', 'Walk', 'Run']) {
-    const clip = clips[name]; const fps = 30, nF = Math.max(2, Math.round(clip.duration * fps) + 1);
-    const act = mx.clipAction(clip); act.play();
-    const times = [], vals = {}; for (const b of order) vals[b.name] = [];
-    for (let f = 0; f < nF; f++) {
-      const t = Math.min(clip.duration, f / fps); times.push(t); mx.setTime(t); maleGltf.scene.updateMatrixWorld(true);
-      const W = {};
-      for (const b of order) {
-        const sb = SB[b.name];
-        let w;
-        if (sb) { const D = wq(sb).multiply(srcRest[b.name].clone().invert()); w = C.clone().multiply(D).multiply(Ci).multiply(tgtRest[b.name]); }
-        else w = null;
-        const pw = b.parent && W[b.parent.name] ? W[b.parent.name] : (b === TB.mixamorigHips ? hipsParentW : wq(b.parent));
-        if (!w) w = pw.clone().multiply(b.quaternion);
-        W[b.name] = w;
-        const L = pw.clone().invert().multiply(w);
-        vals[b.name].push(L.x, L.y, L.z, L.w);
-      }
-    }
-    act.stop();
-    const tracks = order.map(b => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, vals[b.name]));
-    fclips[name] = new THREE.AnimationClip(name, clip.duration, tracks);
-  }
-  mx.stopAllAction(); mx.uncacheRoot(maleGltf.scene);
-  for (const n in SB) SB[n].quaternion.copy(srcLocal0[n]);
-  maleGltf.scene.updateMatrixWorld(true);
+  const fclips = retargetClips(maleGltf, femaleGltf.scene, clips, ['Idle', 'Walk', 'Run']);
+  male.faceYaw = facingOf(maleGltf.scene) < 0 ? Math.PI : 0; female.faceYaw = facingOf(femaleGltf.scene) < 0 ? Math.PI : 0;
   const samba = femaleGltf.animations.find(a => a.name === 'SambaDance'); if (samba) fclips.Samba = samba;
   const female2 = { ...female, scale: 1.68 / (1.78 / female.scale) };
   SRC = { male: { ...male, clips }, female: { ...female2, clips: fclips } };
   if (civGltf) {
     const civ = fix(civGltf); const cc = {}; for (const a of civGltf.animations) cc[a.name] = a;
-    const CB = boneMap(civGltf.scene); civGltf.scene.updateMatrixWorld(true);
-    civ.faceYaw = facing(CB) < 0 ? Math.PI : 0;
+    civ.faceYaw = facingOf(civGltf.scene) < 0 ? Math.PI : 0;
     SRC.civ = { ...civ, clips: { Idle: cc.idle, Walk: cc.walk, Run: cc.run, Agree: cc.agree, Shake: cc.headShake } };
   }
 }
@@ -78,8 +166,8 @@ export class Character {
     this.model.traverse(o => {
       if (o.isMesh || o.isSkinnedMesh) {
         o.material = o.material.clone(); this.mats.push(o.material);
-        if (tint) o.material.color.copy(tint);
-        if (o.material.map) { o.material.emissiveMap = o.material.map; o.material.emissive = new THREE.Color(0x3a3a3a); }
+        if (tint && !src.ped) o.material.color.copy(tint);
+        if (o.material.map && !src.ped) { o.material.emissiveMap = o.material.map; o.material.emissive = new THREE.Color(0x3a3a3a); }
         if (kind === 'civ') { o.material.roughness = 0.75; o.material.metalness = 0.05; }
         o.castShadow = true; o.frustumCulled = false;
       }
@@ -99,6 +187,7 @@ export class Character {
   startDance() { if (!this.danceAct) return; this.dancing = true; this.danceAct.reset().play(); this.danceAct.time = Math.random() * 5; this.danceAct.setEffectiveWeight(1); for (const a of Object.values(this.actions)) a.setEffectiveWeight(0); }
   stopDance() { if (!this.dancing) return; this.dancing = false; this.danceAct.stop(); }
   setTint(c, c2) {
+    if (SRC[this.kind]?.ped) return;
     for (const m of this.mats) { if (this.kind === 'civ' && /Joints/i.test(m.name)) m.color.copy(c2 || new THREE.Color(c).multiplyScalar(0.35)); else m.color.copy(c); }
   }
   attachWeapon(kind) {
@@ -214,6 +303,7 @@ export function randomLook(rng = Math.random) {
   };
 }
 export function applyLook(ch, look) {
+  if (SRC[ch.kind]?.ped) { setAccessories(ch, { hat: 'none', glasses: 'none', bag: 'none', phone: look.phone }); return; }
   ch.setTint(look.tint, look.tint2); setAccessories(ch, look);
   if (look.scale) ch.root.scale.set(look.scale[0], look.scale[1], look.scale[0]);
 }
