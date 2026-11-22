@@ -10,6 +10,7 @@ import { mulberry, roadCoord, nearestRoadIndex, clamp, pick } from './config.js'
 import { shared } from './world.js';
 import { Character, PED_KINDS } from './characters.js';
 import { setInstanceHidden } from './perf.js';
+import { InteriorLife, warmMeshes } from './interior_life.js';
 
 // ---------------------------------------------------------------- textures + materials
 function ctex(w, h, draw) {
@@ -51,12 +52,12 @@ function paint(geo, hex) {
 }
 function uvScale(geo, su, sv) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); return geo; }
 class Kit {
-  constructor() { this.parts = {}; this.cols = []; this.extra = []; }
+  constructor() { this.parts = {}; this.cols = []; this.extra = []; this.seats = []; }
   push(key, geo, hex) { paint(geo, hex); (this.parts[key] || (this.parts[key] = [])).push(geo); return geo; }
   box(key, x, y, z, w, h, d, hex, col = false, tile = 0) {
     const g = new THREE.BoxGeometry(w, h, d); if (tile) uvScale(g, Math.max(w, d) / tile, Math.max(h, Math.min(w, d)) / tile);
     g.translate(x, y + h / 2, z); this.push(key, g, hex);
-    if (col) this.cols.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + h]); return g;
+    if (col && y < 0.6) this.cols.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + h]); return g;
   }
   cyl(key, x, y, z, rt, rb, h, hex, seg = 12, col = false) {
     const g = new THREE.CylinderGeometry(rt, rb, h, seg); g.translate(x, y + h / 2, z); this.push(key, g, hex);
@@ -88,6 +89,8 @@ class Sub {
   cone(key, px, y, pz, r, h, hex, seg = 8) { const [x, z] = this.p(px, pz); return this.k.cone(key, x, y, z, r, h, hex, seg); }
   // world-ish point in kit frame (for NPC spots and interaction points)
   pt(px, pz) { return this.p(px, pz); }
+  // a place to sit: position, the direction the sitter faces, and optionally the table it belongs to (all in piece space)
+  seat(px, pz, fx, fz, tx, tz) { const [x, z] = this.p(px, pz), [ox, oz] = this.p(0, 0), [dx, dz] = this.p(fx, fz); const s = { x, z, yaw: Math.atan2(dx - ox, dz - oz) }; if (tx !== undefined) { const [a, b] = this.p(tx, tz); s.tx = a; s.tz = b; } this.k.seats.push(s); return s; }
 }
 
 const MENU = {
@@ -108,17 +111,17 @@ const F = {
   plant(T, x, z, s = 1, rng) { T.cyl('vc', x, 0, z, 0.22 * s, 0.17 * s, 0.42 * s, pick([0xd9cbb4, 0x2f3238, 0xb86b4b, 0xf4efe6])); T.cyl('vc', x, 0.4 * s, z, 0.03, 0.03, 0.5 * s, 0x5a4a2a, 5); for (let i = 0; i < 7; i++) { const a = i * 0.9 + (rng ? rng() : Math.random()); T.sph('fabric', x + Math.cos(a) * 0.2 * s, 0.85 * s + (i % 3) * 0.16 * s, z + Math.sin(a) * 0.2 * s, 0.2 * s, pick([0x3f7a3a, 0x2f6a35, 0x4f8a45]), 1.4, 0.55, 0.8); } },
   palm(T, x, z, h = 3) { T.cyl('vc', x, 0, z, 0.45, 0.38, 0.6, 0xe9e2d4, 14, true); T.cyl('vc', x, 0.6, z, 0.07, 0.1, h - 0.6, 0x7a6248, 7); for (let i = 0; i < 7; i++) { const a = i * 0.9; T.sph('fabric', x + Math.cos(a) * 0.55, h, z + Math.sin(a) * 0.55, 0.5, 0x3f7a3a, 1.8, 0.18, 0.55); } },
   rug(T, x, z, w, d, hex) { T.box('fabric', x, 0.02, z, w, 0.012, d, hex); T.box('fabric', x, 0.025, z, w - 0.2, 0.008, d - 0.2, new THREE.Color(hex).multiplyScalar(0.8).getHex()); },
-  sofa(T, len, hex) { T.box('fabric', 0, 0.12, 0, len, 0.32, 0.9, hex, true); T.box('fabric', 0, 0.12, -0.35, len, 0.78, 0.22, hex); for (const s of [-1, 1]) T.box('fabric', s * (len / 2 - 0.1), 0.12, 0, 0.2, 0.58, 0.9, hex); const n = Math.max(2, Math.round(len / 0.75)); for (let i = 0; i < n; i++) T.box('fabric', -len / 2 + 0.2 + (i + 0.5) * (len - 0.4) / n, 0.44, 0.06, (len - 0.4) / n - 0.04, 0.14, 0.66, new THREE.Color(hex).offsetHSL(0, 0, 0.04).getHex()); for (const s of [-0.6, 0.6]) T.box('fabric', s * len * 0.3, 0.5, -0.2, 0.42, 0.36, 0.14, pick(FABRICS)); for (const s of [-1, 1]) T.box('vc', s * (len / 2 - 0.12), 0, 0.3, 0.05, 0.12, 0.05, 0x222222); },
+  sofa(T, len, hex) { T.box('fabric', 0, 0.12, 0, len, 0.32, 0.9, hex, true); T.box('fabric', 0, 0.12, -0.35, len, 0.78, 0.22, hex); for (const s of [-1, 1]) T.box('fabric', s * (len / 2 - 0.1), 0.12, 0, 0.2, 0.58, 0.9, hex); const n = Math.max(2, Math.round(len / 0.75)); for (let i = 0; i < n; i++) T.box('fabric', -len / 2 + 0.2 + (i + 0.5) * (len - 0.4) / n, 0.44, 0.06, (len - 0.4) / n - 0.04, 0.14, 0.66, new THREE.Color(hex).offsetHSL(0, 0, 0.04).getHex()); for (const s of [-0.6, 0.6]) T.box('fabric', s * len * 0.3, 0.5, -0.2, 0.42, 0.36, 0.14, pick(FABRICS)); for (const s of [-1, 1]) T.box('vc', s * (len / 2 - 0.12), 0, 0.3, 0.05, 0.12, 0.05, 0x222222); for (let i = 0; i < Math.max(1, Math.floor(len / 0.8)); i++) T.seat(-len / 2 + 0.4 + i * (len - 0.8) / Math.max(1, Math.floor(len / 0.8) - 1 || 1), 0.12, 0, 1); },
   armchair(T, hex) { T.box('fabric', 0, 0.12, 0, 0.85, 0.34, 0.85, hex, true); T.box('fabric', 0, 0.12, -0.33, 0.85, 0.72, 0.2, hex); for (const s of [-1, 1]) T.box('fabric', s * 0.36, 0.12, 0, 0.14, 0.55, 0.85, hex); },
   coffeeTable(T, w = 1.1, d = 0.6) { T.box('gloss', 0, 0.36, 0, w, 0.05, d, pick(WOODS), true); for (const sx of [-1, 1]) for (const sz of [-1, 1]) T.box('metal', sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.06), 0.04, 0.36, 0.04, 0x222222); T.box('vc', 0.15, 0.41, 0, 0.3, 0.04, 0.22, pick(PRODUCT)); T.cyl('gloss', -0.25, 0.41, 0.05, 0.05, 0.04, 0.1, 0xffffff, 10); },
   tv(T, w = 1.4) { T.box('vc', 0, 0, 0, w + 0.4, 0.5, 0.42, pick(WOODS), true); T.box('vc', 0, 0.5, 0.0, 0.3, 0.05, 0.2, 0x111111); T.box('vc', 0, 0.55, 0, w, w * 0.58, 0.05, 0x0c0c0e); T.box('emit', 0, 0.58, 0.028, w - 0.06, w * 0.58 - 0.06, 0.005, pick([0x2b4a6a, 0x3a5a3a, 0x5a3a6a, 0x1d3a5a])); },
   bookcase(T, w = 1.2, h = 2.0, rng = Math.random) { const c = pick(WOODS); T.box('vc', 0, 0, 0, w, h, 0.34, c, true); for (let s = 0; s < 5; s++) { const y = 0.08 + s * (h - 0.1) / 5; T.box('vc', 0, y, 0.02, w - 0.06, 0.03, 0.32, new THREE.Color(c).offsetHSL(0, 0, -0.06).getHex()); let x = -w / 2 + 0.06; while (x < w / 2 - 0.1) { const bw = 0.03 + rng() * 0.05, bh = 0.18 + rng() * 0.14; if (rng() < 0.9) T.box('vc', x + bw / 2, y + 0.03, 0.05, bw, bh, 0.22, pick(PRODUCT)); x += bw + 0.005; } } },
   floorLamp(T, x, z) { T.cyl('metal', x, 0, z, 0.15, 0.15, 0.03, 0x222222); T.cyl('metal', x, 0, z, 0.015, 0.015, 1.5, 0x222222, 6); T.cyl('emit', x, 1.45, z, 0.16, 0.24, 0.3, 0xffe2b0, 14); },
   tableLamp(T, x, y, z) { T.cyl('vc', x, y, z, 0.07, 0.09, 0.22, 0xd9cbb4, 10); T.cyl('emit', x, y + 0.22, z, 0.1, 0.15, 0.2, 0xffe2b0, 12); },
-  diningSet(T, n = 4, round = false, top = 0) { const c = top || pick(WOODS); if (round) { T.cyl('gloss', 0, 0.72, 0, 0.5, 0.5, 0.04, c, 18, false); T.cyl('metal', 0, 0, 0, 0.05, 0.25, 0.72, 0x222222, 10); this._cols(T, 0.55); } else { T.box('gloss', 0, 0.72, 0, 1.4, 0.04, 0.85, c, true); for (const sx of [-1, 1]) for (const sz of [-1, 1]) T.box('vc', sx * 0.62, 0, sz * 0.36, 0.05, 0.72, 0.05, c); } const cc = pick(FABRICS); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const r = round ? 0.72 : 0; const px = round ? Math.cos(a) * r : (i % 2 ? 0.35 : -0.35), pz = round ? Math.sin(a) * r : (i < 2 ? -0.7 : 0.7); this.chair(T, px, pz, cc, round ? a : (i < 2 ? -Math.PI / 2 : Math.PI / 2)); } },
+  diningSet(T, n = 4, round = false, top = 0) { const c = top || pick(WOODS); if (round) { T.cyl('gloss', 0, 0.72, 0, 0.5, 0.5, 0.04, c, 18, false); T.cyl('metal', 0, 0, 0, 0.05, 0.25, 0.72, 0x222222, 10); this._cols(T, 0.55); } else { T.box('gloss', 0, 0.72, 0, 1.4, 0.04, 0.85, c, true); for (const sx of [-1, 1]) for (const sz of [-1, 1]) T.box('vc', sx * 0.62, 0, sz * 0.36, 0.05, 0.72, 0.05, c); } const cc = pick(FABRICS); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const r = round ? 0.72 : 0; const px = round ? Math.cos(a) * r : (i % 2 ? 0.35 : -0.35), pz = round ? Math.sin(a) * r : (i < 2 ? -0.7 : 0.7); this.chair(T, px, pz, cc, round ? a : (i < 2 ? -Math.PI / 2 : Math.PI / 2), 0, 0); } },
   _cols(T, r) { const [x, z] = T.pt(0, 0); T.k.cols.push([x - r, z - r, x + r, z + r, 0.75]); },
-  chair(T, px, pz, hex, ang = 0) { const fx = Math.cos(ang), fz = Math.sin(ang); T.box('vc', px, 0.44, pz, 0.44, 0.05, 0.44, hex); T.box('vc', px + fx * 0.2, 0.44, pz + fz * 0.2, Math.abs(fz) > 0.5 ? 0.44 : 0.05, 0.45, Math.abs(fz) > 0.5 ? 0.05 : 0.44, hex); for (const sx of [-1, 1]) for (const sz of [-1, 1]) T.box('metal', px + sx * 0.19, 0, pz + sz * 0.19, 0.03, 0.44, 0.03, 0x333333); },
-  stool(T, px, pz, hex = 0xe8402a) { T.cyl('metal', px, 0, pz, 0.16, 0.18, 0.03, 0x888888, 10); T.cyl('metal', px, 0, pz, 0.025, 0.025, 0.7, 0xaaaaaa, 6); T.cyl('fabric', px, 0.7, pz, 0.19, 0.19, 0.08, hex, 14); },
+  chair(T, px, pz, hex, ang = 0, tcx, tcz) { const fx = Math.cos(ang), fz = Math.sin(ang); if (tcx !== undefined) T.seat(px, pz, -fx, -fz, tcx, tcz); T.box('vc', px, 0.44, pz, 0.44, 0.05, 0.44, hex); T.box('vc', px + fx * 0.2, 0.44, pz + fz * 0.2, Math.abs(fz) > 0.5 ? 0.44 : 0.05, 0.45, Math.abs(fz) > 0.5 ? 0.05 : 0.44, hex); for (const sx of [-1, 1]) for (const sz of [-1, 1]) T.box('metal', px + sx * 0.19, 0, pz + sz * 0.19, 0.03, 0.44, 0.03, 0x333333); },
+  stool(T, px, pz, hex = 0xe8402a, fx, fz, tx, tz) { if (fx !== undefined) { const st = T.seat(px, pz, fx, fz, tx, tz); st.stool = true; } T.cyl('metal', px, 0, pz, 0.16, 0.18, 0.03, 0x888888, 10); T.cyl('metal', px, 0, pz, 0.025, 0.025, 0.7, 0xaaaaaa, 6); T.cyl('fabric', px, 0.7, pz, 0.19, 0.19, 0.08, hex, 14); },
   bed(T, w = 1.6, hex) { const L = 2.05, c = pick(WOODS); T.box('vc', 0, 0, 0, w + 0.1, 0.35, L, c, true); T.box('vc', 0, 0, -L / 2 + 0.04, w + 0.14, 1.1, 0.08, c); T.box('fabric', 0, 0.35, 0.05, w, 0.22, L - 0.12, 0xf6f4ee); T.box('fabric', 0, 0.5, 0.25, w + 0.04, 0.1, L * 0.65, hex); for (const s of [-1, 1]) T.box('fabric', s * w * 0.24, 0.57, -L / 2 + 0.3, w * 0.42, 0.14, 0.38, 0xffffff); },
   nightstand(T) { const c = pick(WOODS); T.box('vc', 0, 0, 0, 0.48, 0.55, 0.42, c, true); T.box('vc', 0, 0.3, 0.215, 0.4, 0.015, 0.01, 0x222222); },
   wardrobe(T, w = 1.4) { const c = pick(WOODS); T.box('vc', 0, 0, 0, w, 2.15, 0.6, c, true); T.box('vc', 0, 0.1, 0.301, 0.01, 1.95, 0.01, 0x222222); for (const s of [-1, 1]) T.box('metal', s * 0.08, 1.0, 0.31, 0.02, 0.25, 0.02, 0xcccccc); },
@@ -161,7 +164,7 @@ const F = {
   mirror(T, w = 0.8, h = 1.9) { T.box('vc', 0, 0.05, 0, w + 0.08, h + 0.08, 0.04, 0x222222); T.box('mirror', 0, 0.09, 0.025, w, h, 0.01, 0xffffff); },
   glassCase(T, len, rng, items = 'jewel') { T.box('vc', 0, 0, 0, len, 0.85, 0.6, 0x1b1c20, true); T.box('emit', 0, 0.85, 0, len - 0.06, 0.02, 0.54, 0xfff3d8); for (let i = 0; i < Math.floor(len / 0.18); i++) { const x = -len / 2 + 0.12 + i * 0.18; if (items === 'jewel') T.sph('metal', x, 0.9, (rng() - 0.5) * 0.3, 0.025, pick([0xffd34a, 0xe8e8e8, 0xff4f8b, 0x2ad4c4])); else T.box('vc', x, 0.87, (rng() - 0.5) * 0.3, 0.12, 0.05, 0.08, pick(PRODUCT)); } T.box('glass', 0, 0.87, 0, len, 0.3, 0.6, 0xffffff); },
   booth(T, len = 1.6, hex = 0xe8402a) { T.box('fabric', 0, 0, 0, len, 0.46, 0.55, hex, true); T.box('fabric', 0, 0, -0.24, len, 1.1, 0.12, hex); T.box('vc', 0, 0, 0.27, len, 0.46, 0.02, 0xc0c4c8); },
-  cafeTable(T, px, pz, rng, top = 0xf2efe8, chairs = 2, cc0 = 0) { T.cyl('gloss', px, 0.74, pz, 0.36, 0.36, 0.03, top, 16); T.cyl('metal', px, 0, pz, 0.03, 0.25, 0.74, 0x222222, 8); const [x, z] = T.pt(px, pz); T.k.cols.push([x - 0.36, z - 0.36, x + 0.36, z + 0.36, 0.77]); const cc = cc0 || pick(FABRICS); for (let i = 0; i < chairs; i++) { const a = (i / chairs) * Math.PI * 2 + 0.3; this.chair(T, px + Math.cos(a) * 0.62, pz + Math.sin(a) * 0.62, cc, a); } if (rng() < 0.6) T.cyl('gloss', px + 0.1, 0.77, pz, 0.04, 0.035, 0.09, 0xffffff, 10); },
+  cafeTable(T, px, pz, rng, top = 0xf2efe8, chairs = 2, cc0 = 0) { T.cyl('gloss', px, 0.74, pz, 0.36, 0.36, 0.03, top, 16); T.cyl('metal', px, 0, pz, 0.03, 0.25, 0.74, 0x222222, 8); const [x, z] = T.pt(px, pz); T.k.cols.push([x - 0.36, z - 0.36, x + 0.36, z + 0.36, 0.77]); const cc = cc0 || pick(FABRICS); for (let i = 0; i < chairs; i++) { const a = (i / chairs) * Math.PI * 2 + 0.3; this.chair(T, px + Math.cos(a) * 0.62, pz + Math.sin(a) * 0.62, cc, a, px, pz); } if (rng() < 0.6) T.cyl('gloss', px + 0.1, 0.77, pz, 0.04, 0.035, 0.09, 0xffffff, 10); },
   pendant(T, px, pz, y, hex = 0xffd9a0) { T.cyl('vc', px, y, pz, 0.006, 0.006, 3, 0x111111, 4); T.sph('emit', px, y, pz, 0.13, hex); T.cyl('metal', px, y + 0.08, pz, 0.08, 0.22, 0.16, 0x222222, 14); },
   panel(T, px, pz, y, w = 1.2, d = 0.6) { T.box('emit', px, y - 0.03, pz, w, 0.03, d, 0xfff6e6); },
   menuBoard(T, w, y, hex, items) {
@@ -178,7 +181,7 @@ const F = {
   pastryCase(T, len, rng) { T.box('vc', 0, 0, 0, len, 0.95, 0.65, 0xf4efe6, true); T.box('emit', 0, 0.95, 0, len - 0.06, 0.02, 0.6, 0xfff3d8); for (let i = 0; i < Math.floor(len / 0.2); i++) T.sph('fabric', -len / 2 + 0.15 + i * 0.2, 1.02, (rng() - 0.5) * 0.3, 0.07, pick([0xd99a4a, 0xf2d0a0, 0x8a4a2a, 0xffb6c8, 0xfff0d0]), 1, 0.6, 1); T.box('glass', 0, 0.97, 0, len, 0.4, 0.62, 0xffffff); },
   barBack(T, len, rng) { T.box('vc', 0, 0, 0, len, 0.95, 0.5, 0x2a1a12, true); T.box('mirror', 0, 1.1, -0.18, len, 1.2, 0.02, 0xffffff); for (let l = 0; l < 3; l++) { T.box('emit', 0, 1.1 + l * 0.4, -0.12, len, 0.02, 0.18, 0xffb35a); for (let x = -len / 2 + 0.12; x < len / 2 - 0.08; x += 0.17 + rng() * 0.06) { const c = pick([0x2a6a3a, 0x8a5a1a, 0xd8e8e8, 0x6a1a2a, 0xd8a83a, 0x3a5a8a]); T.cyl('gloss', x, 1.12 + l * 0.4, -0.1, 0.04, 0.045, 0.2, c, 10); T.cyl('gloss', x, 1.32 + l * 0.4, -0.1, 0.015, 0.035, 0.1, c, 8); } } },
   washer(T, stacked = false) { for (let k = 0; k < (stacked ? 2 : 1); k++) { const y = k * 0.86; T.box('gloss', 0, y, 0, 0.68, 0.85, 0.66, 0xf4f4f4, true); T.box('vc', 0, y + 0.2, 0.335, 0.44, 0.44, 0.02, 0x333333); T.box('glass', 0, y + 0.24, 0.35, 0.36, 0.36, 0.01, 0xffffff); T.box('emit', 0.2, y + 0.75, 0.335, 0.12, 0.05, 0.005, 0x4ad1a8); } },
-  salonStation(T, hex = 0xff4f8b) { T.box('vc', 0, 0, -0.1, 1.0, 0.85, 0.4, 0xf4f4f0, true); T.box('mirror', 0, 1.0, -0.28, 0.85, 1.1, 0.02, 0xffffff); for (let i = 0; i < 6; i++) T.sph('emit', -0.47 + (i % 2) * 0.94, 1.1 + Math.floor(i / 2) * 0.4, -0.26, 0.04, 0xfff3d8); T.cyl('metal', 0, 0, 0.6, 0.28, 0.32, 0.05, 0x222222, 14); T.cyl('metal', 0, 0.05, 0.6, 0.05, 0.05, 0.38, 0xaaaaaa, 8); T.box('fabric', 0, 0.43, 0.6, 0.55, 0.12, 0.55, hex); T.box('fabric', 0, 0.55, 0.36, 0.55, 0.65, 0.1, hex); const [x, z] = T.pt(0, 0.6); T.k.cols.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1]); },
+  salonStation(T, hex = 0xff4f8b) { T.box('vc', 0, 0, -0.1, 1.0, 0.85, 0.4, 0xf4f4f0, true); T.box('mirror', 0, 1.0, -0.28, 0.85, 1.1, 0.02, 0xffffff); for (let i = 0; i < 6; i++) T.sph('emit', -0.47 + (i % 2) * 0.94, 1.1 + Math.floor(i / 2) * 0.4, -0.26, 0.04, 0xfff3d8); T.cyl('metal', 0, 0, 0.6, 0.28, 0.32, 0.05, 0x222222, 14); T.cyl('metal', 0, 0.05, 0.6, 0.05, 0.05, 0.38, 0xaaaaaa, 8); T.box('fabric', 0, 0.43, 0.6, 0.55, 0.12, 0.55, hex); T.box('fabric', 0, 0.55, 0.36, 0.55, 0.65, 0.1, hex); const [x, z] = T.pt(0, 0.6); T.k.cols.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3, 1]); const st = T.seat(0, 0.62, 0, -1); st.station = true; },
   bike(T, px, pz, hex) { for (const s of [-0.5, 0.5]) { const g = new THREE.TorusGeometry(0.33, 0.025, 6, 18); g.rotateY(Math.PI / 2); const [x, z] = T.pt(px, pz + s); g.translate(x, 0.35, z); if (!(T.rq & 1)) g.rotateY(0); T.k.push('vc', g, 0x111111); } T.box('vc', px, 0.55, pz, 0.04, 0.04, 0.95, hex); T.box('vc', px, 0.35, pz + 0.1, 0.04, 0.45, 0.04, hex); T.box('vc', px, 0.8, pz - 0.38, 0.4, 0.03, 0.03, 0x222222); T.box('fabric', px, 0.82, pz + 0.25, 0.1, 0.05, 0.22, 0x111111); },
   surfboard(T, px, pz, hex) { const g = new THREE.CapsuleGeometry(0.24, 1.5, 4, 10); g.scale(1, 1, 0.12); const [x, z] = T.pt(px, pz); g.translate(x, 1.05, z); T.k.push('gloss', g, hex); },
   recordBin(T, len, rng) { T.box('vc', 0, 0, 0, len, 0.8, 0.5, 0x4a3324, true); for (let x = -len / 2 + 0.05; x < len / 2 - 0.02; x += 0.025) T.box('vc', x, 0.8, 0, 0.01, 0.3, 0.31, pick(PRODUCT)); },
@@ -186,7 +189,7 @@ const F = {
   bucket(T, px, pz, rng) { T.cyl('metal', px, 0, pz, 0.17, 0.14, 0.38, 0x8a939c, 12); const c = pick([0xff4f8b, 0xffc145, 0xe8402a, 0xffffff, 0xb48cff, 0xff9a3c]); for (let i = 0; i < 9; i++) T.sph('fabric', px + (rng() - 0.5) * 0.24, 0.5 + rng() * 0.2, pz + (rng() - 0.5) * 0.24, 0.06, c); for (let i = 0; i < 5; i++) T.sph('fabric', px + (rng() - 0.5) * 0.28, 0.42, pz + (rng() - 0.5) * 0.28, 0.05, 0x3f7a3a, 1, 2, 1); },
   atm(T) { T.box('metal', 0, 0, 0, 0.75, 1.6, 0.6, 0x2a2e33, true); T.box('emit', 0, 1.1, 0.31, 0.32, 0.24, 0.005, 0x2ad4c4); T.box('vc', 0, 0.95, 0.33, 0.5, 0.05, 0.12, 0x111111); T.box('emit', 0, 1.42, 0.305, 0.6, 0.12, 0.005, 0xffc145); },
   slushie(T) { T.box('metal', 0, 0.95, 0, 0.6, 0.4, 0.45, 0xcccccc); for (const [s, c] of [[-0.15, 0xff2a8a], [0.15, 0x29e7ff]]) T.cyl('emit', s, 1.35, 0, 0.12, 0.12, 0.42, c, 12); },
-  chairsRow(T, n, hex = 0x2f3a4a) { for (let i = 0; i < n; i++) { const x = -(n - 1) * 0.28 + i * 0.56; T.box('fabric', x, 0.42, 0, 0.5, 0.08, 0.5, hex); T.box('fabric', x, 0.5, -0.22, 0.5, 0.45, 0.06, hex); } T.box('metal', 0, 0, 0, n * 0.56, 0.42, 0.05, 0x666666, true); },
+  chairsRow(T, n, hex = 0x2f3a4a) { for (let i = 0; i < n; i++) { const x = -(n - 1) * 0.28 + i * 0.56; T.seat(x, 0.02, 0, 1); T.box('fabric', x, 0.42, 0, 0.5, 0.08, 0.5, hex); T.box('fabric', x, 0.5, -0.22, 0.5, 0.45, 0.06, hex); } T.box('metal', 0, 0, 0, n * 0.56, 0.42, 0.05, 0x666666, true); },
   vending(T, hex = 0xe8402a) { T.box('vc', 0, 0, 0, 0.9, 1.85, 0.75, hex, true); T.box('emit', -0.1, 0.55, 0.38, 0.55, 1.1, 0.005, 0xdff3ff); for (let l = 0; l < 5; l++) for (let b = 0; b < 4; b++) T.box('vc', -0.3 + b * 0.13, 0.6 + l * 0.21, 0.36, 0.08, 0.12, 0.02, pick(PRODUCT)); },
   sign(kit, x, y, z, rq, text, color, w = 2.6) {
     const t = ctex(1024, 256, (g, W, H) => { g.clearRect(0, 0, W, H); g.font = `110px Pacifico, Bungee, cursive`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = color; g.shadowBlur = 36; g.fillStyle = color; for (let i = 0; i < 2; i++) g.fillText(text, W / 2, H / 2 + 6, W - 60); g.shadowBlur = 6; g.fillStyle = '#fff'; g.fillText(text, W / 2, H / 2 + 6, W - 60); });
@@ -262,10 +265,11 @@ export class Interiors {
   constructor(G) {
     this.G = G; this.units = []; this.grid = new Map(); this.open = []; this.cache = new Map(); this.inside = null; this.searched = new Set(); this.t = 0;
     this.lights = [0, 1].map(() => { const l = new THREE.PointLight(0xffe6c8, 0, 18, 1.6); l.position.set(0, -50, 0); G.scene.add(l); return l; });
-    this.slots = [null, null];
+    this.slots = [null, null]; this.life = new InteriorLife(G);
     this.discover(); this.buildDoors();
     // warm the interior shader programs once, off-screen, so the first door you open doesn't stall
     const warm = new THREE.Group(); const m = mats(); let i = 0; for (const k in m) { const me = new THREE.Mesh(paint(new THREE.BoxGeometry(0.1, 0.1, 0.1), 0xffffff), m[k]); me.position.set(i++ * 0.2, -40, 0); warm.add(me); }
+    for (const w of warmMeshes()) { w.position.set(i++ * 0.2, -40, 0); warm.add(w); }
     G.scene.add(warm); try { G.renderer.compileAsync(warm, G.camera, G.scene).then(() => G.scene.remove(warm)); } catch (e) { G.scene.remove(warm); }
   }
   discover() {
@@ -352,7 +356,7 @@ export class Interiors {
     shared.uCut.value[slot].set(u.rect.minx, u.rect.minz, u.rect.maxx, u.rect.maxz); shared.uCutH.value.setComponent(slot, u.cutH);
     for (const im of this.doorMeshes[u.ext] || []) setInstanceHidden(im, u.doorIdx, true);
     const L = this.lights[slot]; L.position.copy(I.lightPos); L.intensity = I.lightI; L.distance = I.lightD; L.color.setHex(I.lightC);
-    this.relocate(u, true); this.spawnPeople(u);
+    this.relocate(u, true); u.residentT = 0; u.warned = false; u.called = false; u.resident = null; this.life.start(u);
   }
   closeUnit(u) {
     const i = this.open.indexOf(u); if (i < 0) return; this.open.splice(i, 1);
@@ -364,7 +368,7 @@ export class Interiors {
     this.lights[u.slot].intensity = 0; this.lights[u.slot].position.set(0, -50, 0);
     this.slots[u.slot] = null; u.slot = -1;
     this.relocate(u, false);
-    for (const p of u.people || []) p.ch.remove(); u.people = null;
+    this.life.stop(u);
     if (this.inside === u) this.inside = null;
   }
   // the building's own collision box is replaced by boxes covering only its closed parts
@@ -389,18 +393,6 @@ export class Interiors {
     if (u.place) moveP(u.place, 'pos');
     if (u.kind === 'mall') for (const pl of G.activities.places) if (pl.type === 'mall' && !pl.small && !u.moved.some(m => m[0] === pl)) moveP(pl, 'pos');
   }
-  spawnPeople(u) {
-    const G = this.G, I = u.I, rng = mulberry(u.seed + Math.floor(G.hours));
-    u.people = [];
-    const kind = () => PED_KINDS.length ? PED_KINDS[(rng() * PED_KINDS.length) | 0] : (rng() < 0.5 ? 'male' : 'female');
-    const put = (spot, role) => { const ch = new Character(G.scene, kind()); ch.pos.set(spot.x, 0, spot.z); ch.yaw = spot.yaw; ch.root.position.copy(ch.pos); ch.root.rotation.y = ch.yaw; u.people.push({ ch, role, spot }); return ch; };
-    const open = u.kind === 'house' || this.isOpen(u);
-    if (u.kind === 'house') { if (rng() < 0.55 && G.hours > 7 && G.hours < 23.5 && I.spots.length) { const sp = I.spots[(rng() * I.spots.length) | 0]; put(sp, 'resident'); if (sp.sit) u.people[0].sit = true; } u.resident = u.people[0] || null; u.residentT = 0; u.warned = false; u.called = false; return; }
-    if (!open) return;
-    if (I.staff) put(I.staff, 'staff');
-    const n = Math.min(I.spots.length, u.kind === 'mall' ? 6 : 1 + Math.floor(rng() * 3));
-    for (let i = 0; i < n; i++) put(I.spots[i], I.spots[i].sit ? 'sit' : 'browse');
-  }
   isOpen(u) { const k = { store: 'store', clothes: 'clothes', mall: 'mall', eatery: u.sub === 'diner' ? 'diner' : 'cafe', bar: 'bar' }[u.kind]; return !k || !this.G.life?.closedMsg(k, u.name); }
 
   // ------------------------------------------------ per frame
@@ -412,19 +404,14 @@ export class Interiors {
     const was = this.inside; this.inside = this.open.find(u => this.inRect(u, p.x, p.z, 0.05)) || null;
     if (this.inside && this.inside !== was) this.onEnter(this.inside);
     if (G.weather?.lines) G.weather.lines.visible = !this.inside;
-    // people
-    for (const u of this.open) for (const pp of u.people || []) {
-      const ch = pp.ch; if (ch.dead) continue;
-      if (pp.role === 'resident' && pp.flee) { const dx = pp.flee.x - ch.pos.x, dz = pp.flee.z - ch.pos.z, d = Math.hypot(dx, dz); if (d > 0.3) { ch.yaw = Math.atan2(dx, dz); ch.pos.x += dx / d * 4 * dt; ch.pos.z += dz / d * 4 * dt; ch.animate(dt, 4); } else ch.animate(dt, 0); }
-      else { if (pp.role !== 'sit' && this.inside === u && Math.hypot(p.x - ch.pos.x, p.z - ch.pos.z) < 4) ch.yaw = lerpA(ch.yaw, Math.atan2(p.x - ch.pos.x, p.z - ch.pos.z), 1 - Math.exp(-3 * dt)); ch.animate(dt, 0); if (pp.role === 'sit' || pp.sit) sitPose(ch); }
-      ch.root.position.set(ch.pos.x, (pp.role === 'sit' || (pp.sit && !pp.flee)) ? -0.42 : 0, ch.pos.z); ch.root.rotation.y = ch.yaw;
-    }
+    // the people inside every open shop and home
+    this.life.pump(); for (const u of this.open) this.life.update(u, dt);
     const u = this.inside; if (!u) return null;
     // homeowners don't like visitors
     if (u.kind === 'house' && u.resident && !u.resident.dead) {
       u.residentT += dt; const pc = G.playerChar();
       if (!u.warned && u.residentT > 1.2) { u.warned = true; G.hud.note(pick(['"Hey! Who let you in? Get out of my house!"', '"¡Oye! This is a private home. Out!"', '"I\'m calling the cops if you don\'t leave. Now."'])); }
-      if (!u.called && (u.residentT > 9 || (G.weapon !== 'fists' && G.mouse.r))) { u.called = true; G.wanted.crime('trespass', p, {}); const rp = u.people.find(x => x.role === 'resident'); if (rp) { rp.flee = { x: u.I.backPt.x, z: u.I.backPt.z }; rp.sit = false; } G.hud.note('The homeowner called the police.'); }
+      if (!u.called && (u.residentT > 9 || (G.weapon !== 'fists' && G.mouse.r))) { u.called = true; G.wanted.crime('trespass', p, {}); const ra = u.residentA; if (ra && u.life) { ra.flee = true; this.life.stand(ra); ra.state = 'move'; this.life.go(u, ra, u.I.backPt, 4.2); } G.hud.note('The homeowner called the police.'); }
     }
     // interaction points built by the room generator
     for (const it of u.I.acts) {
@@ -510,7 +497,13 @@ export class Interiors {
     }
     // local spots -> world
     const conv = s => { const w = toW(s.x, s.z); return { ...s, x: w.x, z: w.z, yaw: (s.yaw || 0) + yaw }; };
-    I.spots = I.spots.map(conv); if (I.staff) I.staff = conv(I.staff); if (I.service) I.service = conv(I.service);
+    // seats: furniture seats plus any sit-spots that don't duplicate one
+    const seats = kit.seats.slice(); for (const sp of I.spots) if (sp.sit && !seats.some(q => Math.hypot(q.x - sp.x, q.z - sp.z) < 0.5)) seats.push({ x: sp.x, z: sp.z, yaw: sp.yaw });
+    I.seats = seats.map(q => { const c = conv(q); if (q.tx !== undefined) { const t = toW(q.tx, q.tz); c.tx = t.x; c.tz = t.z; } c.busy = null; return c; });
+    I.spots = I.spots.filter(sp => !sp.sit).map(conv); if (I.staff) I.staff = conv(I.staff); if (I.service) I.service = conv(I.service);
+    I.staffPts = (I.staffPts || []).map(conv);
+    I.entryIn = toW(dx, 1.3); I.doorOut = toW(dx, -1.6); I.tangent = { x: cy, z: -sy }; I.inward = { x: sy, z: cy };
+    I.rect = u.rect;
     I.acts = I.acts.map(a => { const w = toW(a.x, a.z); return { ...a, x: w.x, z: w.z }; });
     return I;
   }
@@ -538,7 +531,8 @@ function ceilingLights(ctx, kind = 'panel', every = 3) {
   const { kit, W, D, H } = ctx; const T = kit.at(0, 0, 0);
   for (let x = -W / 2 + every / 2; x < W / 2; x += every) for (let z = every / 2; z < D; z += every) { if (kind === 'panel') F.panel(T, x, z, H, 1.1, 0.55); else if (kind === 'pendant') F.pendant(T, x, z, H - 0.9); else F.pendant(T, x, z, H - 0.55, 0xfff1d8); }
 }
-function staffAt(ctx, x, z, rq) { const yaw = [0, Math.PI / 2, Math.PI, -Math.PI / 2][rq]; ctx.I.staff = { x, z, yaw }; }
+function staffAt(ctx, x, z, rq, reach = 1.1) { const yaw = [0, Math.PI / 2, Math.PI, -Math.PI / 2][rq]; ctx.I.staff = { x, z, yaw }; const ax = rq & 1 ? 0 : 1, az = rq & 1 ? 1 : 0;
+  ctx.I.staffPts = [{ x, z, yaw }, { x: clamp(x + ax * reach, -ctx.W / 2 + 0.6, ctx.W / 2 - 0.6), z: clamp(z + az * reach, 0.8, ctx.D - 0.4), yaw }, { x: clamp(x - ax * reach, -ctx.W / 2 + 0.6, ctx.W / 2 - 0.6), z: clamp(z - az * reach, 0.8, ctx.D - 0.4), yaw }]; }
 function serviceAt(ctx, x, z) { ctx.I.service = { x, z }; }
 function spot(ctx, x, z, yaw, sit = false) { ctx.I.spots.push({ x, z, yaw, sit }); }
 
@@ -658,8 +652,8 @@ GEN.eatery = ctx => {
   F.barBack(kit.at(0, D - 0.45, 2), cl, rng);
   F.menuBoard(kit.at(0, D - 0.22, 2), Math.min(cl, 3), H - 1.95, 0x1d2b4a, MENU[sub] || MENU.cafe);
   staffAt(ctx, 0.6, D - 0.9, 2); serviceAt(ctx, 0, D - 2.4);
-  if (sub === 'diner') { for (let i = 0; i < Math.floor((cl - 0.5) / 0.7); i++) F.stool(kit.at(0, 0), -cl / 2 + 0.5 + i * 0.7, D - 2.2, 0xe8402a);
-    for (const s of [-1, 1]) { const x = s * (W / 2 - 0.85); for (let z = 1.2; z < D - 3.4; z += 2.1) { if (!clearOfDoor(ctx, x, 1.6) && z < 2.5) continue; F.booth(kit.at(x, z, 0), 1.5, 0xe8402a); F.booth(kit.at(x, z + 1.45, 2), 1.5, 0xe8402a); kit.box('gloss', x, 0.74, z + 0.72, 1.4, 0.04, 0.7, 0xf2efe8, true); kit.box('metal', x, 0, z + 0.72, 0.08, 0.74, 0.08, 0xaaaaaa); spot(ctx, x - 0.3, z + 0.05, 0, true); } } }
+  if (sub === 'diner') { for (let i = 0; i < Math.floor((cl - 0.5) / 0.7); i++) F.stool(kit.at(0, 0), -cl / 2 + 0.5 + i * 0.7, D - 2.2, 0xe8402a, 0, 1, -cl / 2 + 0.5 + i * 0.7, D - 1.6);
+    for (const s of [-1, 1]) { const x = s * (W / 2 - 0.85); for (let z = 1.2; z < D - 3.4; z += 2.1) { if (!clearOfDoor(ctx, x, 1.6) && z < 2.5) continue; F.booth(kit.at(x, z, 0), 1.5, 0xe8402a); F.booth(kit.at(x, z + 1.45, 2), 1.5, 0xe8402a); kit.box('gloss', x, 0.74, z + 0.72, 1.4, 0.04, 0.7, 0xf2efe8, true); kit.box('metal', x, 0, z + 0.72, 0.08, 0.74, 0.08, 0xaaaaaa); const T0 = kit.at(0, 0); for (const sx of [-0.38, 0.38]) { T0.seat(x + sx, z + 0.08, 0, 1, x, z + 0.72); T0.seat(x + sx, z + 1.37, 0, -1, x, z + 0.72); } } } }
   else { const cols = Math.max(1, Math.floor((W - 1.2) / 2.7)), rows = Math.max(1, Math.floor((D - 3.8) / 2.6)), chairC = pick([0x1b1c20, 0x8a5a36, 0x2f5a4a, 0xd9cbb4, 0x7a3f4d]);
     for (let i = 0; i < cols; i++) for (let r = 0; r < rows; r++) { const x = -W / 2 + 1.2 + i * (W - 2.4) / Math.max(1, cols - 1 || 1), z = 1.6 + r * 2.6; if (!clearOfDoor(ctx, x, 1.4) && z < 2.6) continue; F.cafeTable(kit.at(0, 0), cols === 1 ? 0 : x, z, rng, sub === 'restaurant' ? 0xffffff : 0xf2efe8, sub === 'restaurant' ? 4 : 2, chairC); if (rng() < 0.5) spot(ctx, (cols === 1 ? 0 : x) + 0.62, z, -Math.PI / 2, true); if (sub === 'restaurant') kit.box('fabric', cols === 1 ? 0 : x, 0.76, z, 0.76, 0.005, 0.76, 0xffffff); } }
   F.plant(kit.at(0, 0), -W / 2 + 0.45, D - 2.6, 1.2, rng); F.plant(kit.at(0, 0), W / 2 - 0.45, 0.6, 1.0, rng);
@@ -674,7 +668,7 @@ function foodCounter(ctx, label, opts, color = '#ffc145', bakery = false) {
   F.register(kit.at(0, D - 1.5, 2), cl / 2 - 0.3, 0.1); F.barBack(kit.at(0, D - 0.45, 2), cl, rng); F.menuBoard(kit.at(0, D - 0.22, 2), Math.min(cl, 2.6), H - 1.95, 0x1b1c20, bakery ? MENU.bakery : MENU.food);
   staffAt(ctx, 0, D - 0.85, 2); serviceAt(ctx, 0, D - 2.3);
   // window bar with stools, a couple of tables
-  for (let i = 0; i < Math.floor((W - 2) / 0.65); i++) { const x = -W / 2 + 0.8 + i * 0.65; if (!clearOfDoor(ctx, x, 0.6)) continue; F.stool(kit.at(0, 0), x, 0.85, pick([0xe8402a, 0xffc145, 0x2ad4c4])); }
+  for (let i = 0; i < Math.floor((W - 2) / 0.65); i++) { const x = -W / 2 + 0.8 + i * 0.65; if (!clearOfDoor(ctx, x, 0.6)) continue; F.stool(kit.at(0, 0), x, 0.85, pick([0xe8402a, 0xffc145, 0x2ad4c4]), 0, -1, x, 0.45); }
   kit.box('gloss', 0, 1.0, 0.45, W - 0.6, 0.04, 0.4, 0x8a5a36); spot(ctx, -W / 4, 0.9, Math.PI, false);
   if (D > 6) F.cafeTable(kit.at(0, 0), W / 4, D * 0.5, rng, 0xf2efe8, 2);
   F.sign(kit, 0, H - 0.45, D - 0.24, 2, u.name, color, Math.min(cl, 2.8));
@@ -691,9 +685,9 @@ GEN.bar = ctx => {
   const side = dx > 0 ? -1 : 1, bxp = side * (W / 2 - 1.5), bl = D - 2.4;
   F.counter(kit.at(bxp, 1.0 + bl / 2, side > 0 ? 3 : 1), bl, 0x1b1c20, 0x2a1a12);
   F.barBack(kit.at(side * (W / 2 - 0.3), 1.0 + bl / 2, side > 0 ? 3 : 1), bl, rng);
-  for (let z = 1.4; z < 1.0 + bl; z += 0.75) F.stool(kit.at(0, 0), bxp - side * 0.75, z, 0x1b1c20);
+  for (let z = 1.4; z < 1.0 + bl; z += 0.75) F.stool(kit.at(0, 0), bxp - side * 0.75, z, 0x1b1c20, side, 0, bxp, z);
   staffAt(ctx, side * (W / 2 - 0.9), 1.0 + bl / 2, side > 0 ? 3 : 1); serviceAt(ctx, bxp - side * 0.9, 1.0 + bl / 2);
-  for (let z = 1.6; z < D - 1.5; z += 2.0) { const x = -side * (W / 2 - 0.85); F.booth(kit.at(x, z, 0), 1.4, 0x6a1a2a); F.booth(kit.at(x, z + 1.35, 2), 1.4, 0x6a1a2a); kit.box('gloss', x, 0.74, z + 0.67, 1.3, 0.04, 0.65, 0x1b1c20, true); F.tableLamp(kit.at(0, 0), x, 0.78, z + 0.67); spot(ctx, x + 0.3, z + 0.05, 0, true); }
+  for (let z = 1.6; z < D - 1.5; z += 2.0) { const x = -side * (W / 2 - 0.85); F.booth(kit.at(x, z, 0), 1.4, 0x6a1a2a); F.booth(kit.at(x, z + 1.35, 2), 1.4, 0x6a1a2a); kit.box('gloss', x, 0.74, z + 0.67, 1.3, 0.04, 0.65, 0x1b1c20, true); F.tableLamp(kit.at(0, 0), x, 0.78, z + 0.67); const T0 = kit.at(0, 0); for (const sx of [-0.35, 0.35]) { T0.seat(x + sx, z + 0.08, 0, 1, x, z + 0.67); T0.seat(x + sx, z + 1.27, 0, -1, x, z + 0.67); } }
   for (const s of [-1, 1]) kit.box('emit', s * (W / 2 - 0.2), H - 0.25, D / 2, 0.04, 0.04, D - 1, s > 0 ? 0xff2a8a : 0x29e7ff);
   F.sign(kit, 0, H - 0.6, D - 0.24, 2, u.name, '#ff2a8a', 2.6);
   for (let z = 1.5; z < D; z += 2.2) F.pendant(kit.at(0, 0), 0, z, H - 0.9, 0xff9a5a);

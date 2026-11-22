@@ -98,6 +98,7 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 - **Walk in:** every shop and house has a door. Walk up to it and the inside opens. You can see through the windows from the street, and the outside world keeps going while you're in.
 - **Shops:** walk to the counter for the menu. Number keys buy things (4, 5, ...). Food heals, drinks refill Focus, the pharmacy sells first aid, the florist sells bouquets that raise Duo trust, and the hospital desk treats you for $60.
 - **Old interactions now happen inside:** the Kwik Stop till (buying or robbing), Thread Haus and the Galleria wardrobe, eatery menus and Glimpse Eats shifts, and the safehouse bed.
+- **People inside:** staff, customers who come and go from the street, waiters who bring plates to tables, and shoppers who pay before they leave. Pull a gun and everyone runs.
 - **Houses:** if someone's home, they'll warn you, then call the police (1 star) if you stay or pull a gun. Press E at the bedroom dresser to search it for cash. Doing that in front of the owner counts as theft.
 - **Opening hours:** cafés, the diner, bars, the mall and clothing stores keep their hours. When they're closed you can still walk in, but there's no service.
 - **Camera:** indoors the camera moves in closer and stays inside the room.
