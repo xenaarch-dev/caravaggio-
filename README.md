@@ -6,6 +6,13 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v5.3: interiors
+Every shop and house on the map can be entered: 604 houses, 591 street shops, the 9 eateries, the 4 Kwik Stops, both Thread Haus stores, the Galleria mall, Solana General, Solana PD and both safehouses (1,212 in all).
+- **No loading screens.** When you walk up to a door, that building's ground floor opens in place. Its outside walls are cut out of the building shader, and a real shell is built in their place. The shell's windows and storefront glass line up with the painted facade, the door swings inward, and there's a ceiling with its own lights. Police, pedestrians, weather and the clock keep running, and you can see the street through the windows.
+- **Furnished from 30 layouts:** houses (living room, kitchen, bedroom, bathroom), convenience stores and markets, pharmacies, boutiques, cafés, diners, restaurants, taquerías and bakeries with real menu boards, bars, laundromats, salons, barbers, tattoo studios, yoga studios, record shops, bookshops, jewellers, pawn shops, bike shops, florists, pet shops, the mall (fountain, palms, escalators, 12 storefronts), the hospital lobby, the police front desk and the safehouse apartments.
+- **People and things to do:** staff stand behind counters and customers browse or sit. Counter purchases heal you, refill Focus or raise Duo trust, and the hospital treats you. Robbing a Kwik Stop, shopping for clothes, ordering at eateries and sleeping at a safehouse now all happen inside.
+- **Homeowners:** about half of homes are occupied in the daytime. Residents tell you to leave and call the police if you stay or draw a weapon. You can search a bedroom dresser for a little cash.
+
 ## What's new in v5.1
 The pass that fills in what v5 left out and adds street-level detail:
 - **Solana Link light rail:** an elevated two-car tram on a viaduct along the beach between Ocean Drive and Palmira Key. Stairs at each station, $2 with E, ride on the deck and press E to get off at the far end.

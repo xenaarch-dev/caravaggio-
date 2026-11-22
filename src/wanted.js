@@ -2,7 +2,7 @@ import { clamp, rand } from './config.js';
 
 // GTA VI-style wanted system: 6 stars, witness/CCTV descriptions, search zones.
 // status: none | reported (hollow) | seen (solid white) | lost (flashing) | search (red)
-const SEVERITY = { brandish: 1, wound: 1, gunfire: 1, assault: 1, carjack: 1, theft: 1, hitPed: 1, murder: 2, robbery: 2, copAssault: 3, vehicleBlast: 2 };
+const SEVERITY = { trespass: 1, brandish: 1, wound: 1, gunfire: 1, assault: 1, carjack: 1, theft: 1, hitPed: 1, murder: 2, robbery: 2, copAssault: 3, vehicleBlast: 2 };
 
 export class Wanted {
   constructor(G) { this.G = G; this.reset(); }

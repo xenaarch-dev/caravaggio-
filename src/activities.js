@@ -48,7 +48,7 @@ export class Activities {
       }
       scene.add(tg);
       const pos = new THREE.Vector3(fx + f.nx * 1.5, 0, fz + f.nz * 1.5);
-      this.places.push({ type: 'eat', ...E, pos, marker: makeMarker(scene, 0xffc145, 1.0, 1.4) }); this.places.at(-1).marker.position.copy(pos);
+      this.places.push({ type: 'eat', ...E, pos, b, f, marker: makeMarker(scene, 0xffc145, 1.0, 1.4) }); this.places.at(-1).marker.position.copy(pos);
     }
     // ---- mall, gym, fishing pier ----
     const mall = world.pois.find(p => p.type === 'mall'); if (mall) { this.places.push({ type: 'mall', name: 'Galleria Solana', pos: mall.pos.clone(), marker: makeMarker(scene, 0xff4f8b, 1.4, 1.8) }); this.places.at(-1).marker.position.copy(mall.pos); }

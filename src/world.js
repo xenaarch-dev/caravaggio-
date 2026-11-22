@@ -11,7 +11,7 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 float fbm(vec2 p){ float v=0.,a=.5; for(int i=0;i<4;i++){v+=a*vnoise(p);p*=2.03;a*=.5;} return v;}
 `;
 
-export const shared = { uTime: { value: 0 }, uNight: { value: 0 }, uDusk: { value: 0 }, uWet: { value: 0 }, uCloud: { value: 0 }, uFlash: { value: 0 } };
+export const shared = { uTime: { value: 0 }, uNight: { value: 0 }, uDusk: { value: 0 }, uWet: { value: 0 }, uCloud: { value: 0 }, uFlash: { value: 0 }, uCut: { value: [new THREE.Vector4(1e6, 1e6, 1e6, 1e6), new THREE.Vector4(1e6, 1e6, 1e6, 1e6)] }, uCutH: { value: new THREE.Vector2(0, 0) } };
 
 // ---------- collision ----------
 export class Collision {
@@ -136,7 +136,7 @@ export function buildWorld(scene, renderer, assets) {
   const sc = sun.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 600;
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.08; sc.updateProjectionMatrix();
   scene.add(sun, sun.target);
-  const hemi = new THREE.HemisphereLight(0xbfdcff, 0x8a6f55, 0.6); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(0xbfdcff, 0x8a6f55, 0.6); scene.add(hemi); world.hemi = hemi;
   scene.fog = new THREE.FogExp2(0xffc9a0, 0.0011);
 
   // stars + moon
@@ -295,7 +295,7 @@ export function buildWorld(scene, renderer, assets) {
   const overlapsReserved = (x0, z0, x1, z1) => reserved.some(r => x0 < r[2] + 2 && x1 > r[0] - 2 && z0 < r[3] + 2 && z1 > r[1] - 2);
   function addB(x0, z0, x1, z1, h, color, style, acc = Math.floor(rng() * 5)) {
     const b = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h, color, style, seed: rng() * 100, acc };
-    B.push(b); col.add(x0, z0, x1, z1, h, 'bld'); return b;
+    B.push(b); b.box = col.add(x0, z0, x1, z1, h, 'bld'); return b;
   }
 
   // POIs first (reserve space)
@@ -324,9 +324,9 @@ export function buildWorld(scene, renderer, assets) {
     reserved.push([x0, z0 + 4, x0 + w, z0 + 4 + dz]);
     const style = p.type === 'respray' || p.type === 'garage' ? 3 : p.type === 'hospital' || p.type === 'mall' ? 1 : 0;
     const color = new THREE.Color(p.type === 'store' ? 0xf4f4f0 : p.type === 'police' ? 0x8a97ad : p.type === 'hospital' ? 0xdfe8ee : p.type === 'clothes' ? 0xf6b6c8 : p.type === 'safe' ? 0xfcd5a5 : 0x8a8f94);
-    addB(x0, z0 + 4, x0 + w, z0 + 4 + dz, h, color, style, 1);
+    const pb = addB(x0, z0 + 4, x0 + w, z0 + 4 + dz, h, color, style, 1);
     const door = new THREE.Vector3(x0 - 3, 0, z0 + 4 + dz / 2);
-    world.pois.push({ ...p, pos: door, face: new THREE.Vector3(x0, h - 1.6, z0 + 4 + dz / 2), h });
+    world.pois.push({ ...p, pos: door, face: new THREE.Vector3(x0, h - 1.6, z0 + 4 + dz / 2), h, b: pb });
     // sign
     const tex = neonSignTexture(p.sign, p.c, SIGN_FONT[p.type]);
     const sm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false, fog: true });
@@ -465,7 +465,7 @@ export function buildWorld(scene, renderer, assets) {
   bgeo.setAttribute('aData', new THREE.InstancedBufferAttribute(aData, 4));
   const bmat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
   bmat.onBeforeCompile = sh => {
-    sh.uniforms.uNight = shared.uNight; sh.uniforms.uTime = shared.uTime;
+    sh.uniforms.uNight = shared.uNight; sh.uniforms.uTime = shared.uTime; sh.uniforms.uCut = shared.uCut; sh.uniforms.uCutH = shared.uCutH;
     sh.vertexShader = 'attribute vec3 aColor; attribute vec4 aData; varying vec3 vWP; varying vec3 vON; varying vec3 vCol; varying vec4 vData;\n' + sh.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vON = normal; vCol = aColor; vData = aData;')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -474,10 +474,14 @@ export function buildWorld(scene, renderer, assets) {
           wq = instanceMatrix * wq;
         #endif
         vWP = (modelMatrix*wq).xyz;`);
-    sh.fragmentShader = 'uniform float uNight, uTime; varying vec3 vWP; varying vec3 vON; varying vec3 vCol; varying vec4 vData;\n' + NOISE_GLSL + `
+    sh.fragmentShader = 'uniform float uNight, uTime; uniform vec4 uCut[2]; uniform vec2 uCutH; varying vec3 vWP; varying vec3 vON; varying vec3 vCol; varying vec4 vData;\n' + NOISE_GLSL + `
       float ih(vec2 p, float s){ ivec2 i = ivec2(floor(p)) + ivec2(32768); uvec2 q = uvec2(i); uint n = q.x * 1597334677u ^ q.y * 3812015801u ^ uint(s*1000.) * 2654435761u; n ^= n >> 15u; n *= 2246822519u; n ^= n >> 13u; n *= 3266489917u; n ^= n >> 16u; return float(n & 16777215u) / 16777216.; }
     vec3 accent(float a){ if(a<0.5) return vec3(0.95,0.35,0.55); if(a<1.5) return vec3(0.2,0.75,0.8); if(a<2.5) return vec3(1.,0.85,0.55); if(a<3.5) return vec3(0.55,0.4,0.85); return vec3(1.,1.,1.); }
     ` + sh.fragmentShader
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        // open interiors: the ground floor of an entered shop or house is drawn by its interior shell instead
+        for (int k = 0; k < 2; k++) { vec4 cb = uCut[k]; float chh = k == 0 ? uCutH.x : uCutH.y;
+          if (vWP.y < chh && vWP.x > cb.x - 0.06 && vWP.x < cb.z + 0.06 && vWP.z > cb.y - 0.06 && vWP.z < cb.w + 0.06) discard; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float style = vData.x, seed = vData.y, H = vData.z, acc = vData.w;
         vec3 wall = vCol, bc = wall; float bR = 0.85, bM = 0.0; vec3 bE = vec3(0.);
@@ -533,7 +537,7 @@ export function buildWorld(scene, renderer, assets) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
   B.forEach((b, i) => { m4.compose(v3.set(b.x, 0, b.z), q.identity(), s3.set(b.w, b.h, b.d)); bmesh.setMatrixAt(i, m4); });
   bmesh.castShadow = true; bmesh.receiveShadow = true; bmesh.frustumCulled = false; scene.add(bmesh);
-  world.buildings = B;
+  world.buildings = B; world.bmesh = bmesh; B.forEach((b, i) => { b.i = i; });
 
   // house roofs (prisms)
   const rshape = new THREE.Shape(); rshape.moveTo(-0.5, 0); rshape.lineTo(0.5, 0); rshape.lineTo(0, 0.38); rshape.lineTo(-0.5, 0);
@@ -730,7 +734,7 @@ export function buildWorld(scene, renderer, assets) {
       if (envRT) envRT.dispose();
       envRT = pmrem.fromScene(skyScene, 0, 1, 10000);
       scene.environment = envRT.texture;
-      scene.environmentIntensity = 0.22 + 0.5 * day;
+      scene.environmentIntensity = world.envBase = 0.22 + 0.5 * day;
     }
     return { night, dusk };
   };

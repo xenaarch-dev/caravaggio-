@@ -11,6 +11,7 @@ import { buildProps } from './props.js';
 import { Vehicle, FX, registerCar, ASSET_FOR, REFLECT } from './vehicles.js';
 import { Life } from './life.js';
 import { Life2 } from './life2.js';
+import { Interiors } from './interiors.js';
 import { chunkInstances, cullChunks, lodCharacters, lodVehicles } from './perf.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -182,6 +183,7 @@ function init() {
   G.missions = new Missions(G); G.feed = new Feed(G);
   G.weather = new Weather(scene); G.director = new Director(G); G.tutorial = new Tutorial(G);
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
+  G.interiors = new Interiors(G);
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
@@ -654,6 +656,7 @@ function updateCamera(rdt) {
     const aiming = G.mouse.r && G.weapon !== 'fists';
     camTarget.set(ch.pos.x, ch.pos.y + (aiming ? 1.6 : 1.55), ch.pos.z);
     dist = aiming ? 1.7 : 3.7; right = aiming ? 0.6 : 0.4; fov = aiming ? 48 : 62;
+    if (G.interiors?.inside) { dist = Math.min(dist, 2.5); fov = aiming ? 50 : 70; }
   }
   G._camDist = lerp(G._camDist || dist, dist, 1 - Math.exp(-8 * rdt));
   const cp = Math.cos(G.camPitch), f = new THREE.Vector3(Math.sin(G.camYaw) * cp, -Math.sin(G.camPitch), Math.cos(G.camYaw) * cp);
@@ -663,6 +666,7 @@ function updateCamera(rdt) {
   let d = G._camDist; const back = f.clone().negate();
   const hit = G.world.col.ray(base, back, d + 0.3); if (hit < d + 0.3) d = Math.max(0.6, hit - 0.35);
   camWant.copy(base).addScaledVector(back, d); camWant.y = Math.max(camWant.y, 0.35);
+  G.interiors?.clampCam(camWant);
   camera.position.copy(camWant);
   // shake
   if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.25; camera.position.y += rand(-1, 1) * G.shake * 0.25; G.shake = Math.max(0, G.shake - rdt * 2.5); }
@@ -701,6 +705,10 @@ function loop(now) {
 
   G.hours = (G.hours + dt / 120) % 24; // 48 real minutes per in-game day
   const tod = G.world.setTime(G.hours, G.playerPos()); G.night = tod.night; G.dusk = tod.dusk;
+  // indoors: the sky's ambient light fades so rooms are lit by their own lamps
+  G._inF = (G._inF || 0) + ((G.interiors?.inside ? 1 : 0) - (G._inF || 0)) * Math.min(1, dt * 3);
+  if (G._inF > 0.001) G.world.hemi.intensity *= 1 - 0.55 * G._inF;
+  if (G.world.envBase !== undefined) scene.environmentIntensity = G.world.envBase * (1 - 0.6 * G._inF);
   G.world.update(dt, G.t); G.props.update(G.t);
 
   // global keys
@@ -742,8 +750,9 @@ function loop(now) {
     const aHelp = inCine ? null : G.animals.update(dt);
     const qHelp = inCine ? null : G.quests.update(dt);
     const actHelp = inCine ? null : G.activities.update(dt);
+    const iHelp = G.interiors ? G.interiors.update(dt) : null;
     if (!inCine) G.life.update(dt); const lHelp = inCine ? null : (G.life2.update(dt) || G.life.help);
-    help = inCine ? null : (lHelp || G.missions.update(dt) || qHelp || aHelp || actHelp || interactions(dt));
+    help = inCine ? null : (lHelp || G.missions.update(dt) || qHelp || aHelp || actHelp || interactions(dt) || iHelp);
     if (!help && !G.inCar() && !lock) { const v = nearestVehicle(G.playerChar().pos, 4.6); if (v) help = v.mode === 'ai' || (v.driver && v.mode !== 'player') ? `Press <b>F</b> to carjack the ${v.m.name}.` : v.locked && v.mode === 'parked' && v.role !== 'free' && v.role !== 'player' ? `Press <b>F</b> to break into the ${v.m.name}.` : `Press <b>F</b> to drive the ${v.m.name}.`; }
     G.feed.update(dt);
   }

@@ -21,10 +21,10 @@ export function chunkInstances(scene) {
       const k = Math.floor(_p.x / CELL) + ',' + Math.floor(_p.z / CELL);
       let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(i);
     }
-    const parent = m.parent;
+    const parent = m.parent; m._loc = new Array(m.count);
     for (const idx of groups.values()) {
       const c = new THREE.InstancedMesh(m.geometry, m.material, idx.length);
-      idx.forEach((i, j) => { m.getMatrixAt(i, _m); c.setMatrixAt(j, _m); if (m.instanceColor) { m.getColorAt(i, _c); c.setColorAt(j, _c); } });
+      idx.forEach((i, j) => { m._loc[i] = [c, j]; m.getMatrixAt(i, _m); c.setMatrixAt(j, _m); if (m.instanceColor) { m.getColorAt(i, _c); c.setColorAt(j, _c); } });
       c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; c.layers.mask = m.layers.mask;
       c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale);
       c.name = m.name; c.userData = { ...m.userData };
@@ -81,4 +81,15 @@ export function lodVehicles(vehicles, cam) {
     const sh = Math.hypot(v.pos.x - px, v.pos.z - pz) < 70;
     if (v._shadow !== sh) { setShadow(v._meshes, sh); v._shadow = sh; }
   }
+}
+
+// Hide or show one instance of a (possibly chunked) InstancedMesh, e.g. the outside door of a building
+// whose interior is open.
+const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
+export function setInstanceHidden(m, i, hidden) {
+  let c = m, j = i; if (m._loc && m._loc[i]) [c, j] = m._loc[i];
+  c._saved = c._saved || {};
+  if (hidden) { if (c._saved[j]) return; const M = new THREE.Matrix4(); c.getMatrixAt(j, M); c._saved[j] = M; c.setMatrixAt(j, _zero); }
+  else { const M = c._saved[j]; if (!M) return; c.setMatrixAt(j, M); delete c._saved[j]; }
+  c.instanceMatrix.needsUpdate = true;
 }
