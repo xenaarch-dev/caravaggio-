@@ -49,3 +49,36 @@ export function cullChunks(chunks, cam, smallRange) {
     c.visible = Math.hypot(_w.x - px, _w.z - pz) - s.radius < smallRange;
   }
 }
+
+// People: hidden past 140 m or when off-screen (unless close enough to throw a visible shadow),
+// shadows only within 30 m, half-rate animation past 55 m. Toggles model.visible so game code
+// that owns root.visible (cars, cutscenes, the reflection probe) is untouched.
+const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sph = new THREE.Sphere();
+function setShadow(list, on) { for (const m of list) m.castShadow = on; }
+export function lodCharacters(chars, cam, player) {
+  _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
+  const px = cam.position.x, pz = cam.position.z;
+  for (const ch of chars) {
+    if (!ch.model) continue;
+    if (!ch._meshes || ch._meshModel !== ch.model) { ch._meshes = []; ch.model.traverse(o => { if (o.isMesh) ch._meshes.push(o); }); ch._meshModel = ch.model; ch._shadow = undefined; }
+    if (ch === player) { ch._lod = 0; ch.model.visible = true; if (ch._shadow !== true) { setShadow(ch._meshes, true); ch._shadow = true; } continue; }
+    const d = Math.hypot(ch.pos.x - px, ch.pos.z - pz);
+    _sph.center.set(ch.pos.x, ch.pos.y + 0.9, ch.pos.z); _sph.radius = 1.3;
+    const onScreen = _fr.intersectsSphere(_sph);
+    const vis = d < 140 && (onScreen || d < 22);
+    ch.model.visible = vis;
+    ch._lod = !vis ? 2 : d > 55 ? 1 : 0;
+    const sh = vis && d < 30;
+    if (ch._shadow !== sh) { setShadow(ch._meshes, sh); ch._shadow = sh; }
+  }
+}
+// Cars: shadows only within 70 m.
+export function lodVehicles(vehicles, cam) {
+  const px = cam.position.x, pz = cam.position.z;
+  for (const v of vehicles) {
+    const g = v.group; if (!g) continue;
+    if (!v._meshes || v._meshKey !== g.children.length) { v._meshes = []; g.traverse(o => { if (o.isMesh && o.castShadow) v._meshes.push(o); }); v._meshKey = g.children.length; v._shadow = true; }
+    const sh = Math.hypot(v.pos.x - px, v.pos.z - pz) < 70;
+    if (v._shadow !== sh) { setShadow(v._meshes, sh); v._shadow = sh; }
+  }
+}

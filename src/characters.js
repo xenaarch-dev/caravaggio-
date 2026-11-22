@@ -159,6 +159,7 @@ export function prepareCharacters(maleGltf, femaleGltf, civGltf) {
 const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 
 export class Character {
+  static all = new Set();
   constructor(scene, kind = 'male', tint = null) {
     const src = SRC[kind]; this.kind = kind; this.scene = scene;
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ';
@@ -173,7 +174,7 @@ export class Character {
         o.castShadow = true; o.frustumCulled = false;
       }
     });
-    this.root.add(this.model); scene.add(this.root);
+    this.root.add(this.model); scene.add(this.root); Character.all.add(this);
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = {};
     for (const n of ['Idle', 'Walk', 'Run']) { const a = this.mixer.clipAction(src.clips[n]); a.play(); a.setEffectiveWeight(n === 'Idle' ? 1 : 0); this.actions[n] = a; }
@@ -218,7 +219,10 @@ export class Character {
     this.actions.Idle.setEffectiveWeight(wIdle); this.actions.Walk.setEffectiveWeight(wWalk); this.actions.Run.setEffectiveWeight(wRun);
     this.actions.Walk.timeScale = s < 2.2 ? Math.max(0.6, s / 1.5) : 1;
     this.actions.Run.timeScale = Math.max(0.8, s / 5.5);
-    this.mixer.update(dt);
+    // detail level from perf.lodCharacters: off-screen people skip posing, distant ones pose at half rate
+    if (this._lod === 2) { this._lodDt = (this._lodDt || 0) + dt; }
+    else if (this._lod === 1) { this._lodDt = (this._lodDt || 0) + dt; if ((this._lodTick = (this._lodTick || 0) + 1) % 2 === 0) { this.mixer.update(this._lodDt); this._lodDt = 0; } }
+    else { this.mixer.update(dt + (this._lodDt || 0)); this._lodDt = 0; }
     this.root.rotation.y = this.yaw;
     if (this.aimDir) this.applyAim(this.aimDir);
   }
@@ -249,7 +253,7 @@ export class Character {
     this.root.quaternion.setFromAxisAngle(this.fallAxis, ease * Math.PI / 2 * 0.98).multiply(tmpQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw));
     this.root.position.y = ease * 0.15;
   }
-  remove() { this.scene.remove(this.root); }
+  remove() { this.scene.remove(this.root); Character.all.delete(this); }
 }
 
 // ---------------- accessories & outfits (uniqueness for NPCs and the wardrobe) ----------------

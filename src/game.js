@@ -11,7 +11,7 @@ import { buildProps } from './props.js';
 import { Vehicle, FX, registerCar, ASSET_FOR, REFLECT } from './vehicles.js';
 import { Life } from './life.js';
 import { Life2 } from './life2.js';
-import { chunkInstances, cullChunks } from './perf.js';
+import { chunkInstances, cullChunks, lodCharacters, lodVehicles } from './perf.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { prepareCharacters, Character, registerPed } from './characters.js';
@@ -771,28 +771,34 @@ function loop(now) {
 // Local reflection probe: a low-res cube map of the real street around the camera, refreshed a few
 // times a second and used by car paint + glass (live reflections of buildings, palms, neon).
 const probeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-const probeCam = new THREE.CubeCamera(1.5, 600, probeRT); let probeT = 0;
+const probeCam = new THREE.CubeCamera(1.5, 450, probeRT); let probeT = 0;
 REFLECT.tex = probeRT.texture;
 let probeFace = -1, probeTick = 0;
 function updateProbe(rdt) {
   if (qName === 'low') return;
   if (probeFace < 0) { probeCam.position.copy(camera.position).setY(1.4); probeCam.update(renderer, scene); probeRT.texture.needsPMREMUpdate = true; probeFace = 0; return; }
-  if (++probeTick % (qName === 'ultra' ? 2 : 4)) return;
+  if ((G._frame % 4) !== 1 && !(qName === 'ultra' && G._frame % 2 === 1)) return;
   const v = G.inCar();
   if (probeFace === 0) { const at = v ? v.pos : camera.position; probeCam.position.set(at.x, 1.4, at.z); probeCam.updateMatrixWorld(true); }
   const hidden = []; if (v) { v.group.visible = false; hidden.push(v.group); }
   const pc = G.playerChar?.(); if (pc && !v) { pc.root.visible = false; hidden.push(pc.root); }
-  const prev = renderer.getRenderTarget(), sm = renderer.shadowMap.autoUpdate, gm = probeRT.texture.generateMipmaps;
-  renderer.shadowMap.autoUpdate = false; probeRT.texture.generateMipmaps = probeFace === 5 && gm;
+  for (const c of G.chunks || []) if (c.visible && c.userData._small) { c.visible = false; hidden.push(c); }
+  for (const ch of G.CharacterClass.all) if (ch.model.visible) { ch.model.visible = false; hidden.push(ch.model); }
+  const prev = renderer.getRenderTarget(), sm = renderer.shadowMap.needsUpdate, gm = probeRT.texture.generateMipmaps;
+  renderer.shadowMap.needsUpdate = false; probeRT.texture.generateMipmaps = probeFace === 5 && gm;
   renderer.setRenderTarget(probeRT, probeFace); renderer.render(scene, probeCam.children[probeFace]);
-  renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = sm; probeRT.texture.generateMipmaps = gm;
+  renderer.setRenderTarget(prev); renderer.shadowMap.needsUpdate = sm; probeRT.texture.generateMipmaps = gm;
   for (const h of hidden) h.visible = true;
   if (probeFace === 5) probeRT.texture.needsPMREMUpdate = true;
   probeFace = (probeFace + 1) % 6;
 }
 function render(rdt) {
   if (G.noRender) return;
+  G._frame = (G._frame || 0) + 1;
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = qName === 'ultra' || G._frame % 2 === 0;
   if (G.chunks) cullChunks(G.chunks, camera, qName === 'low' ? 240 : qName === 'high' ? 340 : 460);
+  lodCharacters(G.CharacterClass.all, camera, G.playerChar?.());
+  if (G.vehicles) lodVehicles(G.vehicles, camera);
   updateProbe(rdt);
   grade.uniforms.uTime.value = G.t; grade.uniforms.uDusk.value = G.dusk;
   bloom.strength = 0.4 + G.night * 0.35 + G.dusk * 0.15; bloom.threshold = 3.0 - G.night * 1.9 - G.dusk * 0.6;
