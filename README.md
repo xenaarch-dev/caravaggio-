@@ -6,6 +6,16 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v5
+Built from what GTA 6 players praised at launch (see the v5 spec):
+- **Fuel and engine health:** gauges while driving, six Solana Fuel stations (hold E at the pump), cars that run dry, crash damage that bends steering, cuts power and causes stalls, and smoke from wrecked engines.
+- **Three lock tiers:** hotwire economy cars (hold F), slim jim mid-range cars, key cloner sequence for luxury cars. Two fails trip the alarm.
+- **Body and stamina:** meals add weight, the gym adds muscle (and it fades without training), both visible on Frida and Rafa. A stamina bar limits sprinting.
+- **Wound vs kill:** leg shots and fists incapacitate instead of killing. The Criminal Profile is now Professional, Hardened or Irredeemable, and Irredeemable never gets a soft police response.
+- **Bus Line 1:** three buses loop downtown with marked stops. Board for $3 with E, get off at any stop.
+- **Living city:** cafés, the mall, Thread Haus and the gym keep real opening hours. Crimes, wrecks and long chases show up on Glimpse and in radio bulletins.
+- **Look and sound:** ambient occlusion, real headlight beams at night, a denser crowd on relaxed civilian animation, and chase music that builds with the wanted level.
+
 ## What's new in v4
 - **Character pipeline:** 24 unique pedestrians generated in Blender with MPFB2 (MakeHuman). Each gets a random body, age, height and skin tone, a curated Miami wardrobe (tees, polos, dresses, suits, shorts, hats, glasses) and real hair. They're rigged, trimmed to about 21k triangles, compressed to about 0.7 MB each, and streamed in after startup. They're driven by the game's Mixamo animations through a retargeter that handles their A-pose rest. Re-run `tools/pipeline/gen_peds.py` for a fresh crowd.
 - **Real vehicles:** 20 models: 8 everyday cars, police, taxi, ambulance, fire truck, garbage truck, post van, tow truck, two buses, a V12 supercar, a concept car and a hero supercar. Each is normalized by `tools/pipeline/prep_cars.py` (orientation, real-world scale, separate spinning and steering wheels, triangle cap). Buses and service trucks now drive in traffic.

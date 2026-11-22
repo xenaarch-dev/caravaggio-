@@ -128,7 +128,8 @@ export function registerPed(id, gltf, maleGltf, info) {
     m.metalness = 0; if (m.roughness < 0.45) m.roughness = 0.6;
     if (/body/i.test(m.name)) { m.roughness = 0.52; }
   });
-  const clips = retargetClips(maleGltf, root, SRC.male.clips, ['Idle', 'Walk', 'Run'], true);
+  const src = SRC.civ && SRC.civGltf ? SRC.civGltf : maleGltf, srcClips = SRC.civ && SRC.civGltf ? SRC.civ.clips : SRC.male.clips;
+  const clips = retargetClips(src, root, srcClips, ['Idle', 'Walk', 'Run'], true);
   SRC[id] = { scene: root, scale: 1, faceYaw: facingOf(root) < 0 ? Math.PI : 0, clips, ped: true, info };
   PED_KINDS.push(id);
 }
@@ -151,7 +152,7 @@ export function prepareCharacters(maleGltf, femaleGltf, civGltf) {
   if (civGltf) {
     const civ = fix(civGltf); const cc = {}; for (const a of civGltf.animations) cc[a.name] = a;
     civ.faceYaw = facingOf(civGltf.scene) < 0 ? Math.PI : 0;
-    SRC.civ = { ...civ, clips: { Idle: cc.idle, Walk: cc.walk, Run: cc.run, Agree: cc.agree, Shake: cc.headShake } };
+    SRC.civGltf = civGltf; SRC.civ = { ...civ, clips: { Idle: cc.idle, Walk: cc.walk, Run: cc.run, Agree: cc.agree, Shake: cc.headShake } };
   }
 }
 

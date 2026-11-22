@@ -323,10 +323,11 @@ export class NPCs {
     if (traffic.length < G.quality.traffic && (this.spawnCD -= dt) < 0) { this.spawnTraffic(p); this.spawnCD = 0.15; }
     for (let k = G.vehicles.length - 1; k >= 0; k--) {
       const v = G.vehicles[k]; const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z);
-      const keep = v.m.boat || v === G.inCar() || v === G.lastCar || v.mission || (v.role === 'police' && G.wanted.level > 0 && d < 450);
+      const keep = v.m.boat || v.role === 'bus' || v === G.inCar() || v === G.lastCar || v.mission || (v.role === 'police' && G.wanted.level > 0 && d < 450);
       if (!keep && (d > (v.role === 'parked' ? 280 : 340))) { if (v.ai?.turn && this.nodeBusy.get(v.ai.turn.key) === v) this.nodeBusy.delete(v.ai.turn.key); v.remove(); G.vehicles.splice(k, 1); const pi = this.policeCars.indexOf(v); if (pi >= 0) this.policeCars.splice(pi, 1); continue; }
       if (v.mode === 'ai') this.updateTrafficCar(v, dt);
       else if (v.mode === 'police') { this.updatePoliceCar(v, dt); v.physics(dt, G.world.col); }
+      else if (v.mode === 'bus') v.physics(dt, G.world.col);
       else if (v !== G.inCar()) { v.throttle = 0; v.steer *= 0.9; v.brake = v.mode === 'loose' ? 0.4 : 1; v.handbrake = false; if (v.m.boat) v.boatPhysics(dt, G.t); else if (Math.hypot(v.vel.x, v.vel.y) > 0.05 && !v.flooded) v.physics(dt, G.world.col); }
     }
     // parked cars near player

@@ -27,6 +27,7 @@ export class Wanted {
     if (opts.forceReport) civSaw = true;
     if (!copSaw && !civSaw) { G.hud.note('No witnesses.'); return; }
     const before = this.level;
+    if (G.profile.irredeemable && sev >= 2) this.level = Math.max(this.level, 2);   // v5: an Irredeemable profile never gets a soft response
     if (copSaw) {
       this.level = clamp(Math.max(this.level + (this.level > 0 && sev >= 2 ? 1 : 0), sev), 0, 6);
       this.status = 'seen'; this.center = { x: pos.x, z: pos.z }; this.unseenT = 0;
@@ -85,6 +86,7 @@ export class Wanted {
 
 export class Profile {
   constructor() { this.stats = { kills: 0, cops: 0, robberies: 0, cars: 0, crimes: 0 }; this.violence = 0; this.cleanEscapes = 0; }
-  add(type) { this.stats.crimes++; if (type === 'murder') { this.stats.kills++; this.violence += 4; } if (type === 'copAssault') this.violence += 3; if (type === 'robbery') this.stats.robberies++; if (type === 'carjack' || type === 'theft') this.stats.cars++; if (type === 'gunfire') this.violence += 0.5; if (type === 'hitPed') this.violence += 1; }
-  tier() { const v = this.violence; return v < 6 ? 'Professional' : v < 20 ? 'Reckless' : v < 50 ? 'Violent' : 'Unhinged'; }
+  add(type) { this.stats.crimes++; if (type === 'murder') { this.stats.kills++; this.violence += 4; } if (type === 'copAssault') this.violence += 3; if (type === 'robbery') this.stats.robberies++; if (type === 'carjack' || type === 'theft') this.stats.cars++; if (type === 'gunfire') this.violence += 0.5; if (type === 'hitPed') this.violence += 1; if (type === 'wound') this.violence += 0.8; if (this.violence >= 40) this.irredeemable = true; }
+  tier() { const v = this.violence; return this.irredeemable ? 'Irredeemable' : v < 10 ? 'Professional' : 'Hardened'; }
+  aggression() { const t = this.tier(); return t === 'Irredeemable' ? 1.6 : t === 'Hardened' ? 1.25 : 1; }
 }

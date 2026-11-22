@@ -205,9 +205,13 @@ export class Vehicle {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     let vf = this.vel.x * fx + this.vel.y * fz, vs = this.vel.x * fz - this.vel.y * fx;
     const dead = this.health <= 0;
-    const thr = dead ? 0 : this.throttle;
+    // v5: fuel, damage-dependent power, random stalls when the engine is wrecked
+    const hf = clamp(this.health / 1000, 0, 1);
+    if (this.stallT > 0) this.stallT -= dt; else if (hf < 0.3 && hf > 0 && this.mode === 'player' && Math.random() < dt * 0.05) { this.stallT = 1.1; }
+    const thr = dead || this.fuel <= 0 || this.stallT > 0 ? 0 : this.throttle;
+    const topF = hf < 0.6 ? 0.55 + 0.45 * hf / 0.6 : 1, top = m.top * topF;
     // engine
-    if (thr > 0) vf += thr * m.accel * (1 - clamp(vf / m.top, 0, 1) ** 2) * dt;
+    if (thr > 0) vf += thr * m.accel * topF * (1 - clamp(vf / top, 0, 1) ** 2) * dt;
     else if (thr < 0) { if (vf > 0.5) vf += thr * 22 * dt; else vf += thr * m.accel * 0.5 * (vf > -12 ? 1 : 0) * dt; }
     if (this.brake > 0) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 24 * this.brake * dt);
     // drag & rolling
@@ -220,7 +224,9 @@ export class Vehicle {
     this.slip = Math.abs(vs);
     // steering
     const speedFactor = clamp(Math.abs(vf) / 6, 0, 1) * (1 - clamp(Math.abs(vf) / (m.top * 1.6), 0, 0.55));
-    const targetYaw = this.steer * 2.3 * speedFactor * Math.sign(vf || 1) * (this.handbrake ? 1.35 : 1);
+    if (!this.pullDir) this.pullDir = Math.random() < 0.5 ? -1 : 1;
+    const pull = hf < 0.6 ? (0.6 - hf) * 0.55 * this.pullDir : 0;   // bent steering after heavy crashes
+    const targetYaw = (this.steer * 2.3 + pull) * speedFactor * Math.sign(vf || 1) * (this.handbrake ? 1.35 : 1);
     this.angVel = lerp(this.angVel, targetYaw, 1 - Math.exp(-8 * dt));
     this.heading = wrapAngle(this.heading + this.angVel * dt);
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);

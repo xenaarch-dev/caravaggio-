@@ -76,7 +76,14 @@ export class HUD {
   fade(on) { $('fade').style.opacity = on ? 1 : 0; }
   flashStars() { $('stars').animate([{ opacity: 1 }, { opacity: 0.2 }, { opacity: 1 }], { duration: 600, iterations: 3 }); }
   progress(v, label) { const p = $('prog'); if (v === null) { p.style.display = 'none'; return; } p.style.display = 'block'; $('progT').textContent = label; p.querySelector('i').style.width = (v * 100) + '%'; }
-  lockpick(state) { const l = $('lock'); if (!state) { l.style.display = 'none'; return; } l.style.display = 'block'; l.querySelector('.zone').style.left = (state.z0 * 100) + '%'; l.querySelector('.zone').style.width = ((state.z1 - state.z0) * 100) + '%'; l.querySelector('.needle').style.left = (state.x * 100) + '%'; }
+  lockpick(state) {
+    const l = $('lock'); if (!state) { l.style.display = 'none'; return; } l.style.display = 'block';
+    const label = l.firstElementChild, zone = l.querySelector('.zone'), needle = l.querySelector('.needle');
+    if (state.kind === 'hotwire') { label.innerHTML = 'Hotwiring: hold <b>F</b>'; zone.style.left = '0%'; zone.style.width = (Math.min(1, state.p) * 100) + '%'; needle.style.display = 'none'; return; }
+    if (state.kind === 'clone') { const A = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }; label.innerHTML = 'Key cloner: ' + state.seq.map((k, i) => `<b style="font-size:18px;opacity:${i < state.i ? 0.3 : 1}">${A[k]}</b>`).join(' ') + ' &nbsp;·&nbsp; <b>E</b> smash'; zone.style.left = '0%'; zone.style.width = (Math.max(0, state.t / 5) * 100) + '%'; needle.style.display = 'none'; return; }
+    label.innerHTML = 'Slim Jim: press <b>F</b> in the green. <b>E</b> to smash the window.'; needle.style.display = 'block';
+    zone.style.left = (state.z0 * 100) + '%'; zone.style.width = ((state.z1 - state.z0) * 100) + '%'; needle.style.left = (state.x * 100) + '%';
+  }
   shop(html) { const s = $('shop'); if (html) { s.innerHTML = html; s.style.display = 'block'; } else s.style.display = 'none'; }
   reticle(mode) { const r = $('reticle'); r.style.display = mode ? 'block' : 'none'; r.className = 'hud ' + (mode === 'aim' ? 'aim' : mode === 'hit' ? 'aim hit' : ''); }
   update(dt) {
@@ -107,6 +114,7 @@ export class HUD {
     if (G.activities) for (const m of G.activities.blips()) out.push(m);
     if (G.animals) for (const a of G.animals.pets) if (a.mode !== 'follow') out.push({ x: a.pos.x, z: a.pos.z, ch: '🐾', c: '#ff9a3c', small: true });
     for (const e of G.feed.blips()) out.push(e);
+    if (G.life) { for (const st of G.life.stations) out.push({ x: st.x, z: st.z, ch: '⛽', c: '#ffc145' }); for (const b of G.life.stops) out.push({ x: b.x, z: b.z, ch: '🚌', c: '#29e7ff' }); }
     for (const v of G.npcs.policeCars) if (v.health > 0) out.push({ x: v.pos.x, z: v.pos.z, dot: true, c: Math.floor(G.t * 6) % 2 ? '#ff3030' : '#3060ff' });
     for (const c of G.npcs.cops) if (!c.ch.dead) out.push({ x: c.ch.pos.x, z: c.ch.pos.z, dot: true, c: '#ff3030', r: 3 });
     if (G.npcs.heli) out.push({ x: G.npcs.heli.g.position.x, z: G.npcs.heli.g.position.z, ch: '✚', c: '#ff5050' });

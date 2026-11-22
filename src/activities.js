@@ -182,7 +182,7 @@ export class Activities {
       const g = this.gym; g.t -= dt;
       if ((K.has('KeyA') && g.last !== 'A') || (K.has('KeyD') && g.last !== 'D')) { g.reps++; g.last = K.has('KeyA') ? 'A' : 'D'; G.audio.tone('triangle', 300 + g.reps * 4, 0, 0.05, 0.08); }
       G.hud.progress(clamp(g.reps / 60, 0, 1), `Reps ${g.reps}  ·  ${g.t.toFixed(1)}s  ·  alternate A / D`);
-      if (g.t <= 0) { const gain = +(g.reps * 0.25).toFixed(1); this.stats.strength = Math.min(100, this.stats.strength + gain); this.persist(); G.hud.progress(null); G.hud.big('WORKOUT DONE', `${g.reps} reps · Strength ${Math.round(this.stats.strength)}/100`, '#3dff9e', 3); this.gym = null; }
+      if (g.t <= 0) { const gain = +(g.reps * 0.25).toFixed(1); this.stats.strength = Math.min(100, this.stats.strength + gain); G.life?.train(gain); this.persist(); G.hud.progress(null); G.hud.big('WORKOUT DONE', `${g.reps} reps · Strength ${Math.round(this.stats.strength)}/100`, '#3dff9e', 3); this.gym = null; }
       return null;
     }
     if (!onFoot) return null;
@@ -191,12 +191,15 @@ export class Activities {
       if (Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) > (pl.small ? 2.2 : 1.8)) continue;
       if (pl.type === 'eat') {
         const bar = pl.kind === 'bar';
-        if (K.has('Digit4')) { if (this.pay(bar ? 9 : 5)) { G.playerChar().health = Math.min(100, G.playerChar().health + 15); G.focus = 100; G.audio.cash(); G.hud.note(bar ? 'Piña colada. Focus refilled.' : 'Cortadito. Focus refilled.'); } }
-        if (K.has('Digit5')) { if (this.pay(24)) { G.hud.fade(true); setTimeout(() => { G.playerChar().health = 100; G.hours = (G.hours + 0.75) % 24; G.hud.fade(false); G.hud.note(`A long meal at ${pl.name}. Fully healed.`); }, 600); } }
+        { const c = G.life?.closedMsg(bar ? 'bar' : (/Diner/.test(pl.name) ? 'diner' : 'cafe'), pl.name); if (c) return c; }
+        if (K.has('Digit4')) { if (this.pay(bar ? 9 : 5)) { G.life?.eat(0.008); G.playerChar().health = Math.min(100, G.playerChar().health + 15); G.focus = 100; G.audio.cash(); G.hud.note(bar ? 'Piña colada. Focus refilled.' : 'Cortadito. Focus refilled.'); } }
+        if (K.has('Digit5')) { if (this.pay(24)) { G.life?.eat(0.05); G.hud.fade(true); setTimeout(() => { G.playerChar().health = 100; G.hours = (G.hours + 0.75) % 24; G.hud.fade(false); G.hud.note(`A long meal at ${pl.name}. Fully healed.`); }, 600); } }
         if (K.has('Digit6') && !this.delivery && !bar) { this.delivery = { n: 0, from: pl }; this.newDelivery(this.delivery); }
         return `<b>${pl.name}</b><br><b>4</b> ${bar ? 'Piña colada $9' : 'Cortadito $5'} · <b>5</b> Sit-down meal $24${bar ? '' : '<br><b>6</b> Start a Glimpse Eats delivery shift'}`;
       }
+      if (pl.type === 'mall') { const c = G.life?.closedMsg(/Thread/.test(pl.name) ? 'clothes' : 'mall', pl.name); if (c) return c; }
       if (pl.type === 'mall') { if (K.has('KeyE')) this.openWardrobe(pl.name); return `<b>${pl.name}</b><br>Press <b>E</b> to shop for clothes, hats, glasses and bags.`; }
+      if (pl.type === 'gym') { const c = G.life?.closedMsg('gym', 'Muscle Beach gym'); if (c) return c; }
       if (pl.type === 'gym') { if (K.has('KeyE')) this.gym = { t: 12, reps: 0, last: null }; return `<b>Muscle Beach</b> · Strength ${Math.round(this.stats.strength)}/100<br>Press <b>E</b> to work out. Strength boosts sprint speed and punches.`; }
       if (pl.type === 'fish') { if (K.has('KeyE')) { this.fish = { phase: 'wait', t: rand(2.5, 7) }; G.audio.tone('sine', 400, 200, 0.2, 0.1); } return `<b>Fishing Pier</b> · ${this.stats.fish} caught<br>Press <b>E</b> to cast. When it bites, press <b>E</b> again fast.`; }
     }

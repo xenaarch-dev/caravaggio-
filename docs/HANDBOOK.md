@@ -83,6 +83,16 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 - **Safehouses** (yellow ⌂): press E to sleep seven hours, heal and save.
 - **Docks Garage** (green): sells Mako GTs from the story and from Glimpse events.
 
+## Life in v5
+- **Fuel:** watch the FUEL bar while driving. Stop under a Solana Fuel canopy (⛽ on the map) and hold **E** to refuel for cash. At 0 the engine cuts out.
+- **Engine:** the ENGINE bar drops in crashes. Below 60% the car pulls to one side and loses speed; below 30% it smokes and stalls. A respray shop fixes it.
+- **Stealing cars:** press **F** at a locked car. Economy cars: keep holding **F** to hotwire. Mid-range: slim jim, press **F** in the green. Luxury: key cloner, type the arrow sequence before the timer runs out. Two fails trip the alarm. **E** always smashes the window.
+- **Body:** sit-down meals add weight, gym sessions add muscle. Heavier means slower and less stamina; stronger means more of both. Muscle slowly fades without training.
+- **Stamina:** sprinting drains the bar under the screen. When it's empty you can only jog.
+- **Non-lethal:** shoot the legs or use fists to take people down without killing them. Your Criminal Profile (Professional, Hardened, Irredeemable) decides how hard police come at you, and Irredeemable is permanent.
+- **Bus Line 1:** wait at a 🚌 stop. When the bus pulls in, press **E** to board ($3); press **E** at any later stop to get off.
+- **Opening hours:** cafés 06:00 to 24:00, Hopper's Diner 24 hours, bars 16:00 to 04:00, Galleria Solana 10:00 to 22:00, Thread Haus 10:00 to 21:00, the gym 05:00 to 23:00, fuel 24 hours.
+
 ## Pets
 Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds.
 - **Pet (E)** when you're close. Every pat builds **bond**, shown as hearts.

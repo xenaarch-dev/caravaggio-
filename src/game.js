@@ -9,6 +9,8 @@ import { clamp, lerp, rand, pick, wrapAngle, roadCoord, districtName, BEACH_X, S
 import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
 import { Vehicle, FX, registerCar, ASSET_FOR, REFLECT } from './vehicles.js';
+import { Life } from './life.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { prepareCharacters, Character, registerPed } from './characters.js';
 import { NPCs, roadPath, navPath, trimPath, lerpAngle } from './npc.js';
@@ -38,6 +40,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 9500);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+// v5: ground-truth ambient occlusion (contact shadows under cars, in corners and doorways); off on Low
+const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight); gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.1 }); gtao.blendIntensity = 0.85; composer.addPass(gtao);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.55, 0.9); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
@@ -69,14 +73,14 @@ const grade = new ShaderPass({
 composer.addPass(grade);
 
 const QUALITY = {
-  high: { pr: Math.min(devicePixelRatio, 1.5), shadow: 2048, traffic: 28, peds: 24, bloom: true },
-  low: { pr: Math.min(devicePixelRatio, 1) * 0.75, shadow: 1024, traffic: 16, peds: 12, bloom: false },
+  high: { pr: Math.min(devicePixelRatio, 1.5), shadow: 2048, traffic: 30, peds: 34, bloom: true },
+  low: { pr: Math.min(devicePixelRatio, 1) * 0.75, shadow: 1024, traffic: 16, peds: 14, bloom: false },
 };
 let qName = save.quality || 'high';
 function applyQuality() {
   const q = QUALITY[qName]; G.quality = q;
   renderer.setPixelRatio(q.pr); composer.setPixelRatio(q.pr); resize();
-  bloom.enabled = q.bloom; $('gfx').textContent = 'GRAPHICS: ' + qName.toUpperCase();
+  bloom.enabled = q.bloom; gtao.enabled = q.bloom; $('gfx').textContent = 'GRAPHICS: ' + qName.toUpperCase();
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
@@ -164,10 +168,11 @@ function init() {
   rafa.attachWeapon('pistol'); frida.attachWeapon('pistol');
   G.missions = new Missions(G); G.feed = new Feed(G);
   G.weather = new Weather(scene); G.director = new Director(G); G.tutorial = new Tutorial(G);
-  G.animals = new Animals(G); G.activities = new Activities(G); G.quests = new Quests(G);
+  G.animals = new Animals(G); G.activities = new Activities(G); G.quests = new Quests(G); G.life = new Life(G);
+  { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
   G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
-  G.phoneOpen = () => phoneOpen; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
+  G.phoneOpen = () => phoneOpen; G._test = { enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
   // speedboats: Palmira Key marina + Solana Beach
   for (const [x, z, h, kind] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2], [868, 60, Math.PI / 2, 'jetski'], [868, 70, Math.PI / 2, 'jetski'], [1405, 52, 0, 'jetski'], [1520, 470, Math.PI / 2, 'jetski']]) { const b = new Vehicle(kind || 'tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }
   // POI markers
@@ -312,9 +317,18 @@ function exitCar(quiet) {
   G.camYaw = v.heading;
 }
 function startLockpick(v) {
-  if (v.m.security >= 3) { G.hud.note('High-security car: no Slim Jim. Press E to smash it.'); }
-  lock = { v, x: 0, dir: 1, z0: rand(0.25, 0.7), speed: v.m.security >= 2 ? 1.9 : 1.3, hard: v.m.security >= 3 };
-  lock.z1 = lock.z0 + (v.m.security >= 2 ? 0.1 : 0.16);
+  // v5 lock tiers, as in GTA 6: hotwire economy cars, slim jim mid-range, key cloner for luxury
+  const sec = v.m.security || 1;
+  if (sec <= 1) { lock = { v, kind: 'hotwire', t: 0, need: 1.6 }; return; }
+  if (sec >= 3) { lock = { v, kind: 'clone', seq: cloneSeq(), i: 0, t: 5, fails: 0 }; return; }
+  lock = { v, kind: 'slim', x: 0, dir: 1, z0: rand(0.25, 0.7), speed: 1.7, fails: 0 }; lock.z1 = lock.z0 + 0.12;
+}
+const cloneSeq = () => Array.from({ length: 4 }, () => pick(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']));
+function lockSuccess(msg) { const v = lock.v; lock = null; G.hud.lockpick(null); G.audio.click(); G.hud.note(msg); enterCar(v, 'steal'); if (v.tracker) v.trackerT = 25; }
+function lockFail() {
+  lock.fails = (lock.fails || 0) + 1; G.audio.click();
+  if (lock.fails >= 2) { const v = lock.v; lock = null; G.hud.lockpick(null); G.audio.alarm(); v.alarm = 6; G.wanted.crime('theft', G.playerPos()); G.hud.note('Alarm tripped. Smash in with E or walk away.'); }
+  else G.hud.note('Slipped. One more try before the alarm.');
 }
 function smash(v) {
   G.audio.burst('highpass', 3000, 0.4, 0.8); G.audio.alarm(); v.alarm = 4;
@@ -328,10 +342,11 @@ function updateOnFoot(dt, rdt) {
   const aiming = G.mouse.r && G.weapon !== 'fists' && !ch.swimming;
   const f = { x: Math.sin(G.camYaw), z: Math.cos(G.camYaw) }, r = { x: -Math.cos(G.camYaw), z: Math.sin(G.camYaw) };
   let mx = 0, mz = 0; const fw = (K.has('KeyW') ? 1 : 0) - (K.has('KeyS') ? 1 : 0), st = (K.has('KeyD') ? 1 : 0) - (K.has('KeyA') ? 1 : 0);
+  if (G.riding) { ch.animate(dt, 0); return; }
   if (lock) { lockpickUpdate(rdt); ch.animate(dt, 0); return; }
   mx = f.x * fw + r.x * st; mz = f.z * fw + r.z * st; const ml = Math.hypot(mx, mz);
   let speed = 0;
-  if (ml > 0.01) { mx /= ml; mz /= ml; speed = aiming ? 1.8 : K.has('ShiftLeft') || K.has('ShiftRight') ? 6.6 * (1 + (G.stats?.strength || 0) / 900) : 4.2; }
+  if (ml > 0.01) { mx /= ml; mz /= ml; speed = aiming ? 1.8 : (K.has('ShiftLeft') || K.has('ShiftRight')) && G.life.canSprint() ? 6.6 * (1 + (G.stats?.strength || 0) / 900) * (1 + G.life.body().muscle * 0.1 - G.life.body().weight * 0.12) : 4.2 * (1 - G.life.body().weight * 0.08); }
   const comp = 1 / Math.max(G.slowmo, 0.45);
   const depth = onDeck(ch.pos.x, ch.pos.z) ? -1 : waterDepth(ch.pos.x, ch.pos.z);
   ch.swimming = depth > 1.15;
@@ -374,11 +389,22 @@ function updateOnFoot(dt, rdt) {
   if (G.keysOnce.has('KeyF')) { const v = nearestVehicle(ch.pos, 4.6); if (v) { if (v.mode === 'parked' && v.locked && v.role !== 'free' && v.role !== 'player') startLockpick(v); else enterCar(v, v === G.lastCar ? 'own' : 'steal'); } }
 }
 function lockpickUpdate(dt) {
-  const l = lock; l.x += l.dir * l.speed * dt; if (l.x > 1) { l.x = 1; l.dir = -1; } if (l.x < 0) { l.x = 0; l.dir = 1; }
-  G.hud.lockpick(l);
-  if (G.keysOnce.has('KeyF') && !l.hard) { if (l.x >= l.z0 && l.x <= l.z1) { G.audio.click(); G.hud.note('Clean entry.'); const v = l.v; lock = null; G.hud.lockpick(null); enterCar(v, 'steal'); if (v.tracker) v.trackerT = 25; } else { const v = l.v; lock = null; G.hud.lockpick(null); G.hud.note('The Slim Jim slipped. Window it is.'); smash(v); } }
-  else if (G.keysOnce.has('KeyE')) { const v = l.v; lock = null; G.hud.lockpick(null); smash(v); }
-  else if (G.keys.has('KeyW') || G.keys.has('KeyS') || Math.hypot(l.v.pos.x - G.playerChar().pos.x, l.v.pos.z - G.playerChar().pos.z) > 4) { lock = null; G.hud.lockpick(null); }
+  const l = lock;
+  if (G.keys.has('KeyW') || G.keys.has('KeyS') || Math.hypot(l.v.pos.x - G.playerChar().pos.x, l.v.pos.z - G.playerChar().pos.z) > 4) { lock = null; G.hud.lockpick(null); return; }
+  if (G.keysOnce.has('KeyE') && l.kind !== 'hotwire') { const v = l.v; lock = null; G.hud.lockpick(null); smash(v); return; }
+  if (l.kind === 'hotwire') { l.t = G.keys.has('KeyF') ? l.t + dt : Math.max(0, l.t - dt * 0.6); G.hud.lockpick({ kind: 'hotwire', p: l.t / l.need }); if (l.t >= l.need) lockSuccess('Hotwired.'); return; }
+  if (l.kind === 'slim') {
+    l.x += l.dir * l.speed * dt; if (l.x > 1) { l.x = 1; l.dir = -1; } if (l.x < 0) { l.x = 0; l.dir = 1; }
+    G.hud.lockpick(l);
+    if (G.keysOnce.has('KeyF')) { if (l.x >= l.z0 && l.x <= l.z1) lockSuccess('Clean entry.'); else { lockFail(); if (lock) { l.z0 = rand(0.25, 0.7); l.z1 = l.z0 + 0.12; } } }
+    return;
+  }
+  l.t -= dt; G.hud.lockpick(l);
+  for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) if (G.keysOnce.has(k)) {
+    if (k === l.seq[l.i]) { l.i++; if (l.i >= l.seq.length) { lockSuccess('Key cloned. The car thinks you are the owner.'); return; } }
+    else { lockFail(); if (lock) { l.seq = cloneSeq(); l.i = 0; l.t = 5; } return; }
+  }
+  if (l.t <= 0) { lockFail(); if (lock) { l.seq = cloneSeq(); l.i = 0; l.t = 5; } }
 }
 const _ray = new THREE.Vector3(), _o = new THREE.Vector3();
 function raySphere(o, d, c, r) { const ox = o.x - c.x, oy = o.y - c.y, oz = o.z - c.z; const b = ox * d.x + oy * d.y + oz * d.z; const cc = ox * ox + oy * oy + oz * oz - r * r; const h = b * b - cc; if (h < 0) return Infinity; const t = -b - Math.sqrt(h); return t > 0 ? t : Infinity; }
@@ -404,7 +430,8 @@ function fire(w) {
   if (s.ped) {
     const dmg = w.dmg * (s.part === 'head' ? 3 : s.part === 'legs' ? 0.7 : 1); s.ped.ch.health -= dmg;
     for (let k = 0; k < 5; k++) G.fx.emit(s.point, 0x7a0a0a, 0.25, 0.4, new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1)), 1.5, 0.8);
-    if (s.ped.ch.health <= 0) { s.ped.ch.die(_ray.clone()); G.wanted.crime(s.ped.cop ? 'copAssault' : 'murder', pos, { weapon: true }); if (s.ped.cop) { G.profile.stats.cops++; G.wanted.escalate(1); } }
+    if (s.ped.ch.health <= 0 && s.part === 'legs') { s.ped.ch.die(_ray.clone()); s.ped.downed = true; G.profile.add('wound'); G.wanted.crime(s.ped.cop ? 'copAssault' : 'assault', pos, { weapon: true }); G.hud.note('Incapacitated, not killed.'); }
+    else if (s.ped.ch.health <= 0) { s.ped.ch.die(_ray.clone()); G.wanted.crime(s.ped.cop ? 'copAssault' : 'murder', pos, { weapon: true }); if (s.ped.cop) { G.profile.stats.cops++; G.wanted.escalate(1); } }
     else { s.ped.fleeT = 8; s.ped.threat = { x: pos.x, z: pos.z }; G.wanted.crime(s.ped.cop ? 'copAssault' : 'assault', pos, { weapon: true }); }
   } else if (s.car) {
     s.car.damage(w.dmg * 1.2); for (let k = 0; k < 3; k++) G.fx.emit(s.point, 0xffd080, 0.12, 0.25, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), 0, 1, true);
@@ -422,7 +449,7 @@ function punch() {
     if (p.ch.dead) continue; const dx = p.ch.pos.x - ch.pos.x, dz = p.ch.pos.z - ch.pos.z, d = Math.hypot(dx, dz);
     if (d < 1.8 && (dx * f.x + dz * f.z) / d > 0.4) {
       G.audio.punch(); p.ch.health -= 34 * (1 + (G.stats?.strength || 0) / 100); p.ch.pos.x += dx / d * 0.6; p.ch.pos.z += dz / d * 0.6;
-      if (p.ch.health <= 0) { p.ch.die(new THREE.Vector3(dx, 0, dz).normalize()); G.wanted.crime(p.cop ? 'copAssault' : 'murder', ch.pos); }
+      if (p.ch.health <= 0) { p.ch.die(new THREE.Vector3(dx, 0, dz).normalize()); p.downed = true; G.profile.add('wound'); G.wanted.crime(p.cop ? 'copAssault' : 'assault', ch.pos); G.hud.note('Knocked out cold.'); }
       else { p.fleeT = 8; p.threat = { x: ch.pos.x, z: ch.pos.z }; G.wanted.crime(p.cop ? 'copAssault' : 'assault', ch.pos); }
       return;
     }
@@ -467,7 +494,7 @@ function vehicleCollisions(dt) {
         const rv = (B.vel.x - A.vel.x) * nx + (B.vel.y - A.vel.y) * nz;
         if (rv < 0) {
           const imp = -rv * 1.3; if (!kA) { A.vel.x -= nx * imp * mB / tot; A.vel.y -= nz * imp * mB / tot; } if (!kB) { B.vel.x += nx * imp * mA / tot; B.vel.y += nz * imp * mA / tot; }
-          if (-rv > 3) { A.damage(rv * rv * 0.9); B.damage(rv * rv * 0.9); if (A === G.inCar() || B === G.inCar()) { G.audio.crash(-rv / 14); G.shake = Math.min(1, -rv / 14); const other = A === G.inCar() ? B : A; if (other.m.police && G.wanted.level === 0) G.wanted.crime('copAssault', G.playerPos()); } }
+          if (-rv > 3) { A.damage(rv * rv * 0.9); B.damage(rv * rv * 0.9); if (A === G.inCar() || B === G.inCar()) { G.life?.onCrash(-rv * 2.4, A.pos); G.audio.crash(-rv / 14); G.shake = Math.min(1, -rv / 14); const other = A === G.inCar() ? B : A; if (other.m.police && G.wanted.level === 0) G.wanted.crime('copAssault', G.playerPos()); } }
           if (-rv > 4) { if (kA) { G.npcs.loosen(A); A.vel.set(-nx * -rv * 0.4, -nz * -rv * 0.4); } if (kB) { G.npcs.loosen(B); B.vel.set(nx * -rv * 0.4, nz * -rv * 0.4); } }
         }
       }
@@ -601,7 +628,7 @@ function updateCamera(rdt) {
   if (!phoneOpen) { G.camYaw -= md.dx * sens; G.camPitch = clamp(G.camPitch + md.dy * sens, -0.7, 1.2); if (Math.abs(md.dx) + Math.abs(md.dy) > 0) lastMouseT = G.t; }
   if (G.keys.has('ArrowLeft')) G.camYaw += rdt * 2; if (G.keys.has('ArrowRight')) G.camYaw -= rdt * 2;
   md.dx = md.dy = 0;
-  const v = G.inCar(), ch = G.playerChar();
+  const v = G.inCar() || G.riding, ch = G.playerChar();
   let dist, fov = 62, right = 0;
   if (v) {
     camTarget.set(v.pos.x, 1.3 + v.m.L * 0.08, v.pos.z);
@@ -699,7 +726,8 @@ function loop(now) {
     const aHelp = inCine ? null : G.animals.update(dt);
     const qHelp = inCine ? null : G.quests.update(dt);
     const actHelp = inCine ? null : G.activities.update(dt);
-    help = inCine ? null : (G.missions.update(dt) || qHelp || aHelp || actHelp || interactions(dt));
+    if (!inCine) G.life.update(dt); const lHelp = inCine ? null : G.life.help;
+    help = inCine ? null : (lHelp || G.missions.update(dt) || qHelp || aHelp || actHelp || interactions(dt));
     if (!help && !G.inCar() && !lock) { const v = nearestVehicle(G.playerChar().pos, 4.6); if (v) help = v.mode === 'ai' || (v.driver && v.mode !== 'player') ? `Press <b>F</b> to carjack the ${v.m.name}.` : v.locked && v.mode === 'parked' && v.role !== 'free' && v.role !== 'player' ? `Press <b>F</b> to break into the ${v.m.name}.` : `Press <b>F</b> to drive the ${v.m.name}.`; }
     G.feed.update(dt);
   }
