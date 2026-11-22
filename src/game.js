@@ -807,7 +807,7 @@ function render(rdt) {
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = qName === 'ultra' || G._frame % 2 === 0;
   if (G.chunks) cullChunks(G.chunks, camera, qName === 'low' ? 240 : qName === 'high' ? 340 : 460);
   lodCharacters(G.CharacterClass.all, camera, G.playerChar?.());
-  if (G.vehicles) lodVehicles(G.vehicles, camera);
+  if (G.vehicles) lodVehicles(G.vehicles, camera, (qName === 'low' ? 130 : qName === 'high' ? 170 : 260) * (G.interiors?.inside ? 0.7 : 1));
   updateProbe(rdt);
   grade.uniforms.uTime.value = G.t; grade.uniforms.uDusk.value = G.dusk;
   bloom.strength = 0.4 + G.night * 0.35 + G.dusk * 0.15; bloom.threshold = 3.0 - G.night * 1.9 - G.dusk * 0.6;

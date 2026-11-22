@@ -72,11 +72,12 @@ export function lodCharacters(chars, cam, player) {
     if (ch._shadow !== sh) { setShadow(ch._meshes, sh); ch._shadow = sh; }
   }
 }
-// Cars: shadows only within 70 m.
-export function lodVehicles(vehicles, cam) {
+// Cars: hidden past a draw distance (a far car is a dozen draw calls for a few pixels), shadows only within 70 m.
+export function lodVehicles(vehicles, cam, range = 200) {
   const px = cam.position.x, pz = cam.position.z;
   for (const v of vehicles) {
     const g = v.group; if (!g) continue;
+    g.visible = Math.hypot(v.pos.x - px, v.pos.z - pz) < range;
     if (!v._meshes || v._meshKey !== g.children.length) { v._meshes = []; g.traverse(o => { if (o.isMesh && o.castShadow) v._meshes.push(o); }); v._meshKey = g.children.length; v._shadow = true; }
     const sh = Math.hypot(v.pos.x - px, v.pos.z - pz) < 70;
     if (v._shadow !== sh) { setShadow(v._meshes, sh); v._shadow = sh; }
