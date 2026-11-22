@@ -7,14 +7,18 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
 ## Features
-- **A city with seven regions:** the art deco hotels of Ocean Drive with neon, fins, awnings and café terraces; Solana Beach with lifeguard towers and umbrellas; the Downtown glass towers; Midtown; Coral Gardens; Little Port's container yards; and the Grassmarsh swamp. A causeway leads to **Palmira Key** (villas and a marina) and on to **Isla Dorado** (a walled mansion).
+- **A city with seven regions and five islands:** the art deco hotels of Ocean Drive with neon, fins, awnings and café terraces; Solana Beach with lifeguard towers and umbrellas; the Downtown glass towers; Midtown; Coral Gardens; Little Port's container yards; and the Grassmarsh swamp. A causeway leads to **Palmira Key** (villas and a marina) and on to **Isla Dorado** (a walled mansion). Pelican Isle (lighthouse), Coconut Key (beach bar) and Star Cay sit farther out, reachable by boat or jet ski.
+- **Street detail:** storefront signs and awnings on every block, rooftop parapets, bus shelters, ten named cafés and restaurants with terraces, and the Galleria Solana mall.
+- **Unique people:** pedestrians with randomized outfits, hats, glasses and bags who jog, take selfies, walk dogs, chat in pairs, sunbathe and dance.
+- **Pets and wildlife:** adopt any of 8 dog and 5 cat breeds by building bond through petting and fetch. They follow you and ride along in cars. Flamingos, parrots, seabirds and Grassmarsh alligators fill the map.
+- **Things to do:** cafés and sit-down meals, Glimpse Eats delivery shifts, a wardrobe with tops, hats, glasses and bags, a gym that builds strength, fishing, photo mode with Glimpse followers, and 24 hidden canvases.
 - **Living streets:** traffic AI on a lane graph that obeys working traffic lights, sidewalk pedestrians, street furniture, rooftop billboards with original parody ads, and a cruise ship offshore.
 - **Day/night and weather:** a 12-minute day with a golden hour, plus clear, overcast, rain and tropical-storm weather with lightning, wet reflective roads and procedural clouds.
 - **Water:** a depth-shaded ocean with shoreline foam. You can swim anywhere, cars sink in deep water, and Tarpon speedboats can be driven.
 - **Wanted system:** six stars with reported, seen, lost and search states. Witnesses and CCTV build a description of your face, clothes, vehicle and weapon. Search zones, masks, outfit changes and resprays all reduce heat, and a helicopter joins at four stars.
 - **Crime:** a lockpick minigame or window smash for car theft, trackers, carjacking, store robberies where aiming keeps the clerk off the panic button, and a criminal profile.
 - **Two protagonists:** Frida and Rafa, with a sky-cam switch between them.
-- **Story:** a 7-chapter campaign with in-engine cutscenes and subtitles, a guided tutorial prologue and a finale on the islands.
+- **Story:** three side questlines (The Gallery, Teo's Boat Runs, Static's Signals) with nine missions, plus a 7-chapter campaign with in-engine cutscenes and subtitles, a guided tutorial prologue and a finale on the islands.
 - **Combat and abilities:** a weapon wheel, Focus slow-motion, aim IK, a phone with apps (Glimpse social feed with live events, Scanr car scanner, BuxBank, Profile, Jobs, Radio), a minimap with GPS and a full map.
 - **Audio:** procedural engines, sirens, guns, thunder and rain, plus two original radio stations generated live.
 
@@ -39,10 +43,14 @@ npm run serve          # http://localhost:8123
 | `src/wanted.js` | Wanted system and criminal profile |
 | `src/missions.js` | Story missions and the Glimpse feed |
 | `src/story.js` | Cast, cutscene director, tutorial |
+| `src/cityplus.js` | Storefronts, signs, parapets, bus shelters, lighthouse, beach bar |
+| `src/animals.js` | Dogs, cats, adoption, fetch, birds, alligators |
+| `src/activities.js` | Cafés, deliveries, wardrobe, gym, fishing, photo mode, collectibles |
+| `src/quests.js` | Data-driven side questlines |
 | `src/hud.js` | HUD, minimap, map, stars |
 | `src/audio.js` | Procedural audio and radio |
 | `src/game.js` | Main loop, input, player, driving, combat, interactions, phone, camera, post-processing |
 
 ## Credits
-- Character rigs (Soldier and Michelle, Mixamo) and the water normal map come from the [three.js examples](https://github.com/mrdoob/three.js). The models ship as base64 in `public/assets/model-*.js`.
+- Character rigs (Soldier, Michelle and Xbot, Mixamo), the Flamingo and Parrot models (by mirada) and the water normal map come from the [three.js examples](https://github.com/mrdoob/three.js). The models ship as base64 in `public/assets/model-*.js`.
 - Everything else (city, cars, boats, props, textures, ads, music) is procedural and written for this project.

@@ -1,9 +1,20 @@
 import * as THREE from 'three';
 import { S, N, LANE, roadCoord, nearestRoadIndex, clamp, lerp, rand, pick, wrapAngle, BEACH_X } from './config.js';
 import { Vehicle, randomTrafficModel } from './vehicles.js';
-import { Character } from './characters.js';
+import { Character, randomLook, applyLook } from './characters.js';
 
 export const DV = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const CLOTHES = [0x1f2a44, 0x2b2b2b, 0xe8e4dc, 0x6b6f74, 0x8a7a5a, 0x9b2c2c, 0x2f5d50, 0x3b5b8a, 0xc9b28a, 0x4a3b5c, 0xd8d0c0, 0x111111, 0x5a6b3a, 0xb05a3a];
+const CHATTER = {
+  walk: ['Is it me or is it hotter than yesterday?', 'I swear that pothole on 9th has a name now.', 'They opened another Kwik Stop. On top of a Kwik Stop.', 'Did you see that sunset? Unreal.', 'My landlord sold to Duarte Living. Of course he did.'],
+  phone: ['No, I said the Flamingo, not the Flamingo Lounge.', 'Mamá, I am eating, I promise.', 'Tell him the boat is not a personality.', 'I am literally on Ocean Drive right now. Literally.', 'Okay, but did he post it on Glimpse?'],
+  selfie: ['Golden hour, baby.', 'Wait, one more. My good side.', 'This is going straight to Glimpse.', 'Okay, okay, now a candid one.'],
+  jog: ['Five more blocks.', 'Why did I sign up for a marathon.', 'On your left!'],
+  dogwalk: ['Come on, buddy, not the pelican.', 'He is friendly, I promise!', 'Who is a good boy? You are.'],
+  chat: ['So then he says, "it is a vintage Mako." It was a Marlin.', 'She went to Isla Dorado for a party. A party! On a Tuesday!', 'Static said the pelicans are filming us.', 'Rent went up again.'],
+  idle: ['This beach is everything.', 'Is that a gator? No? Okay.', 'Someone get me a cortadito.'],
+  dance: ['This song!', 'Turn it up!'],
+};
 const rightOf = d => [-DV[d][1], DV[d][0]];
 const validNode = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
 function lanePoint(i, j, d, s, out, lane = LANE) { const [dx, dz] = DV[d], [rx, rz] = rightOf(d); out.x = roadCoord(i) + dx * s + rx * lane; out.z = roadCoord(j) + dz * s + rz * lane; return out; }
@@ -130,17 +141,40 @@ export class NPCs {
       }
       if (x === undefined) return;
     }
-    const kind = ai.mode === 'dance' ? 'female' : Math.random() < 0.25 ? 'male' : 'female';
-    const tint = new THREE.Color().setHSL(Math.random(), rand(0.2, 0.7), rand(0.45, 0.85));
-    const ch = new Character(this.G.scene, kind, tint);
+    const kind = ai.mode === 'dance' ? 'female' : Math.random() < 0.45 ? 'civ' : 'female';
+    const ch = new Character(this.G.scene, kind);
+    const look = randomLook(); look.phone = false;
+    if (kind === 'civ') { look.tint = new THREE.Color(pick(CLOTHES)); look.tint2 = new THREE.Color(pick(CLOTHES)).multiplyScalar(0.6); }
+    // behaviours: what this person is doing with their day
+    const r = Math.random(); let style = 'walk';
+    if (beach) { style = ai.mode === 'dance' ? 'dance' : r < 0.45 ? 'sunbathe' : r < 0.7 ? 'selfie' : 'idle'; if (style === 'sunbathe') ai.mode = 'sunbathe'; if (style === 'selfie') { ai.mode = 'idle'; look.phone = true; } }
+    else { style = r < 0.14 ? 'jog' : r < 0.3 ? 'phone' : r < 0.4 ? 'selfie' : r < 0.52 ? 'dogwalk' : r < 0.6 ? 'chat' : 'walk'; if (style === 'phone' || style === 'selfie') look.phone = true; if (style === 'jog') { look.bag = 'none'; look.hat = Math.random() < 0.5 ? 'cap' : 'none'; } }
+    applyLook(ch, look);
     ch.pos.set(x, 0, z); ch.yaw = Math.random() * 6.28;
     if (ai.mode === 'dance') ch.startDance?.();
-    const ped = { ch, ai, speed: rand(1.2, 1.6), fleeT: 0, witnessT: 0 };
+    if (style === 'selfie' || style === 'chat') ai.mode = 'idle';
+    if (ai.mode === 'sunbathe') { ch.root.rotation.x = -Math.PI / 2; ch.pos.y = 0.12; const towel = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.9), new THREE.MeshStandardMaterial({ color: pick([0xff4f8b, 0x2ad4c4, 0xffc145, 0xffffff, 0x5b6cff]), roughness: 0.9 })); towel.rotation.x = -Math.PI / 2; towel.position.set(x, 0.03, z); this.G.scene.add(towel); ch.towel = towel; }
+    const ped = { ch, ai, style, speed: style === 'jog' ? rand(3, 3.6) : style === 'phone' ? rand(0.9, 1.2) : rand(1.2, 1.6), fleeT: 0, witnessT: 0, talkT: rand(3, 12) };
+    if (style === 'dogwalk' && this.G.animals) this.G.animals.leashed(ped);
+    if (style === 'chat') { const buddy = this.spawnPedAt?.(x + 1.3, z, kind); if (buddy) { buddy.ch.yaw = Math.atan2(x - buddy.ch.pos.x, z - buddy.ch.pos.z); ch.yaw = buddy.ch.yaw + Math.PI; buddy.ai.mode = 'idle'; buddy.style = 'chat'; } }
     this.peds.push(ped); return ped;
+  }
+  spawnPedAt(x, z, kind) {
+    const kk = Math.random() < 0.5 ? 'civ' : 'female'; const ch = new Character(this.G.scene, kk); const lk = randomLook(); if (kk === 'civ') { lk.tint = new THREE.Color(pick(CLOTHES)); lk.tint2 = new THREE.Color(pick(CLOTHES)).multiplyScalar(0.6); } applyLook(ch, lk); ch.pos.set(x, 0, z);
+    const ped = { ch, ai: { mode: 'idle' }, style: 'chat', speed: 1.3, fleeT: 0, witnessT: 0, talkT: rand(2, 6) }; this.peds.push(ped); return ped;
   }
   updatePed(p, dt) {
     const ch = p.ch, ai = p.ai;
-    if (ch.dead) { ch.updateDeath(dt); return; }
+    if (ch.dead) { ch.updateDeath(dt); if (ch.towel) { this.G.scene.remove(ch.towel); ch.towel = null; } return; }
+    // arm poses for phone calls and selfies
+    if (p.fleeT <= 0 && (p.style === 'phone' || p.style === 'selfie')) {
+      const f = new THREE.Vector3(Math.sin(ch.yaw), 0, Math.cos(ch.yaw)), rt = new THREE.Vector3(-Math.cos(ch.yaw), 0, Math.sin(ch.yaw));
+      ch.aimDir = p.style === 'phone' ? new THREE.Vector3(0, 1, 0).addScaledVector(f, -0.15).addScaledVector(rt, 0.35).normalize() : f.clone().multiplyScalar(0.7).add(new THREE.Vector3(0, 0.65, 0)).addScaledVector(rt, 0.15).normalize();
+    } else if (!p.cop) ch.aimDir = null;
+    // ambient chatter
+    p.talkT -= dt;
+    if (p.talkT <= 0) { p.talkT = rand(8, 20); const d = Math.hypot(ch.pos.x - this.G.playerPos().x, ch.pos.z - this.G.playerPos().z); if (d < 16 && this.G.hud.bubble) this.G.hud.bubble(ch, pick(CHATTER[p.style] || CHATTER.walk)); }
+    if (ai.mode === 'sunbathe') { if (p.fleeT > 0) { ai.mode = 'wander'; ch.root.rotation.x = 0; ch.pos.y = 0; } else { ch.animate(dt, 0); return; } }
     let mv = 0;
     if (p.fleeT > 0) {
       p.fleeT -= dt; const th = p.threat; let dx = ch.pos.x - th.x, dz = ch.pos.z - th.z; const d = Math.hypot(dx, dz) || 1;
@@ -311,7 +345,7 @@ export class NPCs {
     }
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const q = this.peds[k]; const d = Math.hypot(q.ch.pos.x - p.x, q.ch.pos.z - p.z);
-      if (d > 200 || (q.ch.dead && q.ch.deadT > 25)) { q.ch.remove(); this.peds.splice(k, 1); continue; }
+      if (d > 200 || (q.ch.dead && q.ch.deadT > 25)) { q.ch.remove(); if (q.ch.towel) this.G.scene.remove(q.ch.towel); this.peds.splice(k, 1); continue; }
       if (d < 160) this.updatePed(q, dt);
       else q.ch.root.visible = false;
       q.ch.root.visible = d < 160;

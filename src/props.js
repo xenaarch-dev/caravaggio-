@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { S, N, roadCoord, mulberry, NEON, PASTELS, BEACH_X, SEA_X } from './config.js';
-import { WATER_Y, ISLANDS, CAUSEWAY } from './terrain.js';
+import { WATER_Y, ISLANDS, CAUSEWAY, heightAt } from './terrain.js';
 import { shared } from './world.js';
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -171,7 +171,7 @@ export function buildProps(scene, world) {
     const fly = new THREE.Mesh(new THREE.BoxGeometry(W * 0.55, 1.0, L * 0.25), white); fly.position.set(0, 3.3, -L * 0.12); g.add(fly);
     return g;
   }
-  for (let k = 0; k < 14; k++) { const L = R(14, 30); const y = yacht(L, L * 0.28); const x = R(900, 1500), z = R(-650, 650); if (Math.hypot((x - 1250) / 200, z / 160) < 1.1 || Math.abs(z) < 30 || Math.hypot((x - 1255) / 120, (z - 345) / 100) < 1.1) continue; y.position.set(x, WATER_Y - 0.25, z); y.rotation.y = R(0, 6.28); scene.add(y); out.anim.push((t) => { y.position.y = WATER_Y - 0.25 + Math.sin(t * 0.8 + x) * 0.12; y.rotation.z = Math.sin(t * 0.6 + z) * 0.02; }); }
+  for (let k = 0; k < 14; k++) { const L = R(14, 30); const y = yacht(L, L * 0.28); const x = R(900, 1500), z = R(-650, 650); if (heightAt(x, z) > -3 || heightAt(x + 15, z) > -3 || heightAt(x - 15, z) > -3 || Math.hypot((x - 1250) / 200, z / 160) < 1.1 || Math.abs(z) < 30 || Math.hypot((x - 1255) / 120, (z - 345) / 100) < 1.1) continue; y.position.set(x, WATER_Y - 0.25, z); y.rotation.y = R(0, 6.28); scene.add(y); out.anim.push((t) => { y.position.y = WATER_Y - 0.25 + Math.sin(t * 0.8 + x) * 0.12; y.rotation.z = Math.sin(t * 0.6 + z) * 0.02; }); }
   // cruise ship (decorative landmark)
   {
     const g = new THREE.Group(); const L = 210, W = 30;

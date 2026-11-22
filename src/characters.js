@@ -4,7 +4,7 @@ import { lerp } from './config.js';
 
 let SRC = null; // { male: {scene, clips}, female: {scene, clips} }
 
-export function prepareCharacters(maleGltf, femaleGltf) {
+export function prepareCharacters(maleGltf, femaleGltf, civGltf) {
   const fix = (gltf) => {
     const root = gltf.scene;
     root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; if (o.name.includes('visor')) o.visible = false; } });
@@ -59,6 +59,12 @@ export function prepareCharacters(maleGltf, femaleGltf) {
   const samba = femaleGltf.animations.find(a => a.name === 'SambaDance'); if (samba) fclips.Samba = samba;
   const female2 = { ...female, scale: 1.68 / (1.78 / female.scale) };
   SRC = { male: { ...male, clips }, female: { ...female2, clips: fclips } };
+  if (civGltf) {
+    const civ = fix(civGltf); const cc = {}; for (const a of civGltf.animations) cc[a.name] = a;
+    const CB = boneMap(civGltf.scene); civGltf.scene.updateMatrixWorld(true);
+    civ.faceYaw = facing(CB) < 0 ? Math.PI : 0;
+    SRC.civ = { ...civ, clips: { Idle: cc.idle, Walk: cc.walk, Run: cc.run, Agree: cc.agree, Shake: cc.headShake } };
+  }
 }
 
 const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
@@ -74,6 +80,7 @@ export class Character {
         o.material = o.material.clone(); this.mats.push(o.material);
         if (tint) o.material.color.copy(tint);
         if (o.material.map) { o.material.emissiveMap = o.material.map; o.material.emissive = new THREE.Color(0x3a3a3a); }
+        if (kind === 'civ') { o.material.roughness = 0.75; o.material.metalness = 0.05; }
         o.castShadow = true; o.frustumCulled = false;
       }
     });
@@ -91,7 +98,9 @@ export class Character {
   }
   startDance() { if (!this.danceAct) return; this.dancing = true; this.danceAct.reset().play(); this.danceAct.time = Math.random() * 5; this.danceAct.setEffectiveWeight(1); for (const a of Object.values(this.actions)) a.setEffectiveWeight(0); }
   stopDance() { if (!this.dancing) return; this.dancing = false; this.danceAct.stop(); }
-  setTint(c) { for (const m of this.mats) m.color.copy(c); }
+  setTint(c, c2) {
+    for (const m of this.mats) { if (this.kind === 'civ' && /Joints/i.test(m.name)) m.color.copy(c2 || new THREE.Color(c).multiplyScalar(0.35)); else m.color.copy(c); }
+  }
   attachWeapon(kind) {
     if (this.weaponMesh) { this.weaponMesh.parent?.remove(this.weaponMesh); this.weaponMesh = null; }
     if (!kind || kind === 'fists') return;
@@ -151,4 +160,60 @@ export class Character {
     this.root.position.y = ease * 0.15;
   }
   remove() { this.scene.remove(this.root); }
+}
+
+// ---------------- accessories & outfits (uniqueness for NPCs and the wardrobe) ----------------
+const ACC_MAT = {};
+const accMat = (c, rough = 0.7, metal = 0) => (ACC_MAT[c + ':' + rough] ||= new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }));
+export const HATS = ['none', 'cap', 'sunhat', 'beanie', 'bucket'];
+export const GLASSES = ['none', 'aviators', 'round', 'shield'];
+export const BAGS = ['none', 'backpack', 'tote', 'crossbody'];
+function boneAttach(ch, boneName, mesh, off, scl = 1) {
+  const bone = ch.bones[boneName]; if (!bone) return null;
+  const saveYaw = ch.root.rotation.y, saveX = ch.root.rotation.x; ch.root.updateMatrixWorld(true);
+  const bw = bone.matrixWorld.clone(); const rq = ch.root.getWorldQuaternion(new THREE.Quaternion()); const rs = ch.root.scale.x;
+  const bp = new THREE.Vector3().setFromMatrixPosition(bw).add(new THREE.Vector3(off[0], off[1], off[2]).multiplyScalar(rs).applyQuaternion(rq));
+  const desired = new THREE.Matrix4().compose(bp, rq, new THREE.Vector3(rs * scl, rs * scl, rs * scl));
+  const local = bw.clone().invert().multiply(desired);
+  const g = new THREE.Group(); g.add(mesh); local.decompose(g.position, g.quaternion, g.scale); bone.add(g); return g;
+}
+export function setAccessories(ch, o) {
+  for (const a of ch.acc || []) a.parent?.remove(a); ch.acc = [];
+  const add = (m) => m && ch.acc.push(m);
+  const hc = o.hatColor ?? 0x222222;
+  const fem = ch.kind === 'female';
+  const hy = fem ? 0.27 : ch.kind === 'civ' ? 0.19 : 0.2; const hs = fem ? 1.25 : 1; // head-top offset, hat scale (Frida's hair is big)
+  if (o.hat === 'cap') { const g = new THREE.Group(); const crown = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), accMat(hc)); const brim = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.012, 0.12), accMat(hc)); brim.position.set(0, 0.005, 0.11); g.add(crown, brim); add(boneAttach(ch, 'Head', g, [0, hy - 0.03, 0.01], hs)); }
+  if (o.hat === 'sunhat') { const g = new THREE.Group(); const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.01, 18), accMat(hc, 0.9)); const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.09, 14), accMat(hc, 0.9)); crown.position.y = 0.045; g.add(brim, crown); add(boneAttach(ch, 'Head', g, [0, hy - 0.02, 0], hs)); }
+  if (o.hat === 'beanie') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), accMat(hc, 0.95)); add(boneAttach(ch, 'Head', m, [0, hy - 0.05, 0], hs)); }
+  if (o.hat === 'bucket') { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.1, 14, 1, true), accMat(hc, 0.9)); m.material.side = THREE.DoubleSide; add(boneAttach(ch, 'Head', m, [0, hy - 0.02, 0], hs)); }
+  const gc = o.glassColor ?? 0x111111;
+  if (o.glasses && o.glasses !== 'none') {
+    const g = new THREE.Group(); const lensMat = new THREE.MeshPhysicalMaterial({ color: gc, roughness: 0.05, metalness: 0.6 });
+    if (o.glasses === 'shield') { const l = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.04, 0.01), lensMat); g.add(l); }
+    else for (const sx of [-1, 1]) { const l = new THREE.Mesh(o.glasses === 'round' ? new THREE.CylinderGeometry(0.027, 0.027, 0.008, 12) : new THREE.BoxGeometry(0.055, 0.035, 0.008), lensMat); if (o.glasses === 'round') l.rotation.x = Math.PI / 2; l.position.x = sx * 0.034; g.add(l); }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.006, 0.006), accMat(0xc8a050, 0.3, 1)); bridge.position.y = 0.012; g.add(bridge);
+    add(boneAttach(ch, 'Head', g, [0, fem ? 0.1 : 0.09, fem ? 0.115 : 0.105]));
+  }
+  const bc = o.bagColor ?? 0x6a4a2a;
+  if (o.bag === 'backpack') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.13), accMat(bc, 0.8)); add(boneAttach(ch, 'Spine2', m, [0, 0, -0.17])); }
+  if (o.bag === 'tote') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.28), accMat(bc, 0.8)); add(boneAttach(ch, 'LeftShoulder', m, [0.14, -0.3, 0])); }
+  if (o.bag === 'crossbody') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.05), accMat(bc, 0.6)); add(boneAttach(ch, 'Hips', m, [0.13, 0.05, 0.1])); }
+  if (o.phone) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.07, 0.008), accMat(0x111111, 0.2, 0.5)); add(boneAttach(ch, 'RightHand', m, [0, 0.08, 0.03])); }
+}
+const HAT_COLS = [0xffffff, 0x111111, 0xff4f8b, 0x2ad4c4, 0xf2d7a0, 0x1c3d6e, 0xe8402a, 0xffc145];
+export function randomLook(rng = Math.random) {
+  const p = a => a[Math.floor(rng() * a.length)];
+  return {
+    tint: new THREE.Color().setHSL(rng(), 0.15 + rng() * 0.25, 0.72 + rng() * 0.22),
+    tint2: new THREE.Color().setHSL(rng(), 0.2 + rng() * 0.5, 0.15 + rng() * 0.35),
+    hat: rng() < 0.45 ? p(HATS.slice(1)) : 'none', hatColor: p(HAT_COLS),
+    glasses: rng() < 0.45 ? p(GLASSES.slice(1)) : 'none', glassColor: p([0x111111, 0x3a1f10, 0x123a5a, 0x8a1f4a]),
+    bag: rng() < 0.4 ? p(BAGS.slice(1)) : 'none', bagColor: p([0x6a4a2a, 0x111111, 0xd9c8a8, 0xff4f8b, 0x2a6a4a]),
+    scale: [0.9 + rng() * 0.2, 0.92 + rng() * 0.14],
+  };
+}
+export function applyLook(ch, look) {
+  ch.setTint(look.tint, look.tint2); setAccessories(ch, look);
+  if (look.scale) ch.root.scale.set(look.scale[0], look.scale[1], look.scale[0]);
 }

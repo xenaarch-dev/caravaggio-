@@ -128,6 +128,20 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #handbook td:first-child{white-space:nowrap;font-weight:800;width:150px}
 #handbook .x{position:sticky;top:12px;float:right;cursor:pointer;background:#2a2a35;border:0;color:#fff;border-radius:999px;padding:10px 18px;font:800 13px Inter;min-height:40px}
 
+#bubbles{position:fixed;inset:0;pointer-events:none;z-index:4}
+.bub{position:absolute;transform:translate(-50%,-100%);background:rgba(255,255,255,.92);color:#111;font:600 13px Inter;padding:6px 10px;border-radius:12px;max-width:220px;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.bub:after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-top-color:rgba(255,255,255,.92);border-bottom:0}
+#photoUI{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:6;display:none;font:600 13px Inter;background:rgba(0,0,0,.55);padding:10px 16px;border-radius:999px;pointer-events:none}
+#photoUI:before{content:'';position:fixed;inset:6vh 6vw;border:2px solid rgba(255,255,255,.5);border-radius:6px}
+#wardrobe{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:flex-end;padding:4vw;pointer-events:auto;background:linear-gradient(90deg,transparent 40%,rgba(5,5,10,.7))}
+#wardrobe .wd{width:min(420px,92vw);background:rgba(12,12,18,.94);border-radius:14px;padding:22px 24px;border:1px solid rgba(255,255,255,.08)}
+#wardrobe h2{margin:0;font:400 38px Anton;letter-spacing:.03em;color:#ff4f8b}
+#wardrobe .wsub{opacity:.7;margin-bottom:12px;font-size:13px}
+#wardrobe .wrow{margin:10px 0}#wardrobe .wrow b{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;margin-bottom:6px}
+#wardrobe .sw{display:flex;gap:8px;flex-wrap:wrap}#wardrobe .sw i{width:30px;height:30px;border-radius:50%;cursor:pointer;outline:2px solid rgba(255,255,255,.15)}#wardrobe .sw i.on{outline:3px solid #ffc145}
+#wardrobe .opts{display:flex;gap:6px;flex-wrap:wrap}#wardrobe .opts span{padding:8px 12px;border-radius:999px;background:#22222c;cursor:pointer;font:600 13px Inter;min-height:36px}#wardrobe .opts span.on{background:#ff4f8b}
+#wardrobe .wfoot{display:flex;align-items:center;gap:10px;margin-top:16px}#wardrobe .wfoot span{font:400 26px Anton;flex:1}
+#wardrobe button{cursor:pointer;border:0;border-radius:999px;padding:12px 20px;font:800 13px Inter;min-height:44px}
 @media (max-width:700px){#mm canvas{width:200px;height:130px}#cash{font-size:22px}#tl{width:200px}}
 </style>
 </head>
@@ -149,7 +163,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="lock" class="hud"><div>Slim Jim: press <b>F</b> in the green. <b>E</b> to smash the window.</div><div class="track"><div class="zone"></div><div class="needle"></div></div></div>
 <div id="big" class="hud"><div class="t"></div><div class="s"></div></div>
 <div id="fade" class="hud"></div>
-<div id="cine"></div><div id="sub"></div><div id="tut"></div>
+<div id="bubbles"></div><div id="photoUI">PHOTO MODE · mouse orbit · W/S distance · Q/E zoom · left click to snap · K to exit</div><div id="cine"></div><div id="sub"></div><div id="tut"></div>
 <div id="wheel"><div class="ring"><div class="ws w0">FISTS<small class="ammo">∞</small></div><div class="ws w1">PISTOL<small class="ammo"></small></div><div class="ws w2">SMG<small class="ammo"></small></div><div class="mid">MOVE MOUSE · RELEASE TAB</div></div></div>
 <div id="phone"><div class="scr"><div class="top"><span id="phClock">18:00</span><span>5G ▮▮▮</span></div>
   <div class="apps" id="apps"></div><div class="view" id="phView"></div></div></div>
@@ -162,7 +176,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
    <div><kbd>WASD</kbd>Move / drive</div><div><kbd>Mouse</kbd>Look</div><div><kbd>Shift</kbd>Sprint</div><div><kbd>Space</kbd>Jump / handbrake</div>
    <div><kbd>F</kbd>Enter, exit, carjack</div><div><kbd>E</kbd>Interact, horn</div><div><kbd>LMB</kbd>Shoot / punch</div><div><kbd>RMB</kbd>Aim</div>
    <div><kbd>Tab</kbd>Weapon wheel (or 1-3)</div><div><kbd>V</kbd>Focus (slow-mo)</div><div><kbd>C</kbd>Switch Rafa / Frida</div><div><kbd>H</kbd>Mask on/off</div>
-   <div><kbd>R</kbd>Radio station</div><div><kbd>P</kbd>Phone</div><div><kbd>M</kbd>Map</div><div><kbd>Esc</kbd>Pause</div></div>
+   <div><kbd>R</kbd>Radio station</div><div><kbd>K</kbd>Photo mode</div><div><kbd>E</kbd>Pet animals</div><div><kbd>T</kbd>Throw ball (fetch)</div><div><kbd>Y</kbd>Adopt / leave pet home</div><div><kbd>P</kbd>Phone</div><div><kbd>M</kbd>Map</div><div><kbd>Esc</kbd>Pause</div></div>
   <div id="pstats" style="opacity:.85;font-size:13px;margin-bottom:16px"></div>
   <button class="primary" id="resume">RESUME</button><button class="ghost" id="gfx">GRAPHICS: HIGH</button><button class="ghost" id="handbookBtn">HANDBOOK</button><button class="ghost" id="skiptut">SKIP TUTORIAL</button><button class="ghost" id="reset">NEW GAME</button></div></div>
 <div id="title"><div class="logo">CARAVAGGIO</div><div class="sub">Solana City</div>
@@ -234,6 +248,22 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <td>Mask on or off</td>
 </tr>
 <tr>
+<td>T</td>
+<td>Throw a ball for a nearby dog or cat (fetch)</td>
+</tr>
+<tr>
+<td>Y</td>
+<td>Adopt a pet once it trusts you, send a pet home, or take a home pet along</td>
+</tr>
+<tr>
+<td>K</td>
+<td>Photo mode: W/S dolly, Q/E zoom, click to post to Glimpse</td>
+</tr>
+<tr>
+<td>4 / 5 / 6</td>
+<td>At a café or restaurant: coffee, sit-down meal, start a delivery shift</td>
+</tr>
+<tr>
 <td>R</td>
 <td>Change radio station (in a vehicle)</td>
 </tr>
@@ -289,7 +319,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <p>Leave the search circle and stay out of sight long enough, and the stars clear.</p>
 <p><strong>Descriptions.</strong> Witnesses and CCTV record details that show under the stars: FACE, CLOTHES, VEHICLE and WEAPON. The more details match you, the farther away police can recognize you while they search.
 - <strong>Mask (H)</strong> keeps your face off new reports.
-- <strong>Thread Haus</strong> sells a new outfit for $150. It clears the clothing and face details and drops a star if police aren't watching.
+- <strong>Galleria Solana</strong> (the mall) and <strong>Thread Haus</strong> open the wardrobe. Any paid change clears the clothing detail and drops a star if police aren't watching.
 - <strong>Switching cars</strong> drops the vehicle detail.
 - <strong>Spray Bros</strong> resprays your car for $500. It clears the vehicle detail and your wanted level, but not while police can see you.</p>
 <p><strong>Getting caught.</strong> If you stand still next to a cop, or stay boxed in by police cars, you're <strong>BUSTED</strong>. You lose your wallet cash and half your ammo. If you're <strong>WASTED</strong>, you lose your wallet cash and pay a $500 hospital bill. Deposit cash at any Kwik Stop ATM to keep it safe.</p>
@@ -332,6 +362,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <td>Tarpon 28 speedboat</td>
 <td>Found at the Palmira Key marina and off Solana Beach. Drive it on the water with W/S/A/D.</td>
 </tr>
+<tr>
+<td>Wave Dart jet ski</td>
+<td>Fast and twitchy. Parked off Solana Beach, at the marina and on Coconut Key.</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Stealing.</strong> Parked cars are locked. Press <strong>F</strong> to start the Slim Jim: press F again while the needle is in the green for a silent entry. Miss, or press <strong>E</strong>, and you smash the window, which sets off the alarm and may be reported. High-security cars have to be smashed. Cars with trackers alert the police after about 25 seconds unless you respray them. Occupied cars can be <strong>carjacked</strong> with F.</p>
@@ -343,6 +377,72 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <li><strong>Robbing a Kwik Stop:</strong> draw a gun and hold <strong>E</strong> at the door. Keep aiming with right mouse and the clerk won't press the panic button, which also pays more. The CCTV always reports the robbery, so wear a mask. Each store needs time to restock.</li>
 <li><strong>Safehouses</strong> (yellow ⌂): press E to sleep seven hours, heal and save.</li>
 <li><strong>Docks Garage</strong> (green): sells Mako GTs from the story and from Glimpse events.</li>
+</ul>
+<h2>Pets</h2>
+<p>Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds.
+- <strong>Pet (E)</strong> when you're close. Every pat builds <strong>bond</strong>, shown as hearts.
+- <strong>Fetch (T)</strong> throws a ball. Dogs bring it back. Cats sometimes can't be bothered.
+- <strong>Adopt (Y)</strong> a stray once its bond reaches 15. It follows you on foot and hops into your car.
+- At a safehouse, <strong>Y</strong> leaves your pet at home, and <strong>Y</strong> again takes it along. Adopted pets are saved.</p>
+<h2>Things to do</h2>
+<table>
+<thead>
+<tr>
+<th>Activity</th>
+<th>Where</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cafés and restaurants</td>
+<td>Café Monet, Vermeer Coffee, Hopper's Diner, Bistro Matisse, Klimt Kitchen, Seurat Smoothies, Pollock Pizza, Ortega's, Rothko Ramen, Café Cassatt (cup blips)</td>
+<td><strong>4</strong> coffee ($5, refills Focus), <strong>5</strong> sit-down meal ($24, full health, passes 45 minutes)</td>
+</tr>
+<tr>
+<td>Glimpse Eats deliveries</td>
+<td>Any café</td>
+<td><strong>6</strong> starts a shift of five timed drops. Faster drops earn bigger tips.</td>
+</tr>
+<tr>
+<td>Shopping</td>
+<td>Galleria Solana mall, Thread Haus</td>
+<td><strong>E</strong> opens the wardrobe: tops ($120), hats ($60), glasses ($90), bags ($140). Each character keeps their own saved look.</td>
+</tr>
+<tr>
+<td>Gym</td>
+<td>Muscle Beach</td>
+<td><strong>E</strong>, then alternate <strong>A / D</strong> for 12 seconds. Strength boosts sprint speed and punches.</td>
+</tr>
+<tr>
+<td>Fishing</td>
+<td>The fishing pier</td>
+<td><strong>E</strong> to cast, <strong>E</strong> again the moment it bites. Fish sell on the spot.</td>
+</tr>
+<tr>
+<td>Beach bar</td>
+<td>Coconut Key</td>
+<td><strong>4</strong> piña colada. Torches light up at night.</td>
+</tr>
+<tr>
+<td>Photo mode</td>
+<td>Anywhere</td>
+<td><strong>K</strong>. Good shots earn Glimpse followers.</td>
+</tr>
+<tr>
+<td>Lost canvases</td>
+<td>24 hidden around the map, including the islands</td>
+<td>Walk into a glowing canvas: $500 each.</td>
+</tr>
+</tbody>
+</table>
+<h2>The islands</h2>
+<ul>
+<li><strong>Palmira Key:</strong> villas, the marina and the Isla Dorado bridge, at the end of the causeway.</li>
+<li><strong>Isla Dorado:</strong> the walled mansion and the finale.</li>
+<li><strong>Pelican Isle:</strong> a working lighthouse whose beam sweeps the bay at night.</li>
+<li><strong>Coconut Key:</strong> a beach bar, beach houses and a party pier.</li>
+<li><strong>Star Cay:</strong> villas on the far southeast. Reach the outer islands by boat or jet ski.</li>
 </ul>
 <h2>Phone apps</h2>
 <table>
@@ -383,7 +483,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <ul>
 <li>Day and night run on a 12-minute cycle: one game hour every 30 seconds.</li>
 <li>Weather shifts between clear, overcast, rain and tropical storms. Rain leaves roads wet and reflective, and storms bring lightning and thunder.</li>
-<li><strong>Regions:</strong> Ocean Drive and Solana Beach, Downtown, Midtown and Palm Heights, Coral Gardens, Little Port, the Grassmarsh, and across the causeway, Palmira Key and Isla Dorado.</li>
+<li><strong>Regions:</strong> Ocean Drive and Solana Beach, Downtown, Midtown and Palm Heights, Coral Gardens, Little Port, the Grassmarsh, and five islands offshore.</li>
+<li><strong>Wildlife:</strong> flamingos and parrots overhead, flocks of seabirds over the shore, and alligators in the Grassmarsh. Gators bite, so don't swim there.</li>
+<li><strong>People:</strong> every pedestrian gets a randomized look with a hat, glasses or a bag. They jog, take selfies, walk dogs, chat in pairs, sunbathe and dance, and they comment when you walk past.</li>
 </ul>
 <h2>Story jobs (in order)</h2>
 <ol>
@@ -394,12 +496,22 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <li><strong>Mutual Interest</strong>: the armored van, after Hot Merchandise and Static.</li>
 <li><strong>Isla Dorado</strong>: the finale, after Golden Hour and Mutual Interest.</li>
 </ol>
+<h2>Side stories</h2>
+<p>Three questlines run alongside the main story. Their givers show on the map with their own letter or icon.
+| Questline | Giver | Missions |
+|---|---|---|
+| <strong>The Gallery</strong> (L) | Lena Morisot, gallery owner | Still Life: recover stolen canvases from Little Port. Night Watch: deliver a painting to Palmira Key by sea. Chiaroscuro: photograph and stop the Grassmarsh forgers. |
+| <strong>Teo's Boat Runs</strong> (T) | Teo | Bait &amp; Switch: race a cooler to the lighthouse. Coast Guard: a pickup at Coconut Key with heat. Last Run: settle things with the Star Cay crew. |
+| <strong>Static's Signals</strong> (📡) | Wendell "Static" | Pelican Protocol: photograph three beach spots. Tower Static: a timed Downtown drive. Dead Air: get the hard drive back from the men in polos. |</p>
+<p>Failing a step (Wasted or Busted) resets the mission, not the questline.</p>
 <h2>Tips</h2>
 <ul>
 <li>At golden hour (18:00–19:30), Ocean Drive looks its best. Drive it with SUNWAVE on.</li>
 <li>Lost the cops but still flashing red? Get out of the circle, then stop moving and hide behind buildings.</li>
 <li>The causeway runs east from Ocean Drive at 17th Street, mid-beach, out to the Keys.</li>
 <li>If performance drops, open Esc → Graphics: Low.</li>
+<li>Fully healed and broke? A delivery shift pays fast and keeps you off the police radar.</li>
+<li>Your adopted pet rides along when you get in a car.</li>
 </ul>
 <h2>Story</h2>
 <p><em>An original crime story set in Solana City, in the fictional sun-belt state of Palmira.</em></p>
@@ -440,6 +552,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <td><strong>Det. Ana Brandt</strong></td>
 <td>Solana PD task force. Patient, incorruptible, and always slightly behind.</td>
 </tr>
+<tr>
+<td><strong>Lena Morisot</strong></td>
+<td>Owner of a small Ocean Drive gallery who prefers her problems solved quietly. Elegant, dry, and far less legal than her clients think. Gives The Gallery side story.</td>
+</tr>
 </tbody>
 </table>
 <h2>Chapters</h2>
@@ -456,7 +572,29 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <h3>5. Mutual Interest (either, unlocks after 1 and 4)</h3>
 <p>They intercept the armored Manatee, break it open, grab the cash and lose a three-star response. Every stack is wrapped in Duarte Living receipts.</p>
 <h3>6. Isla Dorado (finale, unlocks after 3 and 5)</h3>
-<p>They cross the causeway to Palmira Key, take a Tarpon speedboat from the marina and land on Isla Dorado. They fight past Duarte's private guards, steal the ledger from the mansion terrace and escape a four-star manhunt. In the final scene, Detective Brandt arrives for Marisol, holding a copy of the ledger Frida already sent her.</p></div></div>
+<p>They cross the causeway to Palmira Key, take a Tarpon speedboat from the marina and land on Isla Dorado. They fight past Duarte's private guards, steal the ledger from the mansion terrace and escape a four-star manhunt. In the final scene, Detective Brandt arrives for Marisol, holding a copy of the ledger Frida already sent her.</p>
+<h2>Side stories</h2>
+<p>These unlock after the prologue and can be played in any order alongside the main chapters.</p>
+<h3>The Gallery (Lena Morisot)</h3>
+<ol>
+<li><strong>Still Life.</strong> Six of Lena's canvases were stolen and stacked in a Little Port container. Recover them before the thieves move them.</li>
+<li><strong>Night Watch.</strong> A Palmira Key collector wants a painting delivered by sea, with no paper trail.</li>
+<li><strong>Chiaroscuro.</strong> Forgers in the Grassmarsh are copying Lena's artists. Photograph their van for her lawyers, then shut the operation down.</li>
+</ol>
+<h3>Teo's Boat Runs (Teo Varga)</h3>
+<ol>
+<li><strong>Bait &amp; Switch.</strong> A cooler of "bait" has to reach the Pelican Isle lighthouse, fast. It isn't bait.</li>
+<li><strong>Coast Guard.</strong> A pickup on Coconut Key on a night when the Coast Guard is very busy.</li>
+<li><strong>Last Run.</strong> A crew on Star Cay has been taxing Teo's runs. Rafa explains that the sea is free.</li>
+</ol>
+<h3>Static's Signals (Wendell "Static" Pike)</h3>
+<ol>
+<li><strong>Pelican Protocol.</strong> Static needs photographic proof that the Solana Beach pelicans are surveillance drones. Three locations.</li>
+<li><strong>Tower Static.</strong> Someone is jamming the police band from Downtown. Drive Static between the towers so he can triangulate.</li>
+<li><strong>Dead Air.</strong> Men in matching polo shirts raided his trailer and took his hard drive. Get it back.</li>
+</ol>
+<h2>Life in Solana</h2>
+<p>Between jobs, Frida and Rafa live in the city: they adopt a stray dog or cat, eat at the cafés and restaurants, work Glimpse Eats delivery shifts, buy new looks at Galleria Solana, train at Muscle Beach, fish off the pier, take photos for Glimpse followers and hunt down 24 lost canvases.</p></div></div>
 <script src="game.js"></script>
 </body>
 </html>

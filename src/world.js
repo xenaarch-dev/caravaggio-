@@ -299,7 +299,7 @@ export function buildWorld(scene, renderer, assets) {
   }
 
   // POIs first (reserve space)
-  const SIGN_FONT = { store: 'Monoton', respray: 'Bungee', clothes: 'Pacifico', hospital: 'Bungee', police: 'Bungee', garage: 'Bungee', safe: 'Pacifico' };
+  const SIGN_FONT = { mall: 'Bungee', store: 'Monoton', respray: 'Bungee', clothes: 'Pacifico', hospital: 'Bungee', police: 'Bungee', garage: 'Bungee', safe: 'Pacifico' };
   const POI_DEFS = [
     { type: 'store', name: 'Kwik Stop', bi: 13, bj: 7, sign: 'KWIK STOP', c: '#29e7ff' },
     { type: 'store', name: 'Kwik Stop', bi: 4, bj: 10, sign: 'KWIK STOP', c: '#29e7ff' },
@@ -313,15 +313,16 @@ export function buildWorld(scene, renderer, assets) {
     { type: 'police', name: 'Solana PD', bi: 6, bj: 12, sign: 'SOLANA PD', c: '#4d8bff' },
     { type: 'garage', name: 'Docks Garage', bi: 1, bj: 4, sign: 'DOCKS GARAGE', c: '#3dff9e' },
     { type: 'safe', name: "Rafa's Place", bi: 12, bj: 9, sign: 'Casa Rafa', c: '#ffcf5a' },
+    { type: 'mall', name: 'Galleria Solana', bi: 9, bj: 13, sign: 'GALLERIA SOLANA', c: '#ff4f8b' },
     { type: 'safe', name: "Frida's Place", bi: 4, bj: 4, sign: 'Casa Frida', c: '#ffcf5a' },
   ];
   for (const p of POI_DEFS) {
     const x0 = roadCoord(p.bi) + 10, z0 = roadCoord(p.bj) + 10;
-    const big = p.type === 'hospital' || p.type === 'police';
-    const w = big ? 30 : p.type === 'respray' || p.type === 'garage' ? 24 : 16, dz = big ? 34 : 16;
-    const h = p.type === 'hospital' ? 34 : p.type === 'police' ? 14 : p.type === 'safe' ? 18 : p.type === 'respray' || p.type === 'garage' ? 9 : 6;
+    const big = p.type === 'hospital' || p.type === 'police', mall = p.type === 'mall';
+    const w = mall ? 58 : big ? 30 : p.type === 'respray' || p.type === 'garage' ? 24 : 16, dz = mall ? 56 : big ? 34 : 16;
+    const h = mall ? 17 : p.type === 'hospital' ? 34 : p.type === 'police' ? 14 : p.type === 'safe' ? 18 : p.type === 'respray' || p.type === 'garage' ? 9 : 6;
     reserved.push([x0, z0 + 4, x0 + w, z0 + 4 + dz]);
-    const style = p.type === 'respray' || p.type === 'garage' ? 3 : p.type === 'hospital' ? 1 : 0;
+    const style = p.type === 'respray' || p.type === 'garage' ? 3 : p.type === 'hospital' || p.type === 'mall' ? 1 : 0;
     const color = new THREE.Color(p.type === 'store' ? 0xf4f4f0 : p.type === 'police' ? 0x8a97ad : p.type === 'hospital' ? 0xdfe8ee : p.type === 'clothes' ? 0xf6b6c8 : p.type === 'safe' ? 0xfcd5a5 : 0x8a8f94);
     addB(x0, z0 + 4, x0 + w, z0 + 4 + dz, h, color, style, 1);
     const door = new THREE.Vector3(x0 - 3, 0, z0 + 4 + dz / 2);
@@ -451,6 +452,8 @@ export function buildWorld(scene, renderer, assets) {
     addB(-772, 372, -760, 376, 3.2, new THREE.Color(0xdcd6c4), 3, 1);
     world.trailer = { x: -756, z: 374 };
     world.marina = { x: 1400, z: 0 };
+    // villas on the outer islands
+    for (let ii = 3; ii < ISLANDS.length; ii++) { const J = ISLANDS[ii]; for (let k = 0; k < 40; k++) { const a = rng() * 6.283, e = R(0.35, 0.72); const x = J.x + Math.cos(a) * J.rx * e, z = J.z + Math.sin(a) * J.rz * e, w = R(10, 14), d = R(10, 14); if (Math.hypot(x - J.x + 30, z - J.z) < 22 || Math.hypot(x - J.x, z - J.z) < 12) continue; if (col.near(x, z, 16).some(b => x - w / 2 < b.maxx + 3 && x + w / 2 > b.minx - 3 && z - d / 2 < b.maxz + 3 && z + d / 2 > b.minz - 3)) continue; const h = rng() < 0.5 ? 6.6 : 3.6; addB(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h, pastel(), 2); roofs.push({ x, z, w: w + 0.8, d: d + 0.8, y: h, c: rng() < 0.7 ? 0xc0603e : 0xf2f2ee, rot: rng() < 0.5 }); col.boxes[col.boxes.length - 1].h = h + 3; } }
   }
 
   // build instanced building mesh
@@ -575,7 +578,7 @@ export function buildWorld(scene, renderer, assets) {
     for (let k = 0; k < cnt; k++) addPalm(x0 + R(0, 66), z0 + R(0, 66));
   }
 
-  for (let k = 0; k < 260; k++) { const i = rng() < 0.75 ? 0 : 1, I = ISLANDS[i]; const a = rng() * 6.283, e = Math.sqrt(rng()) * 0.84; addPalm(I.x + Math.cos(a) * I.rx * e, I.z + Math.sin(a) * I.rz * e); }
+  for (let k = 0; k < 480; k++) { const i = Math.min(ISLANDS.length - 1, Math.floor(rng() * rng() * ISLANDS.length * 1.4)), I = ISLANDS[i]; const a = rng() * 6.283, e = Math.sqrt(rng()) * 0.84; addPalm(I.x + Math.cos(a) * I.rx * e, I.z + Math.sin(a) * I.rz * e); }
   for (let k = 0; k < 220; k++) addPalm(R(CITY_MIN - 60, CITY_MAX + 10), rng() < 0.5 ? R(CITY_MIN - 200, CITY_MIN - 20) : R(CITY_MAX + 20, CITY_MAX + 200));
 
   // trunk geometry

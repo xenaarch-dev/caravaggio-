@@ -45,6 +45,23 @@ export class HUD {
     for (let i = 0; i < N; i++) { g.beginPath(); g.moveTo(X(roadCoord(i)), Z(CITY_MIN)); g.lineTo(X(roadCoord(i)), Z(CITY_MAX)); g.stroke(); g.beginPath(); g.moveTo(X(CITY_MIN), Z(roadCoord(i))); g.lineTo(X(CITY_MAX), Z(roadCoord(i))); g.stroke(); }
     g.strokeStyle = '#e8d38a'; g.lineWidth = 13 * MAP.ppm; g.beginPath(); g.moveTo(X(roadCoord(16)), Z(CITY_MIN)); g.lineTo(X(roadCoord(16)), Z(CITY_MAX)); g.stroke();
   }
+  bubble(ch, text) {
+    this.bubbles = this.bubbles || [];
+    if (this.bubbles.length > 3) return;
+    const el = document.createElement('div'); el.className = 'bub'; el.textContent = text; document.getElementById('bubbles').appendChild(el);
+    this.bubbles.push({ ch, el, t: 4 });
+  }
+  updateBubbles(dt, camera) {
+    if (!this.bubbles) return; const v = new (camera.position.constructor)();
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const b = this.bubbles[i]; b.t -= dt;
+      if (b.t <= 0 || b.ch.dead) { b.el.remove(); this.bubbles.splice(i, 1); continue; }
+      v.copy(b.ch.pos); v.y += 2.1; v.project(camera);
+      const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+      b.el.style.display = vis ? 'block' : 'none';
+      b.el.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px'; b.el.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + 'px'; b.el.style.opacity = Math.min(1, b.t);
+    }
+  }
   show(on) { for (const id of ['tl', 'tr', 'mm']) $(id).style.display = on ? 'block' : 'none'; }
   help(html) { const h = $('help'); if (html) { h.innerHTML = html; h.style.display = 'block'; } else h.style.display = 'none'; }
   objective(html) { $('obj').innerHTML = html || ''; }
@@ -86,6 +103,9 @@ export class HUD {
     const G = this.G, out = [];
     for (const p of G.world.pois) { const s = { store: ['$', '#29e7ff'], respray: ['■', '#ff7a1a'], clothes: ['♦', '#ff4f8b'], safe: ['⌂', '#ffcf5a'], garage: ['■', '#3dff9e'], hospital: ['+', '#ff5a5a'], police: ['★', '#4d8bff'] }[p.type]; if (s) out.push({ x: p.pos.x, z: p.pos.z, ch: s[0], c: s[1], small: true }); }
     for (const m of G.missions.blips()) out.push(m);
+    if (G.quests) for (const m of G.quests.blips()) out.push(m);
+    if (G.activities) for (const m of G.activities.blips()) out.push(m);
+    if (G.animals) for (const a of G.animals.pets) if (a.mode !== 'follow') out.push({ x: a.pos.x, z: a.pos.z, ch: '🐾', c: '#ff9a3c', small: true });
     for (const e of G.feed.blips()) out.push(e);
     for (const v of G.npcs.policeCars) if (v.health > 0) out.push({ x: v.pos.x, z: v.pos.z, dot: true, c: Math.floor(G.t * 6) % 2 ? '#ff3030' : '#3060ff' });
     for (const c of G.npcs.cops) if (!c.ch.dead) out.push({ x: c.ch.pos.x, z: c.ch.pos.z, dot: true, c: '#ff3030', r: 3 });

@@ -19,6 +19,10 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 | V (hold) | Focus: slow motion that drains the gold bar |
 | C | Switch between Frida and Rafa (not while wanted or on a job) |
 | H | Mask on or off |
+| T | Throw a ball for a nearby dog or cat (fetch) |
+| Y | Adopt a pet once it trusts you, send a pet home, or take a home pet along |
+| K | Photo mode: W/S dolly, Q/E zoom, click to post to Glimpse |
+| 4 / 5 / 6 | At a café or restaurant: coffee, sit-down meal, start a delivery shift |
 | R | Change radio station (in a vehicle) |
 | P | Phone |
 | M | Map: click to set a waypoint, scroll to zoom, drag to pan |
@@ -44,7 +48,7 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 
 **Descriptions.** Witnesses and CCTV record details that show under the stars: FACE, CLOTHES, VEHICLE and WEAPON. The more details match you, the farther away police can recognize you while they search.
 - **Mask (H)** keeps your face off new reports.
-- **Thread Haus** sells a new outfit for $150. It clears the clothing and face details and drops a star if police aren't watching.
+- **Galleria Solana** (the mall) and **Thread Haus** open the wardrobe. Any paid change clears the clothing detail and drops a star if police aren't watching.
 - **Switching cars** drops the vehicle detail.
 - **Spray Bros** resprays your car for $500. It clears the vehicle detail and your wanted level, but not while police can see you.
 
@@ -64,6 +68,7 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 | Interceptor | Police. Stealing one is a 3-star crime. |
 | Manatee Armored | A story vehicle. |
 | Tarpon 28 speedboat | Found at the Palmira Key marina and off Solana Beach. Drive it on the water with W/S/A/D. |
+| Wave Dart jet ski | Fast and twitchy. Parked off Solana Beach, at the marina and on Coconut Key. |
 
 **Stealing.** Parked cars are locked. Press **F** to start the Slim Jim: press F again while the needle is in the green for a silent entry. Miss, or press **E**, and you smash the window, which sets off the alarm and may be reported. High-security cars have to be smashed. Cars with trackers alert the police after about 25 seconds unless you respray them. Occupied cars can be **carjacked** with F.
 
@@ -76,6 +81,32 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 - **Robbing a Kwik Stop:** draw a gun and hold **E** at the door. Keep aiming with right mouse and the clerk won't press the panic button, which also pays more. The CCTV always reports the robbery, so wear a mask. Each store needs time to restock.
 - **Safehouses** (yellow ⌂): press E to sleep seven hours, heal and save.
 - **Docks Garage** (green): sells Mako GTs from the story and from Glimpse events.
+
+## Pets
+Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds.
+- **Pet (E)** when you're close. Every pat builds **bond**, shown as hearts.
+- **Fetch (T)** throws a ball. Dogs bring it back. Cats sometimes can't be bothered.
+- **Adopt (Y)** a stray once its bond reaches 15. It follows you on foot and hops into your car.
+- At a safehouse, **Y** leaves your pet at home, and **Y** again takes it along. Adopted pets are saved.
+
+## Things to do
+| Activity | Where | How |
+|---|---|---|
+| Cafés and restaurants | Café Monet, Vermeer Coffee, Hopper's Diner, Bistro Matisse, Klimt Kitchen, Seurat Smoothies, Pollock Pizza, Ortega's, Rothko Ramen, Café Cassatt (cup blips) | **4** coffee ($5, refills Focus), **5** sit-down meal ($24, full health, passes 45 minutes) |
+| Glimpse Eats deliveries | Any café | **6** starts a shift of five timed drops. Faster drops earn bigger tips. |
+| Shopping | Galleria Solana mall, Thread Haus | **E** opens the wardrobe: tops ($120), hats ($60), glasses ($90), bags ($140). Each character keeps their own saved look. |
+| Gym | Muscle Beach | **E**, then alternate **A / D** for 12 seconds. Strength boosts sprint speed and punches. |
+| Fishing | The fishing pier | **E** to cast, **E** again the moment it bites. Fish sell on the spot. |
+| Beach bar | Coconut Key | **4** piña colada. Torches light up at night. |
+| Photo mode | Anywhere | **K**. Good shots earn Glimpse followers. |
+| Lost canvases | 24 hidden around the map, including the islands | Walk into a glowing canvas: $500 each. |
+
+## The islands
+- **Palmira Key:** villas, the marina and the Isla Dorado bridge, at the end of the causeway.
+- **Isla Dorado:** the walled mansion and the finale.
+- **Pelican Isle:** a working lighthouse whose beam sweeps the bay at night.
+- **Coconut Key:** a beach bar, beach houses and a party pier.
+- **Star Cay:** villas on the far southeast. Reach the outer islands by boat or jet ski.
 
 ## Phone apps
 | App | What it does |
@@ -90,7 +121,9 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 ## World and weather
 - Day and night run on a 12-minute cycle: one game hour every 30 seconds.
 - Weather shifts between clear, overcast, rain and tropical storms. Rain leaves roads wet and reflective, and storms bring lightning and thunder.
-- **Regions:** Ocean Drive and Solana Beach, Downtown, Midtown and Palm Heights, Coral Gardens, Little Port, the Grassmarsh, and across the causeway, Palmira Key and Isla Dorado.
+- **Regions:** Ocean Drive and Solana Beach, Downtown, Midtown and Palm Heights, Coral Gardens, Little Port, the Grassmarsh, and five islands offshore.
+- **Wildlife:** flamingos and parrots overhead, flocks of seabirds over the shore, and alligators in the Grassmarsh. Gators bite, so don't swim there.
+- **People:** every pedestrian gets a randomized look with a hat, glasses or a bag. They jog, take selfies, walk dogs, chat in pairs, sunbathe and dance, and they comment when you walk past.
 
 ## Story jobs (in order)
 1. **Low Tide**: the tutorial.
@@ -100,8 +133,20 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 5. **Mutual Interest**: the armored van, after Hot Merchandise and Static.
 6. **Isla Dorado**: the finale, after Golden Hour and Mutual Interest.
 
+## Side stories
+Three questlines run alongside the main story. Their givers show on the map with their own letter or icon.
+| Questline | Giver | Missions |
+|---|---|---|
+| **The Gallery** (L) | Lena Morisot, gallery owner | Still Life: recover stolen canvases from Little Port. Night Watch: deliver a painting to Palmira Key by sea. Chiaroscuro: photograph and stop the Grassmarsh forgers. |
+| **Teo's Boat Runs** (T) | Teo | Bait & Switch: race a cooler to the lighthouse. Coast Guard: a pickup at Coconut Key with heat. Last Run: settle things with the Star Cay crew. |
+| **Static's Signals** (📡) | Wendell "Static" | Pelican Protocol: photograph three beach spots. Tower Static: a timed Downtown drive. Dead Air: get the hard drive back from the men in polos. |
+
+Failing a step (Wasted or Busted) resets the mission, not the questline.
+
 ## Tips
 - At golden hour (18:00–19:30), Ocean Drive looks its best. Drive it with SUNWAVE on.
 - Lost the cops but still flashing red? Get out of the circle, then stop moving and hide behind buildings.
 - The causeway runs east from Ocean Drive at 17th Street, mid-beach, out to the Keys.
 - If performance drops, open Esc → Graphics: Low.
+- Fully healed and broke? A delivery shift pays fast and keeps you off the police radar.
+- Your adopted pet rides along when you get in a car.

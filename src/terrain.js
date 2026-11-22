@@ -6,6 +6,9 @@ export const WATER_Y = -0.45;
 export const ISLANDS = [
   { x: 1250, z: 0, rx: 175, rz: 135, name: 'Palmira Key' },
   { x: 1255, z: 345, rx: 95, rz: 75, name: 'Isla Dorado' },
+  { x: 985, z: 480, rx: 48, rz: 40, name: 'Pelican Isle' },
+  { x: 1580, z: 470, rx: 120, rz: 75, name: 'Coconut Key' },
+  { x: 1330, z: -440, rx: 95, rz: 62, name: 'Star Cay' },
 ];
 export const CAUSEWAY = { x0: 724, x1: 1082, z: 0, half: 8 };          // Ocean Drive (z=0) -> Palmira Key
 export const BRIDGE2 = { x: 1255, z0: 126, z1: 276, half: 7 };          // Palmira Key -> Isla Dorado

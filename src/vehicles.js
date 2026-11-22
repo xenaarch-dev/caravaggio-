@@ -19,6 +19,7 @@ export const MODELS = {
              body: [[0, .4], [0, .98], [.25, 1.05], [1.1, 1.03], [3.55, .98], [4.6, .86], [4.9, .62], [4.9, .4]], cab: [[1.05, 1.03], [1.7, 1.45], [3.1, 1.45], [3.65, 1.0]], roof: [1.75, 3.05, 1.45] },
   tarpon:  { name: 'Tarpon 28',         maker: 'Keys Marine', L: 7.6, W: 2.5, wheelR: 0, accel: 11, top: 34, grip: 1.6, mass: 1.3, value: 64000, security: 1, boat: true,
              body: [], cab: [], roof: [0, 0, 0] },
+  jetski:  { name: 'Wave Dart', maker: 'Keys Marine', L: 3.2, W: 1.15, wheelR: 0, accel: 15, top: 30, grip: 1.3, mass: 0.6, value: 12000, security: 1, boat: true, jet: true, body: [], cab: [], roof: [0, 0, 0] },
   van:     { name: 'Manatee Armored',   maker: 'Gruber',   L: 5.8, W: 2.2, wheelR: 0.44, accel: 6,  top: 32, grip: 5.5, mass: 2.5, value: 0, security: 9,
              body: [[0, .55], [0, 2.5], [4.3, 2.5], [4.6, 2.1], [5.8, 1.5], [5.8, .55]], cab: [[4.35, 2.45], [4.62, 2.08], [5.55, 1.52], [4.4, 1.52]], roof: [0.1, 4.2, 2.5] },
 };
@@ -131,7 +132,8 @@ export class Vehicle {
     const hull = new THREE.Mesh(hg, this.paint); hull.castShadow = true; this.visual.add(hull);
     const white = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.5 });
     const deck = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.1, L * 0.7), white); deck.position.set(0, 0.92, -L * 0.1); this.visual.add(deck);
-    const ws = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.6, 0.08), MAT.glass); ws.position.set(0, 1.25, L * 0.12); ws.rotation.x = -0.5; this.visual.add(ws);
+    if (m.jet) { this.visual.scale.set(1, 0.7, 1); }
+    const ws = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, m.jet ? 0.3 : 0.6, 0.08), MAT.glass); ws.position.set(0, 1.25, L * 0.12); ws.rotation.x = -0.5; this.visual.add(ws);
     const seat = new THREE.Mesh(new THREE.BoxGeometry(W - 0.8, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.9 })); seat.position.set(0, 1.2, -L * 0.15); this.visual.add(seat);
     const motor = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.6), MAT.chrome); motor.position.set(0, 0.8, -L / 2 - 0.25); this.visual.add(motor);
     this.headMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }); this.tailMat = new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false });

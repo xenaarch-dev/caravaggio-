@@ -13,6 +13,10 @@ import { prepareCharacters, Character } from './characters.js';
 import { NPCs, roadPath, navPath, trimPath, lerpAngle } from './npc.js';
 import { Weather } from './weather.js';
 import { Director, Tutorial } from './story.js';
+import { Animals } from './animals.js';
+import { Activities } from './activities.js';
+import { Quests } from './quests.js';
+import { buildCityPlus } from './cityplus.js';
 import { WATER_Y, waterDepth, onDeck, groundAt, heightAt } from './terrain.js';
 import { shared } from './world.js';
 import { Wanted, Profile } from './wanted.js';
@@ -96,15 +100,16 @@ const load = (fn, url) => new Promise((res, rej) => fn.load(url, res, undefined,
 function loadModel(name) {
   return new Promise((res, rej) => {
     const sc = document.createElement('script'); sc.src = `assets/model-${name}.js`; sc.async = true;
-    sc.onload = () => { try { const bin = atob(window['__MODEL_' + name]); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); delete window['__MODEL_' + name]; gl.parse(u8.buffer, '', res, rej); manager.onProgress('', ++loadedModels, 3); } catch (e) { rej(e); } };
+    sc.onload = () => { try { const bin = atob(window['__MODEL_' + name]); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); delete window['__MODEL_' + name]; gl.parse(u8.buffer, '', res, rej); manager.onProgress('', ++loadedModels, 6); } catch (e) { rej(e); } };
     sc.onerror = rej; document.head.appendChild(sc);
   });
 }
 let loadedModels = 0;
-Promise.all([loadModel('soldier'), loadModel('michelle'), load(tl, 'assets/waternormals.jpg'), document.fonts?.ready]).then(([male, female, wn]) => {
-  prepareCharacters(male, female);
+Promise.all([loadModel('soldier'), loadModel('michelle'), load(tl, 'assets/waternormals.jpg'), loadModel('xbot'), loadModel('flamingo'), loadModel('parrot'), document.fonts?.ready]).then(([male, female, wn, civ, flamingo, parrot]) => {
+  prepareCharacters(male, female, civ); G.birdModels = { flamingo, parrot };
   G.world = buildWorld(scene, renderer, { waterNormals: wn });
   G.props = buildProps(scene, G.world);
+  G.cityplus = buildCityPlus(scene, G.world);
   init();
 }).catch(err => { console.error(err); $('play').textContent = 'LOAD FAILED'; });
 
@@ -120,10 +125,12 @@ function init() {
   rafa.attachWeapon('pistol'); frida.attachWeapon('pistol');
   G.missions = new Missions(G); G.feed = new Feed(G);
   G.weather = new Weather(scene); G.director = new Director(G); G.tutorial = new Tutorial(G);
+  G.animals = new Animals(G); G.activities = new Activities(G); G.quests = new Quests(G);
+  G.activities.applyOutfit(0); G.activities.applyOutfit(1);
   G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
   G.phoneOpen = () => phoneOpen; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
   // speedboats: Palmira Key marina + Solana Beach
-  for (const [x, z, h] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2]]) { const b = new Vehicle('tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }
+  for (const [x, z, h, kind] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2], [868, 60, Math.PI / 2, 'jetski'], [868, 70, Math.PI / 2, 'jetski'], [1405, 52, 0, 'jetski'], [1520, 470, Math.PI / 2, 'jetski']]) { const b = new Vehicle(kind || 'tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }
   // POI markers
   G.poiMarkers = G.world.pois.filter(p => !['hospital', 'police'].includes(p.type)).map(p => {
     const col = { store: 0x29e7ff, respray: 0xff7a1a, clothes: 0xff4f8b, safe: 0xffcf5a, garage: 0x3dff9e }[p.type];
@@ -156,7 +163,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => { if (G.state === 'map') { G.hud.mapZoom = clamp(G.hud.mapZoom * (e.deltaY < 0 ? 1.15 : 0.87), 0.2, 3); } else if (G.state === 'play' && !G.inCar()) cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 let expectUnlock = false;
 function lockPointer() { if (document.pointerLockElement !== canvas) { try { const r = canvas.requestPointerLock?.(); r?.catch?.(() => { }); } catch (e) { } } }
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !expectUnlock && !phoneOpen && !G.director?.active) pause(true); expectUnlock = false; });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play' && !expectUnlock && !phoneOpen && !G.director?.active && !G.activities?.wardrobe) pause(true); expectUnlock = false; });
 function unlockPointer() { if (document.pointerLockElement) { expectUnlock = true; document.exitPointerLock(); } }
 
 $('play').onclick = () => { G.audio.init(); $('title').style.display = 'none'; $('fade').style.opacity = 0; G.state = 'play'; G.hud.show(true); lockPointer(); if (!G.tutorial.done) setTimeout(() => G.tutorial.start(), 1200); G.hud.area(districtName(G.playerPos().x, G.playerPos().z)); if (G.tutorial.done) { G.hud.note('Open the map with M. Yellow blips are story jobs.', 6); } };
@@ -202,7 +209,7 @@ function openApp(i) {
     v.innerHTML = back + `<h3>BuxBank</h3><div class="row"><span>Wallet</span><b>$${Math.floor(G.cash).toLocaleString()}</b></div><div class="row"><span>Bank</span><b>$${Math.floor(G.bank).toLocaleString()}</b></div><p style="opacity:.7">Wallet cash is lost if you get wasted or busted. Deposit at any Kwik Stop ATM.</p>`;
   } else if (i === 3) {
     const s = G.profile.stats;
-    v.innerHTML = back + `<h3>Profile</h3><div class="row"><span>Character</span><b>${G.player().name}</b></div><div class="row"><span>Criminal profile</span><b>${G.profile.tier()}</b></div><div class="row"><span>Kills</span><b>${s.kills}</b></div><div class="row"><span>Robberies</span><b>${s.robberies}</b></div><div class="row"><span>Cars taken</span><b>${s.cars}</b></div><div class="row"><span>Crimes reported</span><b>${s.crimes}</b></div>`;
+    v.innerHTML = back + `<h3>Profile</h3><div class="row"><span>Character</span><b>${G.player().name}</b></div><div class="row"><span>Criminal profile</span><b>${G.profile.tier()}</b></div><div class="row"><span>Kills</span><b>${s.kills}</b></div><div class="row"><span>Robberies</span><b>${s.robberies}</b></div><div class="row"><span>Cars taken</span><b>${s.cars}</b></div><div class="row"><span>Crimes reported</span><b>${s.crimes}</b></div><div class="row"><span>Glimpse followers</span><b>${G.stats.followers.toLocaleString()}</b></div><div class="row"><span>Strength</span><b>${Math.round(G.stats.strength)}/100</b></div><div class="row"><span>Fish caught</span><b>${G.stats.fish}</b></div><div class="row"><span>Deliveries</span><b>${G.stats.deliveries}</b></div><div class="row"><span>Lost canvases</span><b>${G.stats.canvases.length}/24</b></div><div class="row"><span>Pets</span><b>${G.animals.pets.map(a => a.name).join(', ') || 'none yet'}</b></div>`;
   } else if (i === 4) {
     v.innerHTML = back + '<h3>Jobs</h3>' + G.missions.defs.map(d => `<div class="post" data-id="${d.id}"><b>${d.title}</b> ${G.missions.done.has(d.id) ? '<span style="color:#3ecf6a">✓ DONE</span>' : G.missions.available(d) ? '' : '<span style="opacity:.6">LOCKED</span>'}<br><span style="opacity:.8">${d.blurb}</span><br><span style="opacity:.6">${d.who >= 0 ? G.players[d.who].name + ' only' : 'Rafa or Frida'}</span>${G.missions.available(d) ? '<div class="go">TAP TO SET WAYPOINT</div>' : ''}</div>`).join('');
     v.querySelectorAll('.post').forEach(el => el.onclick = () => { const d = G.missions.defs.find(x => x.id === el.dataset.id); if (G.missions.available(d)) { G.waypoint = { ...d.start }; togglePhone(false); } });
@@ -285,7 +292,7 @@ function updateOnFoot(dt, rdt) {
   if (lock) { lockpickUpdate(rdt); ch.animate(dt, 0); return; }
   mx = f.x * fw + r.x * st; mz = f.z * fw + r.z * st; const ml = Math.hypot(mx, mz);
   let speed = 0;
-  if (ml > 0.01) { mx /= ml; mz /= ml; speed = aiming ? 1.8 : K.has('ShiftLeft') || K.has('ShiftRight') ? 6.6 : 4.2; }
+  if (ml > 0.01) { mx /= ml; mz /= ml; speed = aiming ? 1.8 : K.has('ShiftLeft') || K.has('ShiftRight') ? 6.6 * (1 + (G.stats?.strength || 0) / 900) : 4.2; }
   const comp = 1 / Math.max(G.slowmo, 0.45);
   const depth = onDeck(ch.pos.x, ch.pos.z) ? -1 : waterDepth(ch.pos.x, ch.pos.z);
   ch.swimming = depth > 1.15;
@@ -375,7 +382,7 @@ function punch() {
   for (const p of [...G.npcs.peds, ...G.npcs.cops, ...G.npcs.gang]) {
     if (p.ch.dead) continue; const dx = p.ch.pos.x - ch.pos.x, dz = p.ch.pos.z - ch.pos.z, d = Math.hypot(dx, dz);
     if (d < 1.8 && (dx * f.x + dz * f.z) / d > 0.4) {
-      G.audio.punch(); p.ch.health -= 34; p.ch.pos.x += dx / d * 0.6; p.ch.pos.z += dz / d * 0.6;
+      G.audio.punch(); p.ch.health -= 34 * (1 + (G.stats?.strength || 0) / 100); p.ch.pos.x += dx / d * 0.6; p.ch.pos.z += dz / d * 0.6;
       if (p.ch.health <= 0) { p.ch.die(new THREE.Vector3(dx, 0, dz).normalize()); G.wanted.crime(p.cop ? 'copAssault' : 'murder', ch.pos); }
       else { p.fleeT = 8; p.threat = { x: ch.pos.x, z: ch.pos.z }; G.wanted.crime(p.cop ? 'copAssault' : 'assault', ch.pos); }
       return;
@@ -486,10 +493,6 @@ function interactions(dt) {
         }
       } else help = 'Slow down to pull in.';
     }
-    if (poi.type === 'clothes' && !G.inCar()) {
-      help = '<b>Thread Haus</b><br>Press <b>E</b> for a new fit ($150). Clears your clothing description.';
-      if (G.keysOnce.has('KeyE')) { if (G.cash + G.bank < 150) G.hud.note('Not enough money.'); else { if (G.cash >= 150) G.cash -= 150; else G.bank -= 150; G.hud.fade(true); setTimeout(() => { P.ch.setTint(new THREE.Color().setHSL(Math.random(), 0.5, 0.7)); G.wanted.desc.clothes = false; G.wanted.desc.face = G.mask ? G.wanted.desc.face : false; if (G.wanted.level && G.wanted.status !== 'seen') { G.wanted.level--; if (!G.wanted.level) G.wanted.reset(); } G.hud.fade(false); G.hud.note('New look. Witnesses won\'t recognise those clothes.'); }, 500); } }
-    }
     if (poi.type === 'safe' && !G.inCar()) {
       help = `<b>${poi.name}</b><br>Press <b>E</b> to sleep and save.`;
       if (G.keysOnce.has('KeyE')) { if (G.wanted.level) G.hud.note('Not with the cops looking for you.'); else { G.hud.fade(true); setTimeout(() => { G.hours = (G.hours + 7) % 24; P.ch.health = 100; G.persist(); G.hud.fade(false); G.hud.big('SAVED', `Woke up at ${G.clockStr()}`, '#2ad4c4', 2.5); }, 800); } }
@@ -504,9 +507,9 @@ function cancelRob() { if (robbing) { if (robbing.t > 0.2 && !robbing.alarm) { G
 let deadT = 0, deadKind = null;
 function wasted() {
   if (deadKind) return; const ch = G.playerChar(); ch.health = 0; deadKind = 'wasted'; deadT = 0; if (!G.inCar()) ch.die(); G.audio.wasted();
-  G.hud.big('WASTED', '', '#d61f1f', 5); G.missions.fail('You died.');
+  G.hud.big('WASTED', '', '#d61f1f', 5); G.missions.fail('You died.'); G.quests.fail('You died.');
 }
-function busted() { if (deadKind) return; deadKind = 'busted'; deadT = 0; G.audio.wasted(); G.hud.big('BUSTED', '', '#ffffff', 5); G.missions.fail('You got arrested.'); }
+function busted() { if (deadKind) return; deadKind = 'busted'; deadT = 0; G.audio.wasted(); G.hud.big('BUSTED', '', '#ffffff', 5); G.missions.fail('You got arrested.'); G.quests.fail('You got arrested.'); }
 function respawn() {
   const P = G.player(), ch = P.ch; const kind = deadKind; deadKind = null;
   const poi = G.world.pois.find(p => p.type === (kind === 'busted' ? 'police' : 'hospital'));
@@ -629,9 +632,14 @@ function loop(now) {
   G.dt = dt; G._lookDelta = (Math.abs(G.mouse.dx) + Math.abs(G.mouse.dy)) * 0.01;
   G.weather.update(dt, camera.position, G.audio); shared.uFlash.value = G.weather.flash;
   const inCine = G.director.update(rdt);
+  const photo = !!G.activities.photo;
+  if (G.keysOnce.has('KeyK') && !inCine && !deadKind && !sw) G.activities.togglePhoto();
   if (inCine) { /* cutscene owns the camera */ }
+  else if (G.activities.photo) G.activities.updatePhoto(rdt);
+  else if (G.activities.wardrobe) { G.playerChar().animate(dt, 0); }
   else if (sw) updateSwitch(rdt);
   else if (deadKind) { deadT += rdt; const ch = G.playerChar(); ch.updateDeath(rdt); if (deadT > 3.5) G.hud.fade(true); if (deadT > 4.3) respawn(); }
+  else if (G.activities.photo || G.activities.wardrobe) { /* menus */ }
   else if (G.inCar()) updateDriving(dt, rdt);
   else updateOnFoot(dt, rdt);
 
@@ -649,18 +657,22 @@ function loop(now) {
   // help / missions / feed
   let help = null;
   if (!deadKind && !sw) {
-    help = inCine ? null : (G.missions.update(dt) || interactions(dt));
+    const aHelp = inCine ? null : G.animals.update(dt);
+    const qHelp = inCine ? null : G.quests.update(dt);
+    const actHelp = inCine ? null : G.activities.update(dt);
+    help = inCine ? null : (G.missions.update(dt) || qHelp || aHelp || actHelp || interactions(dt));
     if (!help && !G.inCar() && !lock) { const v = nearestVehicle(G.playerChar().pos, 4.6); if (v) help = v.mode === 'ai' || (v.driver && v.mode !== 'player') ? `Press <b>F</b> to carjack the ${v.m.name}.` : v.locked && v.mode === 'parked' && v.role !== 'free' && v.role !== 'player' ? `Press <b>F</b> to break into the ${v.m.name}.` : `Press <b>F</b> to drive the ${v.m.name}.`; }
     G.feed.update(dt);
   }
   G.hud.shop(null);
-  G.hud.help(help);
+  G.hud.help(G.activities.photo ? null : help);
   // GPS
   routeT -= rdt; if (routeT < 0) { routeT = 0.8; const p = G.playerPos(); if (G.waypoint) { if (Math.hypot(G.waypoint.x - p.x, G.waypoint.z - p.z) < 12) { G.waypoint = null; G.route = null; } else G.route = [...trimPath(navPath(p.x, p.z, G.waypoint.x, G.waypoint.z), p.x, p.z), G.waypoint]; } else G.route = null; }
   areaT -= rdt; if (areaT < 0) { areaT = 1; const p = G.playerPos(); G.hud.area(districtName(p.x, p.z)); }
   saveT -= rdt; if (saveT < 0) { saveT = 20; G.persist(); }
 
-  if (!sw && !inCine) updateCamera(rdt);
+  if (!sw && !inCine && !G.activities.photo) updateCamera(rdt);
+  G.hud.updateBubbles(rdt, camera);
   if (!inCine) G.tutorial.update();
   floodCheck(dt);
   // aim reticle hit check
