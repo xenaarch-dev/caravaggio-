@@ -306,8 +306,8 @@ export class Interiors {
       for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const f = faceOf(b, nx, nz); const mid = (f.lo + f.hi) / 2;
         const px = f.axis === 'x' ? f.c + nx * 3 : mid, pz = f.axis === 'z' ? f.c + nz * 3 : mid;
-        if (W.col.near(px, pz, 0.5, []).some(o => o !== b.box && o.h > 1 && px > o.minx && px < o.maxx && pz > o.minz && pz < o.maxz)) continue;
-        const coord = f.axis === 'x' ? f.c : f.c; const road = roadCoord(nearestRoadIndex(coord + (nx || nz) * 8)); const d = ((road - coord) * (nx || nz)); const score = d > 0 ? d : 999 + Math.random();
+        const blocked = W.col.near(px, pz, 0.5, []).some(o => o !== b.box && o.tag === 'bld' && o.h > 1 && px > o.minx && px < o.maxx && pz > o.minz && pz < o.maxz);
+        const coord = f.c; const road = roadCoord(nearestRoadIndex(coord + (nx || nz) * 8)); const d = ((road - coord) * (nx || nz)); const score = (d > 0 ? d : 999) + (blocked ? 5000 : 0) + Math.random() * 0.01;
         if (!best || score < best.score) best = { f, score };
       }
       if (!best) continue;
