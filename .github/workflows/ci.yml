@@ -1,0 +1,26 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Dependency audit (shipped code)
+        run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Headless playthrough
+        env: { CHROME_PATH: "${{ steps.chrome.outputs.chrome-path }}" }
+        run: node test/qa.mjs --quick
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: qa-report, path: test/out/qa.json, if-no-files-found: ignore }

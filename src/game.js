@@ -1,3 +1,4 @@
+import { loadSave, storeSave, sanitize, SAVE_KEY } from './save.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -31,8 +32,7 @@ import { Missions, Feed, makeMarker } from './missions.js';
 import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id);
-const SAVE_KEY = 'caravaggio_v1';
-let save = {}; try { save = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch (e) { save = {}; }
+let save = loadSave();
 
 // ---------------- renderer ----------------
 const canvas = $('c');
@@ -114,7 +114,7 @@ G.playerPos = () => { const c = G.inCar(); return c ? c.pos : G.player().ch.pos;
 G.weaponDrawn = () => G.weapon !== 'fists' && !G.inCar();
 G.distToCam = p => camera.position.distanceTo(p);
 G.clockStr = () => `${String(Math.floor(G.hours) % 24).padStart(2, '0')}:${String(Math.floor((G.hours % 1) * 60)).padStart(2, '0')}`;
-G.persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ cash: G.cash, bank: G.bank, done: [...G.missions.done], hours: G.hours, quality: qName })); } catch (e) { } };
+G.persist = () => storeSave(G.save, { cash: G.cash, bank: G.bank, done: [...G.missions.done], quests: G.quests ? [...G.quests.done] : G.save.quests, hours: G.hours, quality: qName });
 
 // ---------------- loading ----------------
 const manager = new THREE.LoadingManager();
@@ -188,7 +188,7 @@ function init() {
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
   G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
-  G.phoneOpen = () => phoneOpen; G.setWeapon = setWeapon; G._test = { enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
+  G.phoneOpen = () => phoneOpen; G.setWeapon = setWeapon; G._test = { sanitize, enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
   // speedboats: Palmira Key marina + Solana Beach
   for (const [x, z, h, kind] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2], [868, 60, Math.PI / 2, 'jetski'], [868, 70, Math.PI / 2, 'jetski'], [1405, 52, 0, 'jetski'], [1520, 470, Math.PI / 2, 'jetski']]) { const b = new Vehicle(kind || 'tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }
   // POI markers

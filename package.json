@@ -1,18 +1,23 @@
 {
   "name": "caravaggio",
-  "version": "0.2.0",
+  "version": "0.6.0",
   "description": "Original browser open-world crime game set in Solana City",
   "main": "index.js",
   "scripts": {
     "build": "esbuild src/game.js --bundle --minify --format=iife --target=es2020 --outfile=public/game.js && python3 build_handbook.py",
-    "serve": "cd public && python3 -m http.server 8123"
+    "serve": "cd public && python3 -m http.server 8123",
+    "test": "node test/qa.mjs",
+    "test:quick": "node test/qa.mjs --quick",
+    "audit": "npm audit --omit=dev"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "esbuild": "^0.24.0",
-    "puppeteer-core": "^23.11.1",
     "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^25.18.1"
   }
 }

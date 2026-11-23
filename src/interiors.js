@@ -491,6 +491,9 @@ export class Interiors {
     kit.build(I.group); I.group.position.set(ox, 0, oz); I.group.rotation.y = yaw; I.group.updateMatrixWorld(true);
     // collision boxes (local AABB -> world AABB; rotations are quarter turns so this is exact)
     const col = G.world.col;
+    const lane = [dx - 0.65, 0.3, dx + 0.65, 2.2];
+    const keep = kit.cols.filter(([x0, z0, x1, z1]) => !(x1 > lane[0] && x0 < lane[2] && z1 > lane[1] && z0 < lane[3]) || z1 < 0.25);
+    if (keep.length !== kit.cols.length) { (window.__laneFixes = window.__laneFixes || []).push(u.kind + ':' + u.id); kit.cols = keep; }
     for (const [x0, z0, x1, z1, h] of kit.cols) {
       const a = toW(x0, z0), b = toW(x1, z1);
       const bx = col.add(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), h, 'int'); bx._h = h; bx.h = 0; I.boxes.push(bx);
@@ -701,8 +704,8 @@ GEN.laundry = ctx => {
   kit.floor('checker', -W / 2, 0, W / 2, D, 0.02, 0xffffff, 1.0);
   for (const s of [-1, 1]) for (let z = 1.4; z < D - 1.2; z += 0.74) F.washer(kit.at(s * (W / 2 - 0.5), z, s > 0 ? 3 : 1), s > 0);
   kit.box('vc', 0, 0, D * 0.55, Math.min(2.4, W - 3), 0.9, 0.9, 0xf4f4f0, true); for (let i = 0; i < 4; i++) kit.box('fabric', -0.6 + i * 0.4, 0.9, D * 0.55, 0.32, 0.08, 0.4, pick(PRODUCT));
-  F.chairsRow(kit.at(0, 1.2, 0), Math.min(4, Math.floor((W - 3) / 0.56)), 0xffc145);
-  F.counter(kit.at(0, D - 0.6, 2), Math.min(2, W - 3), 0xf4f4f0, 0x2ad4c4); staffAt(ctx, 0, D - 0.25, 2); spot(ctx, 0.4, 1.0, 0, true); spot(ctx, -0.6, D * 0.55 - 0.7, 0);
+  { const n = Math.min(4, Math.floor((W - 3) / 0.56)), cx = ctx.dx > 0 ? -W / 2 + 1.0 + n * 0.28 : W / 2 - 1.0 - n * 0.28; F.chairsRow(kit.at(cx, D * 0.32, 0), n, 0xffc145); }
+  F.counter(kit.at(0, D - 0.6, 2), Math.min(2, W - 3), 0xf4f4f0, 0x2ad4c4); staffAt(ctx, 0, D - 0.25, 2); serviceAt(ctx, 0, D - 1.3); spot(ctx, -0.6, D * 0.55 - 0.7, 0);
   F.vending(kit.at(-W / 2 + 0.6, D - 0.45, 2), 0x2ad4c4);
   F.sign(kit, 0, H - 0.5, D - 0.24, 2, u.name, '#29e7ff', 2.4); ceilingLights(ctx, 'panel', 2.2); I.lightC = 0xf4f8ff;
 };
@@ -712,7 +715,7 @@ function stations(ctx, kind) {
   const side = dx > 0 ? -1 : 1; const col = kind === 'salon' ? 0xff4f8b : kind === 'tattoo' ? 0x1b1c20 : 0x8a1a1a;
   for (let z = 1.8; z < D - 1.4; z += 1.4) { F.salonStation(kit.at(side * (W / 2 - 0.3), z, side > 0 ? 3 : 1), col); }
   F.chairsRow(kit.at(-side * (W / 2 - 0.4), 2.2, side > 0 ? 1 : 3), 3, col);
-  F.counter(kit.at(-side * (W / 2 - 1.2), D - 1.0, 2), 1.4, 0xffffff, col); staffAt(ctx, side * (W / 2 - 1.3), 2.5, side > 0 ? 3 : 1); spot(ctx, side * (W / 2 - 0.3 - 0.6), 3.2, side > 0 ? -Math.PI / 2 : Math.PI / 2, true);
+  F.counter(kit.at(-side * (W / 2 - 1.2), D - 1.0, 2), 1.4, 0xffffff, col); serviceAt(ctx, -side * (W / 2 - 1.2), D - 1.9); staffAt(ctx, side * (W / 2 - 1.3), 2.5, side > 0 ? 3 : 1); spot(ctx, side * (W / 2 - 0.3 - 0.6), 3.2, side > 0 ? -Math.PI / 2 : Math.PI / 2, true);
   if (kind === 'barber') { kit.cyl('vc', -side * (W / 2 - 0.15), 1.2, 0.3, 0.08, 0.08, 0.9, 0xffffff, 12); kit.cyl('emit', -side * (W / 2 - 0.15), 1.3, 0.3, 0.07, 0.07, 0.7, 0xff3a3a, 12); }
   if (kind === 'tattoo') for (let i = 0; i < 6; i++) { const z = 1.5 + i * 0.8; kit.box('vc', -side * (W / 2 - 0.2), 1.3, z, 0.02, 0.6, 0.6, 0x111111); kit.box('emit', -side * (W / 2 - 0.22), 1.33, z, 0.005, 0.54, 0.54, pick([0xff4f8b, 0x29e7ff, 0xffc145, 0x3dff9e])); }
   F.plant(kit.at(0, 0), -side * (W / 2 - 0.45), D - 0.5, 1.1, rng);

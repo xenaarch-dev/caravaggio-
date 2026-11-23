@@ -1,0 +1,43 @@
+// Save data: everything the game keeps between sessions, validated field by field on load so a corrupted
+// or hand-edited save can never inject odd types, huge values or markup into the game.
+export const SAVE_KEY = 'caravaggio_v1';
+const MAX_BYTES = 200000;
+
+const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : d;
+const str = (v, max = 48) => typeof v === 'string' ? v.replace(/[<>&"'`]/g, '').slice(0, max) : null;
+const strList = (v, n = 300) => Array.isArray(v) ? v.map(x => str(x, 64)).filter(Boolean).slice(0, n) : [];
+const flatObj = (v, keys = 40) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = {}; let k = 0;
+  for (const [key, val] of Object.entries(v)) { if (k++ > keys || !/^[a-zA-Z0-9_]{1,32}$/.test(key)) continue; if (typeof val === 'number' && isFinite(val)) o[key] = Math.min(1e9, Math.max(-1e9, val)); else if (typeof val === 'boolean') o[key] = val; else if (typeof val === 'string') o[key] = str(val, 48); }
+  return o;
+};
+
+export function sanitize(raw) {
+  const s = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return s;
+  if (raw.cash !== undefined) s.cash = num(raw.cash, 0, 1e9, 1500);
+  if (raw.bank !== undefined) s.bank = num(raw.bank, 0, 1e9, 8000);
+  if (raw.hours !== undefined) s.hours = num(raw.hours, 0, 24, 18.1) % 24;
+  if (['low', 'high', 'ultra'].includes(raw.quality)) s.quality = raw.quality;
+  s.done = strList(raw.done); s.quests = strList(raw.quests);
+  if (raw.tutorial === true) s.tutorial = true;
+  if (raw.trust !== undefined) s.trust = num(raw.trust, 0, 100, 55);
+  if (raw.carry && typeof raw.carry === 'object') s.carry = { smg: raw.carry.smg !== false };
+  const st = flatObj(raw.stats); if (st) s.stats = st;
+  if (Array.isArray(raw.body)) s.body = raw.body.slice(0, 2).map(b => ({ weight: num(b?.weight, 0, 1, 0.2), muscle: num(b?.muscle, 0, 1, 0.3) }));
+  if (Array.isArray(raw.outfits)) s.outfits = raw.outfits.slice(0, 2).map(o => flatObj(o) || null);
+  if (Array.isArray(raw.pets)) s.pets = raw.pets.slice(0, 6).map(p => ({ kind: str(p?.kind, 16), breed: str(p?.breed, 32), name: str(p?.name, 24), bond: num(p?.bond, 0, 100, 10) })).filter(p => p.kind && p.breed);
+  if (raw.chapter2 && typeof raw.chapter2 === 'object') s.chapter2 = flatObj(raw.chapter2);
+  return s;
+}
+
+export function loadSave() {
+  try { const t = localStorage.getItem(SAVE_KEY); if (!t || t.length > MAX_BYTES) return {}; return sanitize(JSON.parse(t)); }
+  catch (e) { return {}; }
+}
+
+// writes the whole save object (plus the live core values), never more than MAX_BYTES
+export function storeSave(save, core) {
+  try { const t = JSON.stringify(sanitize({ ...save, ...core })); if (t.length <= MAX_BYTES) localStorage.setItem(SAVE_KEY, t); } catch (e) { }
+}

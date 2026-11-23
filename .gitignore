@@ -1,5 +1,6 @@
 node_modules/
-test/
+test/*
+!test/qa.mjs
 *.zip
 public/assets/*.glb
 public/assets/*.hdr
