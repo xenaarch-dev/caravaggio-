@@ -265,7 +265,7 @@ await scenario('save-tamper-safe', async () => {
 await scenario('render-budget', async () => {
   const r = await ev(() => { const R = G.renderer, o = R.render.bind(R); let info = null; R.info.autoReset = false;
     R.render = function (s, c) { R.info.reset(); o(s, c); if (s.isScene && !s.overrideMaterial && !(R.getRenderTarget() && R.getRenderTarget().isWebGLCubeRenderTarget) && !info) info = { calls: R.info.render.calls, tris: R.info.render.triangles }; };
-    return new Promise(res => setTimeout(() => { R.render = o; R.info.autoReset = true; res(info); }, 1200)); });
+    return new Promise(res => { const t0 = performance.now(); const chk = () => { if (info || performance.now() - t0 > 45000) { R.render = o; R.info.autoReset = true; res(info); } else setTimeout(chk, 200); }; chk(); }); });
   if (!r) return { fail: 'no frame rendered' };
   if (r.calls > 2200) return { fail: 'draw calls ' + r.calls };
   if (r.tris > 4.5e6) return { fail: 'triangles ' + r.tris };

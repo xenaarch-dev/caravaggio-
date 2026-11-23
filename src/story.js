@@ -1,3 +1,4 @@
+import { plainText } from './voices.js';
 import * as THREE from 'three';
 import { roadCoord } from './config.js';
 
@@ -80,7 +81,7 @@ export class Tutorial {
   }
   start() { this.active = true; this.i = 0; this.state = {}; this.steps[0].setup?.(this.state); $('tut').style.display = 'block'; this.render(); }
   render() {
-    $('tut').innerHTML = `<div class="th">PROLOGUE · LOW TIDE</div>` + this.steps.map((s, k) => `<div class="ts ${k < this.i ? 'ok' : k === this.i ? 'now' : ''}">${k < this.i ? '✓' : k === this.i ? '▸' : '·'} ${k === this.i ? s.t : s.t.replace(/<[^>]+>/g, '').slice(0, 46) + (s.t.length > 46 ? '…' : '')}</div>`).slice(Math.max(0, this.i - 2), this.i + 3).join('') + `<div class="tk">Pause menu → Skip tutorial</div>`;
+    $('tut').innerHTML = `<div class="th">PROLOGUE · LOW TIDE</div>` + this.steps.map((s, k) => `<div class="ts ${k < this.i ? 'ok' : k === this.i ? 'now' : ''}">${k < this.i ? '✓' : k === this.i ? '▸' : '·'} ${k === this.i ? s.t : plainText(s.t).slice(0, 46) + (s.t.length > 46 ? '…' : '')}</div>`).slice(Math.max(0, this.i - 2), this.i + 3).join('') + `<div class="tk">Pause menu → Skip tutorial</div>`;
   }
   skip() { this.finish(true); }
   update() {

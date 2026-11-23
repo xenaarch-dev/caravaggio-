@@ -3,6 +3,8 @@
 // speech bubble as a subtitle, and never talks over itself. Story scenes are voiced per cast member.
 const FEMALE = /(female|woman|zira|aria|jenny|michelle|sonia|libby|natasha|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|elvira|dalia|paloma|helena|sabina|ana\b|emma|ava|salli|joanna|kendra|kimberly|ivy|clara|sara|nancy|amber|ashley|cora|elizabeth|jane|michelle|monica|catalina|camila|lupe)/i;
 const MALE = /(male|man\b|david|mark|guy|ryan|thomas|daniel|alex|fred|george|james|eric|christopher|roger|davis|tony|brian|jason|andrew|brandon|steffan|jorge|alvaro|pablo|raul|enrique|matthew|joey|justin|kevin|liam)/i;
+// tags out, repeatedly, then any stray angle brackets: safe plain text for speech
+export function plainText(s) { s = String(s ?? ''); let prev; do { prev = s; s = s.replace(/<[^<>]*>/g, ''); } while (s !== prev); return s.replace(/[<>]/g, ''); }
 const pickR = (a, r) => a[Math.floor(r * a.length) % a.length];
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 
@@ -87,7 +89,7 @@ export class Voices {
   narrate(speaker, text) {
     if (!this.enabled || !this.synth) return;
     const key = String(speaker || '').toLowerCase(); const c = CAST_VOICE[key] || { f: hash(key) < 0.5, pitch: 0.9 + hash(key + 'p') * 0.3, rate: 1 };
-    this.synth.cancel(); this.speak(text.replace(/<[^>]+>/g, ''), { ...c, seed: hash(key) }, 1);
+    this.synth.cancel(); this.speak(plainText(text), { ...c, seed: hash(key) }, 1);
   }
   line(bank, kind, r = Math.random()) { const b = LINES[bank]; if (!b) return ''; const l = Array.isArray(b) ? b : (b[kind] || b.shop || b.eatery || []); return pickR(l, r); }
   // conveniences for the interior simulation
