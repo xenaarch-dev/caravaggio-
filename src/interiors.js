@@ -339,6 +339,7 @@ export class Interiors {
     const so = paint(new THREE.BoxGeometry(0.42, 0.16, 0.03).translate(sw / 2 + 0.45, 1.75, 0.02), 0xff3a5a);
     this.doorMeshes.shop = [mk(sf, m.metal, shops, (u, p) => out(u, p, 0.03)), mk(so, m.emit, shops, (u, p) => out(u, p, 0.02))].filter(Boolean);
   }
+  targets() { return this.life.targets(this.open); }
   near(x, z, r) { const out = []; for (let i = Math.floor((x - r) / 40); i <= Math.floor((x + r) / 40); i++) for (let j = Math.floor((z - r) / 40); j <= Math.floor((z + r) / 40); j++) { const l = this.grid.get(i * 10007 + j); if (l) for (const u of l) out.push(u); } return out; }
   inRect(u, x, z, m = 0) { const r = u.rect; return x > r.minx + m && x < r.maxx - m && z > r.minz + m && z < r.maxz - m; }
 
@@ -410,7 +411,7 @@ export class Interiors {
     // homeowners don't like visitors
     if (u.kind === 'house' && u.resident && !u.resident.dead) {
       u.residentT += dt; const pc = G.playerChar();
-      if (!u.warned && u.residentT > 1.2) { u.warned = true; G.hud.note(pick(['"Hey! Who let you in? Get out of my house!"', '"¡Oye! This is a private home. Out!"', '"I\'m calling the cops if you don\'t leave. Now."'])); }
+      if (!u.warned && u.residentT > 1.2) { u.warned = true; const line = G.voices ? G.voices.line('resident') : 'Get out of my house!'; G.hud.note('"' + line + '"'); G.voices?.say(u.resident, line, { urgent: true }); }
       if (!u.called && (u.residentT > 9 || (G.weapon !== 'fists' && G.mouse.r))) { u.called = true; G.wanted.crime('trespass', p, {}); const ra = u.residentA; if (ra && u.life) { ra.flee = true; this.life.stand(ra); ra.state = 'move'; this.life.go(u, ra, u.I.backPt, 4.2); } G.hud.note('The homeowner called the police.'); }
     }
     // interaction points built by the room generator
@@ -422,7 +423,8 @@ export class Interiors {
   }
   onEnter(u) {
     const G = this.G;
-    if (u.kind !== 'house') { const o = this.isOpen(u); G.hud.note(o ? `${u.name}` : `${u.name} is closed right now.`); }
+    if (u.kind === 'house' || u.kind === 'safe') G.audio.scape?.doorHouse(); else G.audio.scape?.doorChime();
+    if (u.kind !== 'house') { const o = this.isOpen(u); G.hud.note(o ? `${u.name}` : `${u.name} is closed right now.`); if (o) setTimeout(() => G.voices?.staff(u, 'greet'), 700); }
   }
   // keep the camera inside the room you're standing in
   clampCam(c) {
@@ -521,7 +523,7 @@ const heal = (G, n) => { const pc = G.playerChar(); pc.health = Math.min(100, pc
 function counterAct(I, x, z, label, opts) {
   I.acts.push({ x, z, r: 1.4, fn: (G, u, K) => {
     const open = u.kind === 'house' || !G.interiors.closedFor(u); if (!open) return `<b>${u.name}</b><br>Closed right now. Come back later.`;
-    for (let i = 0; i < opts.length; i++) if (K.has('Digit' + (4 + i))) buy(G, opts[i][1], () => opts[i][2](G, u));
+    for (let i = 0; i < opts.length; i++) if (K.has('Digit' + (4 + i))) buy(G, opts[i][1], () => { opts[i][2](G, u); G.audio.scape?.register(); G.voices?.staff(u, 'thanks'); });
     return `<b>${label}</b><br>` + opts.map((o, i) => `<b>${4 + i}</b> ${o[0]} $${o[1]}`).join(' · ');
   } });
 }

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Character, PED_KINDS } from './characters.js';
 import { clamp, pick } from './config.js';
+import { LINES, groupOf as groupOfU } from './voices.js';
 
 const CELL = 0.4;
 const WALK = 1.25, RUN = 4.6;
@@ -85,6 +86,8 @@ export class InteriorLife {
   make(u, at, yaw, cb) { this.queue.push({ u, at, yaw, cb }); }
   pump() { for (let n = 0; n < 2 && this.queue.length; n++) { const q = this.queue.shift(); if (!q.u.life) continue; const ch = new Character(this.G.scene, this.kind()); ch.pos.set(q.at.x, 0, q.at.z); ch.yaw = q.yaw || 0; ch.root.position.copy(ch.pos); q.cb(ch); } }
 
+  // everyone inside open interiors, in the shape the combat code expects ({ ch, fleeT, threat, ... })
+  targets(units) { const out = []; for (const u of units) if (u.life) for (const a of u.life.actors) out.push(a); return out; }
   start(u) {
     const G = this.G, I = u.I, flow = FLOW[u.kind] || 'shop';
     const L = u.life = { flow, actors: [], t: 0, next: 2 + Math.random() * 4, nav: buildNav(I), queueOrder: [], panic: false, props: [] };
@@ -108,7 +111,9 @@ export class InteriorLife {
   }
   stop(u) {
     const L = u.life; if (!L) return;
-    for (const a of L.actors) { a.ch.remove(); if (a.prop) a.prop.parent?.remove(a.prop); if (a.tray) a.tray.parent?.remove(a.tray); }
+    const I = u.I, inside = p => p.x > I.rect.minx && p.x < I.rect.maxx && p.z > I.rect.minz && p.z < I.rect.maxz;
+    for (const a of L.actors) { if (a.prop) a.prop.parent?.remove(a.prop); if (a.tray) a.tray.parent?.remove(a.tray);
+      if (!a.ch.dead && a.role === 'customer' && !inside(a.ch.pos) && this.G.npcs.adoptPed) this.G.npcs.adoptPed(a.ch); else a.ch.remove(); }
     for (const p of L.props) p.parent?.remove(p);
     u.life = null; u.resident = null;
   }
@@ -136,6 +141,9 @@ export class InteriorLife {
   }
   outside(u) { const I = u.I, side = Math.random() < 0.5 ? 1 : -1, d = 10 + Math.random() * 8; return { x: I.doorOut.x - I.inward.x * 1.8 + I.tangent.x * side * d, z: I.doorOut.z - I.inward.z * 1.8 + I.tangent.z * side * d }; }
   spawnPoint(u) { const I = u.I, side = Math.random() < 0.5 ? 1 : -1, d = 9 + Math.random() * 6; return { x: I.doorOut.x - I.inward.x * 1.8 + I.tangent.x * side * d, z: I.doorOut.z - I.inward.z * 1.8 + I.tangent.z * side * d }; }
+  curb(u) { const I = u.I; return { x: I.doorOut.x - I.inward.x * 0.6, z: I.doorOut.z - I.inward.z * 0.6 }; }
+  // a pedestrian from the street walks in and becomes a customer
+  adopt(u, ch) { if (!u.life || !u.life.open || u.life.panic) return false; const a = this.add(u, ch, 'customer'); a.state = 'arrive'; a.browse = u.life.flow === 'mall' ? 3 : 1 + Math.floor(Math.random() * 2); this.next(u, a); return true; }
   queueSpot(u, k) { const I = u.I, q = I.service; return { x: q.x - I.inward.x * 0.9 * k, z: q.z - I.inward.z * 0.9 * k }; }
 
   // ------------------------------------------------ per frame
@@ -143,16 +151,26 @@ export class InteriorLife {
     const L = u.life; if (!L) return; const G = this.G, I = u.I; L.t += dt;
     // panic: a gun out inside, or the wanted level jumping
     const threat = G.interiors.inside === u && G.weapon !== 'fists' && (G.mouse.r || G.mouse.l);
-    const wl = G.wanted.level; if ((threat || (wl > (L.wl || 0))) && !L.panic && L.flow !== 'home') { L.panic = true; for (const a of L.actors) if (a.role === 'customer') { this.stand(a); a.state = 'leave'; this.go(u, a, this.outside(u), RUN); } }
+    const wl = G.wanted.level; if ((threat || (wl > (L.wl || 0))) && !L.panic && L.flow !== 'home') this.alarm(u, G.playerPos());
     L.wl = wl;
     // arrivals
     if (L.open && !L.panic && L.flow !== 'home' && L.flow !== 'none') {
       L.next -= dt;
       const live = L.actors.filter(a => a.role === 'customer').length;
-      if (L.next <= 0) { L.next = (L.flow === 'mall' ? 4 : L.flow === 'dine' ? 7 : 12) * (0.7 + Math.random() * 0.8); if (live < this.cap(u)) { const sp = this.spawnPoint(u); this.make(u, sp, 0, ch => { const a = this.add(u, ch, 'customer'); a.state = 'arrive'; a.browse = L.flow === 'mall' ? 3 : 1 + Math.floor(Math.random() * 2); this.next(u, a); }); } }
+      if (L.next <= 0) { L.next = (L.flow === 'mall' ? 4 : L.flow === 'dine' ? 7 : 12) * (0.7 + Math.random() * 0.8); if (live + (L.incoming || 0) < this.cap(u) && G.npcs.recruit?.(u, this.curb(u))) { L.incoming = (L.incoming || 0) + 1; } else if (live + (L.incoming || 0) < this.cap(u)) { const sp = this.spawnPoint(u); this.make(u, sp, 0, ch => { const a = this.add(u, ch, 'customer'); a.state = 'arrive'; a.browse = L.flow === 'mall' ? 3 : 1 + Math.floor(Math.random() * 2); this.next(u, a); }); } }
     }
     for (const a of [...L.actors]) this.step(u, a, dt);
+    // people at the same table talk to each other
+    L.chatT = (L.chatT ?? 6 + Math.random() * 8) - dt;
+    if (L.chatT <= 0 && G.voices && G.interiors.inside === u && !L.panic) { L.chatT = 12 + Math.random() * 14;
+      const sat = L.actors.filter(a => a.state === 'sit' && a.sitting && !a.ch.dead && a.role === 'customer');
+      let pair = null; for (const a of sat) { const b = sat.find(o => o !== a && Math.hypot(o.ch.pos.x - a.ch.pos.x, o.ch.pos.z - a.ch.pos.z) < 2.2); if (b) { pair = [a, b]; break; } }
+      if (pair) { const [l1, l2] = pick(LINES.chat); G.voices.say(pair[0].ch, l1, { maxDist: 12 }); G.voices.say(pair[1].ch, l2, { maxDist: 12, queue: true }); } }
   }
+  // something violent happened: customers run, staff duck behind the counter
+  alarm(u, at) { const L = u.life; if (!L || L.panic) return; L.panic = true;
+    for (const b of L.actors) { if (b.dead || b.ch.dead) continue; if (b.role === 'customer' || b.role === 'resident') { this.stand(b); if (b.target) { b.target.busy = null; b.target = null; } b.state = 'leave'; this.go(u, b, b.role === 'resident' ? u.I.backPt : this.outside(u), RUN); if (b.role === 'resident') b.flee = true; } else { b.state = 'cower'; b.path = []; b.t = 1e9; } }
+    this.G.voices?.panic(u); }
   // decide the next thing a customer does
   next(u, a) {
     const I = u.I, L = u.life, f = L.flow;
@@ -176,7 +194,9 @@ export class InteriorLife {
     a.state = 'leave'; this.go(u, a, this.outside(u));
   }
   step(u, a, dt) {
-    const G = this.G, I = u.I, L = u.life, ch = a.ch; if (ch.dead) return;
+    const G = this.G, I = u.I, L = u.life, ch = a.ch;
+    if (ch.dead) { if (!a.dead) { a.dead = true; this.stand(a); if (a.target) { a.target.busy = null; a.target = null; } if (a.tray) { a.tray.parent?.remove(a.tray); a.tray = null; } L.queueOrder = L.queueOrder.filter(x => x !== a); a.path = []; this.alarm(u, ch.pos); if (a.role === 'staff' || a.role === 'waiter') L.open = false; G.voices?.react(ch, 'witness', u); } return; }
+    if (a.fleeT > 0 && !a.fled) { a.fled = true; this.stand(a); if (a.target) { a.target.busy = null; a.target = null; } L.queueOrder = L.queueOrder.filter(x => x !== a); this.alarm(u, ch.pos); if (a.role === 'customer' || a.role === 'resident') { a.state = 'leave'; this.go(u, a, this.outside(u), RUN); } else { a.state = 'cower'; a.t = 1e9; } }
     // walking
     if (a.path.length) {
       const w = a.path[0], dx = w.x - ch.pos.x, dz = w.z - ch.pos.z, d = Math.hypot(dx, dz);
@@ -191,26 +211,28 @@ export class InteriorLife {
       this.think(u, a, dt);
     }
     if (a.state === 'sit' && !a.path.length) sitPose(ch);
+    if (a.state === 'cower' && !a.path.length) { sitPose(ch); armsOut(ch, 1.6); }
     if (a.tray) { a.tray.position.set(ch.pos.x + Math.sin(ch.yaw) * 0.38, 1.08, ch.pos.z + Math.cos(ch.yaw) * 0.38); a.tray.rotation.y = ch.yaw; armsOut(ch); }
-    ch.root.position.set(ch.pos.x, a.state === 'sit' && !a.path.length ? -0.42 : 0, ch.pos.z); ch.root.rotation.y = ch.yaw;
+    ch.root.position.set(ch.pos.x, (a.state === 'sit' || a.state === 'cower') && !a.path.length ? -0.42 : 0, ch.pos.z); ch.root.rotation.y = ch.yaw;
   }
   arrived(u, a) {
     const L = u.life;
     if (a.state === 'toSeat' && a.target) { const s = a.target; a.target = null; s.busy = null; this.sit(a, s); a.t = L.flow === 'dine' ? (L.waiterHome && !a.ate ? 999 : 25 + Math.random() * 45) : L.flow === 'service' ? 25 + Math.random() * 25 : L.flow === 'mall' ? 12 + Math.random() * 15 : 20 + Math.random() * 35; if (a.ate) this.serve(u, a); a.waiting = L.waiterHome && !a.ate; return; }
     if (a.state === 'toBrowse') { a.state = 'browse'; a.t = 3 + Math.random() * 6; return; }
     if (a.state === 'queue') { a.t = 0.5; return; }
-    if (a.state === 'leave') { a.gone = true; this.remove(u, a); return; }
+    if (a.state === 'leave') { a.gone = true; if (!a.ch.dead && this.G.npcs.adoptPed && this.G.npcs.peds.length < 60) { this.release(u, a); this.G.npcs.adoptPed(a.ch); } else this.remove(u, a); return; }
     if (a.role === 'staff') { a.state = 'station'; a.t = 3 + Math.random() * 6; return; }
     if (a.role === 'waiter') { a.state = a.state === 'toTable' ? 'atTable' : a.state === 'toTableFood' ? 'atTableFood' : 'home'; a.t = a.state === 'home' ? 1 : 2.5; return; }
     if (a.role === 'resident') { a.state = 'idle'; if (a.goSeat && !a.goSeat.busy && !a.flee) this.sit(a, a.goSeat); a.goSeat = null; a.t = 6 + Math.random() * 12; if (a.flee) a.t = 1e9; }
   }
+  release(u, a) { const L = u.life; this.stand(a); if (a.target) { a.target.busy = null; a.target = null; } L.queueOrder = L.queueOrder.filter(x => x !== a); L.actors = L.actors.filter(x => x !== a); if (a.tray) a.tray.parent?.remove(a.tray); }
   remove(u, a) { const L = u.life; this.stand(a); if (a.target) { a.target.busy = null; a.target = null; } L.queueOrder = L.queueOrder.filter(x => x !== a); L.actors = L.actors.filter(x => x !== a); a.ch.remove(); if (a.tray) a.tray.parent?.remove(a.tray); }
   think(u, a, dt) {
     const G = this.G, I = u.I, L = u.life;
     if (a.role === 'customer') {
       if (a.state === 'queue') {
         const k = L.queueOrder.indexOf(a); const want = this.queueSpot(u, Math.max(0, k)); if (Math.hypot(want.x - a.ch.pos.x, want.z - a.ch.pos.z) > 0.25) { this.go(u, a, want); return; }
-        if (k === 0) { a.state = 'order'; a.t = 3 + Math.random() * 3; L.served = a; }
+        if (k === 0) { a.state = 'order'; a.t = 3.5 + Math.random() * 3; L.served = a; const V = G.voices; if (V && G.interiors.inside === u) { V.staff(u, 'greet'); V.say(a.ch, V.line('order', groupOfU(u)), { queue: true }); } }
         return;
       }
       if (a.state === 'order' && a.t <= 0) { L.queueOrder.shift(); L.served = null; if (a.paying || L.flow === 'clinic') { if (L.flow === 'clinic') { const s = this.freeSeat(u); if (s) { s.busy = a; a.target = s; a.state = 'toSeat'; this.go(u, a, s); return; } } a.state = 'leave'; this.go(u, a, this.outside(u)); return; } a.state = 'ordered'; this.next(u, a); return; }
@@ -231,12 +253,12 @@ export class InteriorLife {
         const ready = L.actors.find(x => x.role === 'customer' && x.state === 'sit' && x.ordered && !x.ate && x.readyAt < L.t);
         const tgt = ready || c;
         if (tgt) { tgt.claimed = true; a.cust = tgt; const s = tgt.sitting, side = { x: s.x + Math.cos(s.yaw) * 0.65, z: s.z - Math.sin(s.yaw) * 0.65 };
-          if (ready) { a.state = 'toTableFood'; a.tray = meal('plate'); G.scene.add(a.tray); } else a.state = 'toTable';
+          if (ready) { a.state = 'toTableFood'; a.tray = meal('plate'); G.scene.add(a.tray); } else a.state = 'toTable'; a.spoke = false;
           this.go(u, a, side); }
         else a.t = 1.5;
         return;
       }
-      if ((a.state === 'atTable' || a.state === 'atTableFood') && a.cust) { const c = a.cust.ch; a.ch.yaw = lerpA(a.ch.yaw, Math.atan2(c.pos.x - a.ch.pos.x, c.pos.z - a.ch.pos.z), 1 - Math.exp(-6 * dt)); }
+      if ((a.state === 'atTable' || a.state === 'atTableFood') && a.cust) { const c = a.cust.ch; a.ch.yaw = lerpA(a.ch.yaw, Math.atan2(c.pos.x - a.ch.pos.x, c.pos.z - a.ch.pos.z), 1 - Math.exp(-6 * dt)); if (!a.spoke && G.voices && G.interiors.inside === u) { a.spoke = true; const V = G.voices; if (a.state === 'atTable') { V.say(a.ch, pick(LINES.waiter.ask)); V.say(c, V.line('order', groupOfU(u)), { queue: true }); } else V.say(a.ch, pick(LINES.waiter.serve)); } }
       if (a.state === 'atTable' && a.t <= 0) { const c = a.cust; if (c && L.actors.includes(c)) { c.ordered = true; c.waiting = false; c.claimed = false; c.readyAt = L.t + 8 + Math.random() * 8; } a.cust = null; a.state = 'toHome'; this.go(u, a, L.waiterHome); return; }
       if (a.state === 'atTableFood' && a.t <= 0) { const c = a.cust; if (a.tray) { a.tray.parent?.remove(a.tray); a.tray = null; } if (c && L.actors.includes(c)) { c.ate = true; c.claimed = false; this.serve(u, c, 'plate'); c.t = 30 + Math.random() * 40; } a.cust = null; a.state = 'toHome'; this.go(u, a, L.waiterHome); return; }
       return;

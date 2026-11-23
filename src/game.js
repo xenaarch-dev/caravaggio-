@@ -13,6 +13,7 @@ import { Vehicle, FX, registerCar, ASSET_FOR, REFLECT } from './vehicles.js';
 import { Life } from './life.js';
 import { Life2 } from './life2.js';
 import { Interiors } from './interiors.js';
+import { Voices, LINES } from './voices.js';
 import { chunkInstances, cullChunks, lodCharacters, lodVehicles } from './perf.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -183,6 +184,7 @@ function init() {
   G.missions = new Missions(G); G.feed = new Feed(G);
   G.weather = new Weather(scene); G.director = new Director(G); G.tutorial = new Tutorial(G);
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
+  G.voices = new Voices(G);
   G.interiors = new Interiors(G);
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
@@ -229,6 +231,7 @@ function unlockPointer() { if (document.pointerLockElement) { expectUnlock = tru
 $('play').onclick = () => { G.audio.init(); $('title').style.display = 'none'; $('fade').style.opacity = 0; G.state = 'play'; G.hud.show(true); lockPointer(); if (!G.tutorial.done) setTimeout(() => G.tutorial.start(), 1200); G.hud.area(districtName(G.playerPos().x, G.playerPos().z)); if (G.tutorial.done) { G.hud.note('Open the map with M. Yellow blips are story jobs.', 6); } };
 $('controls').onclick = () => { $('title').style.display = 'none'; G.state = 'title-pause'; $('pause').style.display = 'flex'; };
 $('resume').onclick = () => { if (G.state === 'title-pause') { $('pause').style.display = 'none'; $('title').style.display = 'flex'; G.state = 'title'; return; } pause(false); };
+$('voicebtn').onclick = () => { const on = G.voices?.toggle(); $('voicebtn').textContent = 'VOICES: ' + (on ? 'ON' : 'OFF'); };
 $('gfx').onclick = () => { qName = qName === 'low' ? 'high' : qName === 'high' ? 'ultra' : 'low'; applyQuality(); shadowsize(); G.persist(); };
 $('skiptut').onclick = () => { if (G.tutorial.active) G.tutorial.skip(); pause(false); };
 $('handbookBtn').onclick = () => { $('handbook').style.display = 'block'; };
@@ -431,7 +434,7 @@ function castShot(spread = 0) {
   const ch = G.playerChar(); const tMin = camera.position.distanceTo(ch.pos.clone().setY(1.5)) + 0.6;
   let best = G.world.col.ray(_o, _ray, 300), hit = null, part = '';
   if (_o.y + _ray.y * best < 0 && _ray.y < 0) best = Math.min(best, -_o.y / _ray.y);
-  const targets = [...G.npcs.peds, ...G.npcs.cops, ...G.npcs.gang];
+  const targets = [...G.npcs.peds, ...G.npcs.cops, ...G.npcs.gang, ...(G.interiors ? G.interiors.targets() : [])];
   for (const p of targets) { if (p.ch.dead || !p.ch.root.visible) continue; const c = p.ch.pos;
     for (const [y, r, nm] of [[1.62, 0.17, 'head'], [1.2, 0.34, 'body'], [0.6, 0.3, 'legs']]) { const t = raySphere(_o, _ray, { x: c.x, y: c.y + y, z: c.z }, r); if (t > tMin && t < best) { best = t; hit = p; part = nm; } } }
   let carHit = null;
@@ -450,7 +453,7 @@ function fire(w) {
     for (let k = 0; k < 5; k++) G.fx.emit(s.point, 0x7a0a0a, 0.25, 0.4, new THREE.Vector3(rand(-1, 1), rand(0, 2), rand(-1, 1)), 1.5, 0.8);
     if (s.ped.ch.health <= 0 && s.part === 'legs') { s.ped.ch.die(_ray.clone()); s.ped.downed = true; G.profile.add('wound'); G.wanted.crime(s.ped.cop ? 'copAssault' : 'assault', pos, { weapon: true }); G.hud.note('Incapacitated, not killed.'); }
     else if (s.ped.ch.health <= 0) { s.ped.ch.die(_ray.clone()); G.wanted.crime(s.ped.cop ? 'copAssault' : 'murder', pos, { weapon: true }); if (s.ped.cop) { G.profile.stats.cops++; G.wanted.escalate(1); } }
-    else { s.ped.fleeT = 8; s.ped.threat = { x: pos.x, z: pos.z }; G.wanted.crime(s.ped.cop ? 'copAssault' : 'assault', pos, { weapon: true }); }
+    else { s.ped.fleeT = 8; s.ped.threat = { x: pos.x, z: pos.z }; G.voices?.say(s.ped.ch, G.voices.line('hurt'), { urgent: true }); G.wanted.crime(s.ped.cop ? 'copAssault' : 'assault', pos, { weapon: true }); }
   } else if (s.car) {
     s.car.damage(w.dmg * 1.2); for (let k = 0; k < 3; k++) G.fx.emit(s.point, 0xffd080, 0.12, 0.25, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), 0, 1, true);
     if (s.car.mode === 'ai' && Math.random() < 0.3) G.npcs.loosen(s.car);
@@ -463,7 +466,7 @@ function fire(w) {
 }
 function punch() {
   const ch = G.playerChar(); G.punchT = 0.18; const f = { x: Math.sin(ch.yaw), z: Math.cos(ch.yaw) };
-  for (const p of [...G.npcs.peds, ...G.npcs.cops, ...G.npcs.gang]) {
+  for (const p of [...G.npcs.peds, ...G.npcs.cops, ...G.npcs.gang, ...(G.interiors ? G.interiors.targets() : [])]) {
     if (p.ch.dead) continue; const dx = p.ch.pos.x - ch.pos.x, dz = p.ch.pos.z - ch.pos.z, d = Math.hypot(dx, dz);
     if (d < 1.8 && (dx * f.x + dz * f.z) / d > 0.4) {
       G.audio.punch(); p.ch.health -= 34 * (1 + (G.stats?.strength || 0) / 100); p.ch.pos.x += dx / d * 0.6; p.ch.pos.z += dz / d * 0.6;
@@ -771,6 +774,9 @@ function loop(now) {
   if (G.mouse.r && !G.inCar() && G.weapon !== 'fists') { const s = castShot(0); G.retHit = !!s.ped; } else G.retHit = false;
   G.hud.update(rdt);
   G.audio.update({ inCar: !!G.inCar(), speed: G.inCar()?.speed || 0, throttle: G.inCar() ? G.inCar().throttle > 0 : false, slip: G.inCar()?.slip || 0, sirenDist: G.npcs.policeCars.reduce((m, v) => Math.min(m, v.pos.distanceTo(camera.position)), 999), beach: clamp((G.playerPos().x - (BEACH_X - 80)) / 120, 0, 1), heliDist: G.npcs.heli ? G.npcs.heli.g.position.distanceTo(camera.position) : 999, slowmo: G.slowmo < 0.8 });
+  { const ins = G.interiors?.inside, pp = G.playerPos(); const moved = G._lastPP ? Math.hypot(pp.x - G._lastPP.x, pp.z - G._lastPP.z) : 0; G._lastPP = { x: pp.x, z: pp.z };
+    const bch = clamp((pp.x - (BEACH_X - 80)) / 120, 0, 1);
+    G.audio.scape?.update({ indoor: !!ins, space: ins ? (ins.kind === 'mall' ? 'hall' : 'room') : 'street', venue: ins ? ins.kind : null, crowd: ins?.life ? ins.life.actors.length : 0, night: G.night || 0, rain: G.weather?.rain || 0, inCar: !!G.inCar(), onFoot: !G.inCar() && moved < 2, moved, running: G.keys.has('ShiftLeft'), surface: ins ? (['house', 'safe', 'books', 'records', 'bar', 'yoga'].includes(ins.kind) ? 'wood' : 'tile') : (bch > 0.6 ? 'sand' : 'street'), beach: bch }, rdt); }
   grade.uniforms.uWasted.value = lerp(grade.uniforms.uWasted.value, deadKind ? 1 : G.hurtT > 0 ? 0.35 : 0, 1 - Math.exp(-4 * rdt)); G.hurtT = (G.hurtT || 0) - rdt;
   grade.uniforms.uSlow.value = 1 - (G.slowmo - 0.3) / 0.7;
   { const v = G.inCar(); const sp = v && !v.m.boat ? Math.abs(v.speed) : 0; grade.uniforms.uSpeed.value = lerp(grade.uniforms.uSpeed.value, clamp((sp - 22) / 30, 0, 1), 1 - Math.exp(-3 * rdt)); }

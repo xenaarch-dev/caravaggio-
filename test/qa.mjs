@@ -156,6 +156,61 @@ await scenario('interior-simulation', async () => {
   return { info: 'states: ' + [...seen].join(' ') };
 });
 
+await scenario('interior-combat', async () => {
+  const r = await ev(async () => {
+    const u = window.__simU; if (!u || !u.life) return { err: 'no running interior' };
+    const T = G.interiors.targets(); if (!T.length) return { err: 'no targets exposed' };
+    const victim = T.find(a => a.role === 'customer' && !a.ch.dead) || T.find(a => !a.ch.dead);
+    victim.ch.health = -1; victim.ch.die(new (G.playerPos().constructor)(1, 0, 0));
+    await new Promise(r => setTimeout(r, 700));
+    const L = u.life; const fleeing = L.actors.filter(a => !a.ch.dead && (a.state === 'leave' || a.state === 'cower')).length;
+    return { panic: L.panic, fleeing, seatsFreed: !u.I.seats.some(s => s.busy === victim) };
+  });
+  if (r.err) return { fail: r.err };
+  if (!r.panic) return { fail: 'no panic after a killing' };
+  if (!r.seatsFreed) return { fail: 'dead customer still holds a seat' };
+  return { info: r.fleeing + ' people fled or took cover' };
+});
+
+await scenario('voices', async () => {
+  const r = await ev(() => { const V = G.voices; if (!V) return { err: 'voice system missing' };
+    const pc = G.playerChar(); let thrown = null;
+    try { V.say(pc, 'Testing, one two.'); V.narrate('frida', 'Hey.'); V.line('greet', 'eatery'); V.line('chat'); } catch (e) { thrown = e.message; }
+    const banks = ['greet', 'order', 'thanks', 'chat', 'panic', 'witness', 'resident'].filter(b => !V.line(b, 'eatery'));
+    return { thrown, banks, synth: !!V.synth };
+  });
+  if (r.err || r.thrown) return { fail: r.err || r.thrown };
+  if (r.banks.length) return { fail: 'empty line banks: ' + r.banks };
+  return { info: 'speech engine ' + (r.synth ? 'available' : 'absent, bubbles only') };
+});
+
+await scenario('street-to-shop', async () => {
+  let r; for (let attempt = 0; attempt < 2; attempt++) { r = await ev(async (attempt) => {
+    const u = window.__simU; if (!u || !u.life) return { err: 'no running interior' };
+    u.life.panic = false; u.life.open = true;
+    // put a pedestrian on the sidewalk in clear view of the door and ask for a customer
+    const curb = G.interiors.life.curb(u), I = u.I; const p = G.npcs.peds.filter(q => !q.ch.dead && !q.cop)[attempt] || null;
+    if (!p) return { info: 'no pedestrians to recruit' };
+    p.fleeT = 0; p.errand = null; p.ai = { mode: 'wander' }; p.style = 'walk';
+    p.ch.pos.set(curb.x - I.inward.x * 1.5 + I.tangent.x * 18, 0, curb.z - I.inward.z * 1.5 + I.tangent.z * 18);
+    const ok = G.npcs.recruit(u, curb); if (!ok) return { err: 'recruit refused a clear pedestrian' };
+    const before = u.life.actors.length; G.noRender = true; await new Promise(r => setTimeout(r, 14000)); G.noRender = false;
+    const adopted = u.life.actors.some(a => a.ch === p.ch);
+    return adopted || p.ai.mode !== 'errand' ? { info: adopted ? 'pedestrian walked in and became a customer' : 'errand ended (' + p.ai.mode + ')' } : { err: 'pedestrian never arrived, still ' + Math.hypot(p.ch.pos.x - curb.x, p.ch.pos.z - curb.z).toFixed(1) + ' m away; fleeT ' + p.fleeT + ' inList ' + G.npcs.peds.includes(p) + ' wanted ' + G.wanted.level + ' panic ' + u.life.panic };
+  }, attempt); if (!r.err) break; }
+  return r.err ? { fail: r.err } : { info: r.info };
+});
+
+await scenario('audio', async () => {
+  const r = await ev(() => { const A = G.audio; if (!A.ctx) A.init(); const S = A.scape; if (!S || !S.ready) return { err: 'soundscape not initialised' };
+    let thrown = null; try { S.doorChime(); S.doorHouse(); S.register(); S.clink(); for (const f of ['street', 'tile', 'wood', 'carpet', 'sand']) S.footstep(f); S.gunshot(3, false); S.gunshot(40, true); S.bird(1); S.distantCity(1);
+      S.update({ indoor: true, space: 'hall', venue: 'mall', crowd: 6, night: 0.2, onFoot: true, moved: 0.8, surface: 'tile' }, 0.016); S.update({ indoor: false, space: 'street', night: 1, onFoot: true, moved: 0.8 }, 0.016); } catch (e) { thrown = e.message; }
+    return { thrown, state: A.ctx.state, nodes: !!(S.conv && S.musicF && S.murmur) };
+  });
+  if (r.err || r.thrown) return { fail: r.err || r.thrown };
+  return r.nodes ? { info: 'mix chain, reverb, beds ok (context ' + r.state + ')' } : { fail: 'audio graph incomplete' };
+});
+
 // ---------------------------------------------------------------- save integrity (tampered storage must not crash the game)
 await scenario('save-tamper-safe', async () => {
   const r = await ev(() => {

@@ -22,6 +22,7 @@ export function sanitize(raw) {
   if (['low', 'high', 'ultra'].includes(raw.quality)) s.quality = raw.quality;
   s.done = strList(raw.done); s.quests = strList(raw.quests);
   if (raw.tutorial === true) s.tutorial = true;
+  if (raw.voices === false) s.voices = false;
   if (raw.trust !== undefined) s.trust = num(raw.trust, 0, 100, 55);
   if (raw.carry && typeof raw.carry === 'object') s.carry = { smg: raw.carry.smg !== false };
   const st = flatObj(raw.stats); if (st) s.stats = st;

@@ -1,4 +1,5 @@
 // Procedural audio: engine, sirens, gunshots, crashes, ambient and two original radio stations
+import { Soundscape } from './soundscape.js';
 export class Audio {
   constructor() { this.ctx = null; this.station = 0; this.stations = ['OFF', 'SUNWAVE 98.7', 'LA PALMA 104.1']; }
   init() {
@@ -26,6 +27,7 @@ export class Audio {
     this.heli = this.loopNoise('lowpass', 140, 1); this.heliLfo = ctx.createOscillator(); this.heliLfo.frequency.value = 14; const hl = this.heliAmt = ctx.createGain(); hl.gain.value = 0; this.heliLfo.connect(hl); hl.connect(this.heli.g.gain); this.heliLfo.start(); this.heliBase = 0;
     this.nextNote = ctx.currentTime + 0.1; this.step = 0;
     setInterval(() => this.schedule(), 25);
+    this.scape = new Soundscape(this); try { this.scape.init(); } catch (e) { console.warn('soundscape', e); }
   }
   loopNoise(type, f, q) {
     const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
@@ -44,7 +46,7 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
   }
-  gunshot(dist = 0, smg = false) { const v = Math.max(0.05, 1 - dist / 120); this.burst('lowpass', smg ? 2600 : 3200, 0.22, 0.9 * v); this.tone('sine', 140, 40, 0.15, 0.8 * v); this.burst('highpass', 5000, 0.05, 0.4 * v); }
+  gunshot(dist = 0, smg = false) { if (this.scape?.ready) return this.scape.gunshot(dist, smg); const v = Math.max(0.05, 1 - dist / 120); this.burst('lowpass', smg ? 2600 : 3200, 0.22, 0.9 * v); this.tone('sine', 140, 40, 0.15, 0.8 * v); this.burst('highpass', 5000, 0.05, 0.4 * v); }
   crash(vol) { this.burst('lowpass', 900, 0.5, Math.min(1, vol)); this.burst('bandpass', 3000, 0.25, Math.min(0.6, vol * 0.6), 2); this.tone('sine', 90, 30, 0.3, Math.min(1, vol)); }
   explosion() { this.burst('lowpass', 300, 2.2, 1.4); this.tone('sine', 80, 20, 1.5, 1.2); }
   click() { this.tone('square', 1200, 600, 0.05, 0.15); }

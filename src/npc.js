@@ -182,7 +182,7 @@ export class NPCs {
     } else if (!p.cop) ch.aimDir = null;
     // ambient chatter
     p.talkT -= dt;
-    if (p.talkT <= 0) { p.talkT = rand(8, 20); const d = Math.hypot(ch.pos.x - this.G.playerPos().x, ch.pos.z - this.G.playerPos().z); if (d < 16 && this.G.hud.bubble) this.G.hud.bubble(ch, pick(CHATTER[p.style] || CHATTER.walk)); }
+    if (p.talkT <= 0) { p.talkT = rand(8, 20); const d = Math.hypot(ch.pos.x - this.G.playerPos().x, ch.pos.z - this.G.playerPos().z); if (d < 16) { const line = pick(CHATTER[p.style] || CHATTER.walk); if (this.G.voices) this.G.voices.say(ch, line, { maxDist: 9 }); else this.G.hud.bubble?.(ch, line); } }
     if (ai.mode === 'sunbathe') { if (p.fleeT > 0) { ai.mode = 'wander'; ch.root.rotation.x = 0; ch.pos.y = 0; } else { ch.animate(dt, 0); return; } }
     let mv = 0;
     if (p.fleeT > 0) {
@@ -206,11 +206,45 @@ export class NPCs {
       const step = Math.min(d, mv * dt * (d > 3 ? 1.6 : 1.05));
       if (d > 0.01) { ch.pos.x += dx / d * step; ch.pos.z += dz / d * step; }
       ch.animate(dt, mv); this.G.world.col.circle(ch.pos, ch.r); return;
+    } else if (ai.mode === 'errand') {
+      // heading into a shop: walk to its door, then step inside and become one of its customers
+      const e = p.errand, dx = e.x - ch.pos.x, dz = e.z - ch.pos.z, d = Math.hypot(dx, dz);
+      if (!e.u.life || !e.u.life.open || e.u.life.panic || d > 160 || (e.t = (e.t || 0) + dt) > 120) { ai.mode = 'wander'; p.errand = null; if (e.u.life) e.u.life.incoming = Math.max(0, (e.u.life.incoming || 1) - 1); }
+      else if (d < 0.8) { this.handoff(p); return; }
+      else { ch.yaw = lerpAngle(ch.yaw, Math.atan2(dx, dz), 1 - Math.exp(-5 * dt)); mv = p.speed; const st = Math.min(d, mv * dt); ch.pos.x += dx / d * st; ch.pos.z += dz / d * st; this.G.world.col.circle(ch.pos, ch.r); ch.animate(dt, mv); return; }
     } else if (ai.mode === 'wander') { mv = p.speed; if (Math.random() < 0.01) ch.yaw += rand(-1, 1); }
     else { ch.animate(dt, 0); if (ai.mode === 'dance') { const pl = this.G.playerChar(); if (pl) ch.yaw = lerpAngle(ch.yaw, Math.atan2(pl.pos.x - ch.pos.x, pl.pos.z - ch.pos.z), dt * 0.5); } return; }
     ch.pos.x += Math.sin(ch.yaw) * mv * dt; ch.pos.z += Math.cos(ch.yaw) * mv * dt;
     this.G.world.col.circle(ch.pos, ch.r);
     ch.animate(dt, mv);
+  }
+  // a shop wants a customer: send a real pedestrian who can see its door from where they are
+  recruit(u, door) {
+    const G = this.G, o = new THREE.Vector3(), dir = new THREE.Vector3(); let best = null, bd = 1e9;
+    for (const p of this.peds) {
+      if (p.ch.dead || p.cop || p.errand || p.fleeT > 0 || !(p.ai.mode === 'walk' || p.ai.mode === 'wander') || !['walk', 'phone', 'jog'].includes(p.style)) continue;
+      const d = Math.hypot(p.ch.pos.x - door.x, p.ch.pos.z - door.z); if (d < 12 || d > 85 || d > bd) continue;
+      o.set(p.ch.pos.x, 1.1, p.ch.pos.z); dir.set(door.x - o.x, 0, door.z - o.z).normalize();
+      if (G.world.col.ray(o, dir, d) < d - 0.6) continue;
+      best = p; bd = d;
+    }
+    if (!best) return false;
+    best.ai.mode = 'errand'; best.errand = { u, x: door.x, z: door.z }; best.style = 'walk'; best.speed = Math.max(best.speed, 1.25);
+    return true;
+  }
+  handoff(p) {
+    const k = this.peds.indexOf(p); if (k >= 0) this.peds.splice(k, 1);
+    const u = p.errand.u; p.errand = null; if (u.life) u.life.incoming = Math.max(0, (u.life.incoming || 1) - 1);
+    if (!this.G.interiors.life.adopt(u, p.ch)) this.peds.push(Object.assign(p, { ai: { mode: 'wander' } }));
+  }
+  // someone walks out of a shop and carries on with their day on the sidewalk
+  adoptPed(ch) {
+    const x = ch.pos.x, z = ch.pos.z, i = nearestRoadIndex(x), j = nearestRoadIndex(z), dxr = x - roadCoord(i), dzr = z - roadCoord(j);
+    let ai = null;
+    if (Math.abs(dzr) < Math.abs(dxr)) { const d = Math.random() < 0.5 ? 0 : 2; const i0 = d === 0 ? (roadCoord(i) <= x ? i : i - 1) : (roadCoord(i) >= x ? i : i + 1); const s = Math.abs(x - roadCoord(i0)); const lane = d === 0 ? dzr : -dzr; if (validNode(i0, j) && validNode(i0 + DV[d][0], j)) ai = { mode: 'walk', i: i0, j, d, s: clamp(s, 12, S - 12), side: Math.sign(lane) || 1, off: Math.sign(lane) * clamp(Math.abs(lane), 6, 10) }; }
+    else { const d = Math.random() < 0.5 ? 1 : 3; const j0 = d === 1 ? (roadCoord(j) <= z ? j : j - 1) : (roadCoord(j) >= z ? j : j + 1); const s = Math.abs(z - roadCoord(j0)); const lane = d === 1 ? -dxr : dxr; if (validNode(i, j0) && validNode(i, j0 + DV[d][1])) ai = { mode: 'walk', i, j: j0, d, s: clamp(s, 12, S - 12), side: Math.sign(lane) || 1, off: Math.sign(lane) * clamp(Math.abs(lane), 6, 10) }; }
+    const ped = { ch, ai: ai || { mode: 'wander' }, style: 'walk', speed: rand(1.2, 1.5), fleeT: 0, witnessT: 0, talkT: rand(6, 16) };
+    ch.root.rotation.x = 0; this.peds.push(ped); return ped;
   }
   scare(pos, radius, actor) {
     for (const p of this.peds) { if (p.ch.dead) continue; if (Math.hypot(p.ch.pos.x - pos.x, p.ch.pos.z - pos.z) < radius) { p.fleeT = rand(6, 11); p.threat = { x: pos.x, z: pos.z }; if (p.ai.mode === 'dance' || p.ai.mode === 'idle') { p.ai.mode = 'wander'; p.ch.stopDance?.(); } } }

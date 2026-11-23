@@ -28,6 +28,8 @@ export class Director {
     const a = this.active, L = a.lines[a.i]; if (!L) return;
     const who = CAST[L[0]] || { name: L[0], color: '#fff' };
     $('sub').innerHTML = `<b style="color:${who.color}">${who.name}</b><span>${L[1]}</span>`;
+    this.G.voices?.narrate(L[0], L[1]);
+    a.dur = Math.max(2.6, L[1].length * 0.062);
     a.dur = Math.max(2.6, L[1].length * 0.055);
   }
   update(rdt) {
