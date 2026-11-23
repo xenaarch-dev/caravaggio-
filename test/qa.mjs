@@ -46,14 +46,19 @@ async function scenario(name, fn) {
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // run game time fast: rendering off, simulation on
-async function fast(ms) { await ev(() => { G.noRender = true; }); await sleep(ms); await ev(() => { G.noRender = false; }); }
+async function fast(ms) { // advance ms of GAME time (rendering off), whatever the machine speed
+  const t0 = await ev(() => { G.noRender = true; return G.t; }); const wall = Date.now();
+  while (Date.now() - wall < 120000) { const t = await ev(() => G.t); if (t - t0 >= ms / 1000) break; await sleep(200); }
+  await ev(() => { G.noRender = false; }); }
+// poll a page condition until true (generous for slow CI renderers)
+async function until(fn, ms = 30000, arg) { const wall = Date.now(); while (Date.now() - wall < ms) { if (await ev(fn, arg)) return true; await sleep(250); } return false; }
 
 // ---------------------------------------------------------------- boot
 await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
 await scenario('boot', async () => {
   await page.waitForFunction(() => { const b = document.getElementById('play'); return b && (!b.disabled || /FAIL/i.test(b.textContent)); }, { timeout: 180000 });
   if (await ev(() => /FAIL/i.test(document.getElementById('play').textContent))) return { fail: 'loader reported failure' };
-  await page.click('#play'); await sleep(6000);
+  await page.click('#play'); await until(() => G.state === 'play', 60000); await fast(2000);
   await ev(() => { G.tutorial?.skip?.(); setInterval(() => { if (G.director?.active) G.director.end(); }, 100); });
   const st = await ev(() => ({ hp: G.playerChar().health, units: G.interiors?.units.length || 0, peds: G.npcs.peds.length, cars: G.vehicles.length }));
   if (st.hp <= 0) return { fail: 'player dead at start' };
@@ -121,17 +126,18 @@ await scenario('interiors-enter-and-exit', async () => {
   for (const k of kinds) {
     const r = await ev(async (k) => {
       const I = G.interiors; const u = I.units.find(x => x.kind === k); if (!u) return { skip: true };
+      const until = async (f, ms = 30000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await new Promise(r => setTimeout(r, 150)); } return false; };
       const pc = G.playerChar(), n = u.face; pc.pos.set(u.door.x + n.nx * 3, 0, u.door.z + n.nz * 3);
-      await new Promise(r => setTimeout(r, 900));
+      await until(() => I.open.includes(u));
       if (!I.open.includes(u)) return { err: 'did not open' };
       // doorway must be walkable both ways, and the interior must route back to the door
       const col = G.world.col; let blocked = null;
       for (let s = 2.5; s >= -2.5; s -= 0.25) { const q = { x: u.door.x - n.nx * s, z: u.door.z - n.nz * s }; const h = col.circle(q, 0.35); if (h) { blocked = s.toFixed(2) + ' ' + h.box.tag; break; } }
       if (blocked) return { err: 'doorway blocked at ' + blocked };
-      pc.pos.set(u.door.x - n.nx * 1.5, 0, u.door.z - n.nz * 1.5); await new Promise(r => setTimeout(r, 400));
+      pc.pos.set(u.door.x - n.nx * 1.5, 0, u.door.z - n.nz * 1.5); await until(() => I.inside === u);
       if (I.inside !== u) return { err: 'not detected inside' };
       if (u.life && u.life.nav) { const deep = { x: u.door.x - n.nx * u.D * 0.7, z: u.door.z - n.nz * u.D * 0.7 }; const L = I.life; const a = { ch: { pos: deep }, path: [] }; L.go(u, a, I.life && u.I.entryIn); if (!a.path.length) return { err: 'no path back to door' }; }
-      pc.pos.set(u.door.x + n.nx * 25, 0, u.door.z + n.nz * 25); await new Promise(r => setTimeout(r, 600));
+      pc.pos.set(u.door.x + n.nx * 25, 0, u.door.z + n.nz * 25); await until(() => !I.open.includes(u));
       if (I.open.includes(u)) return { err: 'did not close after leaving' };
       if (u.b.box && u.b.box.h <= 0 && !I.open.some(o => o.b === u.b)) return { err: 'building collision not restored' };
       return { ok: true };
@@ -142,7 +148,7 @@ await scenario('interiors-enter-and-exit', async () => {
 });
 
 await scenario('interior-simulation', async () => {
-  await ev(async () => { G.hours = 12.8; const I = G.interiors; const u = I.units.find(x => x.kind === 'eatery' && x.sub === 'diner') || I.units.find(x => x.kind === 'eatery'); const pc = G.playerChar(), n = u.face; pc.pos.set(u.door.x + n.nx * 3, 0, u.door.z + n.nz * 3); await new Promise(r => setTimeout(r, 900)); pc.pos.set(u.door.x - n.nx * 2, 0, u.door.z - n.nz * 2); window.__simU = u; });
+  await ev(async () => { G.hours = 12.8; const I = G.interiors; const u = I.units.find(x => x.kind === 'eatery' && x.sub === 'diner') || I.units.find(x => x.kind === 'eatery'); const pc = G.playerChar(), n = u.face; pc.pos.set(u.door.x + n.nx * 3, 0, u.door.z + n.nz * 3); const t = performance.now(); while (!u.life && performance.now() - t < 30000) await new Promise(r => setTimeout(r, 150)); pc.pos.set(u.door.x - n.nx * 2, 0, u.door.z - n.nz * 2); window.__simU = u; });
   const seen = new Set(); let stuck = null;
   for (let i = 0; i < (QUICK ? 4 : 8); i++) {
     await fast(5000);
@@ -162,7 +168,7 @@ await scenario('interior-combat', async () => {
     const T = G.interiors.targets(); if (!T.length) return { err: 'no targets exposed' };
     const victim = T.find(a => a.role === 'customer' && !a.ch.dead) || T.find(a => !a.ch.dead);
     victim.ch.health = -1; victim.ch.die(new (G.playerPos().constructor)(1, 0, 0));
-    await new Promise(r => setTimeout(r, 700));
+    { const g0 = G.t, w0 = performance.now(); while (G.t - g0 < 1 && performance.now() - w0 < 60000) await new Promise(r => setTimeout(r, 150)); }
     const L = u.life; const fleeing = L.actors.filter(a => !a.ch.dead && (a.state === 'leave' || a.state === 'cower')).length;
     return { panic: L.panic, fleeing, seatsFreed: !u.I.seats.some(s => s.busy === victim) };
   });
@@ -194,7 +200,7 @@ await scenario('street-to-shop', async () => {
     p.fleeT = 0; p.errand = null; p.ai = { mode: 'wander' }; p.style = 'walk';
     p.ch.pos.set(curb.x - I.inward.x * 1.5 + I.tangent.x * 18, 0, curb.z - I.inward.z * 1.5 + I.tangent.z * 18);
     const ok = G.npcs.recruit(u, curb); if (!ok) return { err: 'recruit refused a clear pedestrian' };
-    const before = u.life.actors.length; G.noRender = true; await new Promise(r => setTimeout(r, 14000)); G.noRender = false;
+    const before = u.life.actors.length; G.noRender = true; const g0 = G.t, w0 = performance.now(); while (G.t - g0 < 25 && performance.now() - w0 < 120000 && !u.life.actors.some(a => a.ch === p.ch)) await new Promise(r => setTimeout(r, 200)); G.noRender = false;
     const adopted = u.life.actors.some(a => a.ch === p.ch);
     return adopted || p.ai.mode !== 'errand' ? { info: adopted ? 'pedestrian walked in and became a customer' : 'errand ended (' + p.ai.mode + ')' } : { err: 'pedestrian never arrived, still ' + Math.hypot(p.ch.pos.x - curb.x, p.ch.pos.z - curb.z).toFixed(1) + ' m away; fleeT ' + p.fleeT + ' inList ' + G.npcs.peds.includes(p) + ' wanted ' + G.wanted.level + ' panic ' + u.life.panic };
   }, attempt); if (!r.err) break; }
@@ -213,25 +219,25 @@ await scenario('audio', async () => {
 
 await scenario('chapter-2', async () => {
   const r = await ev(async () => {
-    const M = G.missions, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 8000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await wait(150); } return false; };
+    const M = G.missions, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 40000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await wait(150); } return false; };
     G.wanted.level = 0; ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado'].forEach(id => M.done.add(id));
     M.update(0.016); const def = id => M.defs.find(d => d.id === id);
     if (!def('coralway') || !def('receipts') || !def('galleria')) return { err: 'chapter 2 missions not registered' };
     const pc = G.playerChar(), go = (u, d) => pc.pos.set(u.door.x - u.face.nx * d, 0, u.door.z - u.face.nz * d), front = u => pc.pos.set(u.door.x + u.face.nx * 3, 0, u.door.z + u.face.nz * 3);
     // 1. Coffee at Hopper's
-    M.active = null; M.start(def('coralway')); await wait(300); const cw = M.active; if (!cw) return { err: 'coralway did not start' };
+    M.active = null; M.start(def('coralway')); await until(() => !!M.active); const cw = M.active; if (!cw) return { err: 'coralway did not start' };
     front(cw.u); await until(() => cw.u.I && G.interiors.open.includes(cw.u)); const svc = cw.u.I.service; pc.pos.set(svc.x, 0, svc.z); await until(() => M.done.has('coralway'));
     if (!M.done.has('coralway')) return { err: 'coralway did not pass (stage ' + cw.stage + ')' }; log.push('coralway');
     // 2. Paper Trail
-    M.active = null; M.start(def('receipts')); await wait(400); const pt = M.active; if (!pt || pt.shops.length !== 3) return { err: 'paper trail shops: ' + (pt ? pt.shops.length : 'none') };
-    for (const u of pt.shops) { front(u); await until(() => u.I && G.interiors.open.includes(u)); const s2 = u.I.service; pc.pos.set(s2.x, 0, s2.z); await until(() => G.interiors.inside === u, 4000); G.keys.add('KeyE'); G.noRender = true; await until(() => pt.done.has(u), 12000); G.noRender = false; G.keys.delete('KeyE'); if (!pt.done.has(u)) return { err: 'could not read books at ' + u.name + ' (inside ' + (G.interiors.inside && G.interiors.inside.name) + ')' }; G.wanted.level = 0; }
+    M.active = null; M.start(def('receipts')); await until(() => !!M.active); const pt = M.active; if (!pt || pt.shops.length !== 3) return { err: 'paper trail shops: ' + (pt ? pt.shops.length : 'none') };
+    for (const u of pt.shops) { front(u); await until(() => u.I && G.interiors.open.includes(u)); const s2 = u.I.service; pc.pos.set(s2.x, 0, s2.z); await until(() => G.interiors.inside === u); G.keys.add('KeyE'); G.noRender = true; await until(() => pt.done.has(u), 90000); G.noRender = false; G.keys.delete('KeyE'); if (!pt.done.has(u)) return { err: 'could not read books at ' + u.name + ' (inside ' + (G.interiors.inside && G.interiors.inside.name) + ')' }; G.wanted.level = 0; }
     pc.pos.set(pt.safe.pos.x, 0, pt.safe.pos.z); await until(() => M.done.has('receipts')); if (!M.done.has('receipts')) return { err: 'paper trail did not pass at the safehouse' }; log.push('receipts');
     // 3. Opening Night
-    M.active = null; M.start(def('galleria')); await wait(1200); const on = M.active; if (!on) return { err: 'galleria did not start' };
-    front(on.u); await until(() => on.stage >= 1, 10000); if (on.stage < 1) return { err: 'Artemisia not spawned' };
+    M.active = null; M.start(def('galleria')); await until(() => !!M.active); const on = M.active; if (!on) return { err: 'galleria did not start' };
+    front(on.u); await until(() => on.stage >= 1); if (on.stage < 1) return { err: 'Artemisia not spawned' };
     pc.pos.set(on.art.pos.x - on.u.I.inward.x * 1.2, 0, on.art.pos.z - on.u.I.inward.z * 1.2); await until(() => on.stage === 2);
     if (on.stage !== 2) return { err: 'confrontation did not trigger' };
-    for (let k = 0; k < 20 && !M.done.has('galleria'); k++) { const a = on.art; pc.pos.set(a.pos.x + 0.5, 0, a.pos.z); G.keysOnce.add('KeyE'); await wait(250); }
+    for (let k = 0; k < 120 && !M.done.has('galleria'); k++) { const a = on.art; pc.pos.set(a.pos.x + 0.5, 0, a.pos.z); G.keysOnce.add('KeyE'); await wait(250); }
     if (!M.done.has('galleria')) return { err: 'could not tackle Artemisia' }; log.push('galleria');
     G.wanted.level = 0; return { log };
   });
