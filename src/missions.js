@@ -3,6 +3,7 @@ import { roadCoord, rand, pick, clamp, LANE } from './config.js';
 import { Vehicle } from './vehicles.js';
 import { crossStreet } from './hud.js';
 import { DV } from './npc.js';
+import { chapter2Defs, CoralWay, PaperTrail, OpeningNight } from './chapter2.js';
 
 export function makeMarker(scene, color, r = 2.2, h = 3.2) {
   const mat = new THREE.ShaderMaterial({
@@ -51,6 +52,7 @@ export class Missions {
         intro: [['FRIDA', 'The ledger that ties Duarte to every dirty dollar sits in her house on Isla Dorado.'], ['RAFA', 'Walls, guards, a helipad. We go in by water.'], ['TEO', 'The marina on Palmira Key has fast boats. Take one, mi hermano. Bring it back with no holes.']],
         outro: [['MARISOL', 'You think a notebook scares me? I own the people who read notebooks.'], ['FRIDA', 'Detective Brandt reads them too. She already has a copy.'], ['BRANDT', 'Marisol Duarte, this is Solana PD. Stay where you are.'], ['RAFA', 'Coral Way diner first. Then the Keys?'], ['FRIDA', 'Then the Keys.']] },
     ];
+    this.chapter2Added = false;
     this.startMarkers = this.defs.map(d => { const m = makeMarker(G.scene, 0xffc145, 1.6, 2.6); m.position.set(d.start.x, 0, d.start.z); return m; });
   }
   available(d) { return !this.done.has(d.id) && (!d.needs || d.needs.every(n => this.done.has(n))); }
@@ -61,7 +63,8 @@ export class Missions {
   update(dt) {
     const G = this.G; const p = G.playerPos();
     this.startMarkers.forEach((m, i) => { m.visible = !this.active && this.available(this.defs[i]); m.userData.mat.uniforms.uT.value = G.t; });
-    if (this.active) { this.active.update(dt); return null; }
+    if (!this.chapter2Added && G.interiors) { this.chapter2Added = true; for (const d of chapter2Defs(G)) { this.defs.push(d); const m = makeMarker(G.scene, 0xffc145, 1.6, 2.6); m.position.set(d.start.x, 0, d.start.z); this.startMarkers.push(m); } }
+    if (this.active) { return this.active.update(dt) || null; }
     for (const d of this.defs) {
       if (!this.available(d) || !near(p, d.start, 3.2)) continue;
       if (d.who >= 0 && G.cur !== d.who) return `<b>${d.title}</b> is ${G.players[d.who].name}'s job. Press <b>C</b> to switch.`;
@@ -73,7 +76,7 @@ export class Missions {
   }
   start(d) {
     const G = this.G; G.audio.click();
-    const M = { hot: HotMerch, late: LateShift, golden: GoldenHour, van: MutualInterest, static: StaticLine, dorado: IslaDorado }[d.id];
+    const M = { hot: HotMerch, late: LateShift, golden: GoldenHour, van: MutualInterest, static: StaticLine, dorado: IslaDorado, coralway: CoralWay, receipts: PaperTrail, galleria: OpeningNight }[d.id];
     const begin = () => { G.hud.big(d.title, d.blurb, '#ffc145', 3); this.active = new M(G, this, d); };
     if (d.intro && G.director) G.director.play(d.intro, { onDone: begin }); else begin();
   }
@@ -81,7 +84,7 @@ export class Missions {
     const G = this.G; const d = this.active.def; this.done.add(d.id); this.active.cleanup?.(); this.active = null; G.duo?.onMission();
     G.cash += reward; G.audio.passed(); G.hud.big('MISSION PASSED', `${text || d.title}  ·  +$${reward.toLocaleString()}`, '#ffc145', 5);
     G.hud.objective(''); G.waypoint = null; G.persist();
-    if (d.outro && G.director) setTimeout(() => { if (!G.director.active) G.director.play(d.outro, { onDone: () => { if (d.id === 'dorado') G.hud.big('CARAVAGGIO', 'The end. For now. Solana is still yours to roam.', '#ff4f8b', 8); } }); }, 4500);
+    if (d.outro && G.director) setTimeout(() => { if (!G.director.active) G.director.play(d.outro, { onDone: () => { if (d.id === 'dorado') G.hud.big('CHAPTER 2', 'The Painted Ledger. Detective Brandt is waiting at Hopper\'s Diner.', '#ff4f8b', 8); if (d.id === 'galleria') G.hud.big('CARAVAGGIO', 'End of Chapter 2. The Keys are next. Solana is yours to roam.', '#ff4f8b', 8); } }); }, 4500);
     if (this.defs.every(x => this.done.has(x.id))) setTimeout(() => G.hud.big('SOLANA IS YOURS', 'Every job done. Free roam, Glimpse events and robberies keep going.', '#ff4f8b', 6), 6000);
   }
   fail(reason) { const G = this.G; if (!this.active) return; this.active.cleanup?.(); this.active = null; G.hud.big('MISSION FAILED', reason, '#ff4040', 4); G.hud.objective(''); G.waypoint = null; }

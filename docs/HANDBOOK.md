@@ -94,6 +94,16 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 - **Bus Line 1:** wait at a 🚌 stop. When the bus pulls in, press **E** to board ($3); press **E** at any later stop to get off.
 - **Opening hours:** cafés 06:00 to 24:00, Hopper's Diner 24 hours, bars 16:00 to 04:00, Galleria Solana 10:00 to 22:00, Thread Haus 10:00 to 21:00, the gym 05:00 to 23:00, fuel 24 hours.
 
+## Chapter 2: The Painted Ledger
+After Isla Dorado, a blue **B** appears outside Hopper's Diner.
+1. **Coffee at Hopper's.** Walk in and up to the counter. Detective Brandt offers a deal: find who's washing Duarte's money through the corner shops.
+2. **Paper Trail.** Visit the pawn shop, laundromat and jeweler on the map. Stand at each counter and hold **E** to photograph the receipt book. Clerks sometimes notice and call it in. Then take the receipts to Casa Frida.
+3. **Opening Night.** The Galleria after closing. Walk up to Artemisia Vela at the kiosk, or draw a gun and skip the small talk. Her two bodyguards are armed. She runs for the street: tackle her with **E**, or shoot her legs. Brandt pays less if she arrives dead.
+
+## Voices and sound
+- People speak with their own voices. Story scenes are fully voiced. **Esc → Voices** turns speech off. Subtitles always stay.
+- Sound changes with the space: rooms are close and dry, the mall echoes, and the street has its own reverb. Cafés and bars play music through their ceiling speakers.
+
 ## Interiors
 - **Walk in:** every shop and house has a door. Walk up to it and the inside opens. You can see through the windows from the street, and the outside world keeps going while you're in.
 - **Shops:** walk to the counter for the menu. Number keys buy things (4, 5, ...). Food heals, drinks refill Focus, the pharmacy sells first aid, the florist sells bouquets that raise Duo trust, and the hospital desk treats you for $60.

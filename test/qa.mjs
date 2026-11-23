@@ -211,6 +211,33 @@ await scenario('audio', async () => {
   return r.nodes ? { info: 'mix chain, reverb, beds ok (context ' + r.state + ')' } : { fail: 'audio graph incomplete' };
 });
 
+await scenario('chapter-2', async () => {
+  const r = await ev(async () => {
+    const M = G.missions, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 8000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await wait(150); } return false; };
+    G.wanted.level = 0; ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado'].forEach(id => M.done.add(id));
+    M.update(0.016); const def = id => M.defs.find(d => d.id === id);
+    if (!def('coralway') || !def('receipts') || !def('galleria')) return { err: 'chapter 2 missions not registered' };
+    const pc = G.playerChar(), go = (u, d) => pc.pos.set(u.door.x - u.face.nx * d, 0, u.door.z - u.face.nz * d), front = u => pc.pos.set(u.door.x + u.face.nx * 3, 0, u.door.z + u.face.nz * 3);
+    // 1. Coffee at Hopper's
+    M.active = null; M.start(def('coralway')); await wait(300); const cw = M.active; if (!cw) return { err: 'coralway did not start' };
+    front(cw.u); await until(() => cw.u.I && G.interiors.open.includes(cw.u)); const svc = cw.u.I.service; pc.pos.set(svc.x, 0, svc.z); await until(() => M.done.has('coralway'));
+    if (!M.done.has('coralway')) return { err: 'coralway did not pass (stage ' + cw.stage + ')' }; log.push('coralway');
+    // 2. Paper Trail
+    M.active = null; M.start(def('receipts')); await wait(400); const pt = M.active; if (!pt || pt.shops.length !== 3) return { err: 'paper trail shops: ' + (pt ? pt.shops.length : 'none') };
+    for (const u of pt.shops) { front(u); await until(() => u.I && G.interiors.open.includes(u)); const s2 = u.I.service; pc.pos.set(s2.x, 0, s2.z); await until(() => G.interiors.inside === u, 4000); G.keys.add('KeyE'); G.noRender = true; await until(() => pt.done.has(u), 12000); G.noRender = false; G.keys.delete('KeyE'); if (!pt.done.has(u)) return { err: 'could not read books at ' + u.name + ' (inside ' + (G.interiors.inside && G.interiors.inside.name) + ')' }; G.wanted.level = 0; }
+    pc.pos.set(pt.safe.pos.x, 0, pt.safe.pos.z); await until(() => M.done.has('receipts')); if (!M.done.has('receipts')) return { err: 'paper trail did not pass at the safehouse' }; log.push('receipts');
+    // 3. Opening Night
+    M.active = null; M.start(def('galleria')); await wait(1200); const on = M.active; if (!on) return { err: 'galleria did not start' };
+    front(on.u); await until(() => on.stage >= 1, 10000); if (on.stage < 1) return { err: 'Artemisia not spawned' };
+    pc.pos.set(on.art.pos.x - on.u.I.inward.x * 1.2, 0, on.art.pos.z - on.u.I.inward.z * 1.2); await until(() => on.stage === 2);
+    if (on.stage !== 2) return { err: 'confrontation did not trigger' };
+    for (let k = 0; k < 20 && !M.done.has('galleria'); k++) { const a = on.art; pc.pos.set(a.pos.x + 0.5, 0, a.pos.z); G.keysOnce.add('KeyE'); await wait(250); }
+    if (!M.done.has('galleria')) return { err: 'could not tackle Artemisia' }; log.push('galleria');
+    G.wanted.level = 0; return { log };
+  });
+  return r.err ? { fail: r.err } : { info: 'played through: ' + r.log.join(' > ') };
+});
+
 // ---------------------------------------------------------------- save integrity (tampered storage must not crash the game)
 await scenario('save-tamper-safe', async () => {
   const r = await ev(() => {

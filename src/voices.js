@@ -48,7 +48,7 @@ export const LINES = {
   hurt: ['Ow! What is wrong with you?', 'Hey! Back off!'],
   resident: ['Hey! Who let you in? Get out of my house!', 'Oye! This is a private home. Out!', 'I am calling the cops if you do not leave. Now.'],
 };
-const CAST_VOICE = { frida: { f: true, pitch: 1.08, rate: 1.04 }, rafa: { f: false, pitch: 0.86, rate: 0.98 }, digit7: { f: true, pitch: 1.2, rate: 1.1 }, static: { f: false, pitch: 0.95, rate: 1.12 }, mama: { f: true, pitch: 0.95, rate: 0.92 }, duarte: { f: false, pitch: 0.78, rate: 0.9 }, ines: { f: true, pitch: 1.0, rate: 1.0 }, dispatch: { f: true, pitch: 1.0, rate: 1.15 } };
+const CAST_VOICE = { teo: { f: false, pitch: 0.92, rate: 1.0 }, marisol: { f: true, pitch: 0.9, rate: 0.92 }, brandt: { f: true, pitch: 0.98, rate: 1.06 }, artemisia: { f: true, pitch: 0.94, rate: 0.9 }, radio: { f: false, pitch: 1.0, rate: 1.2 }, frida: { f: true, pitch: 1.08, rate: 1.04 }, rafa: { f: false, pitch: 0.86, rate: 0.98 }, digit7: { f: true, pitch: 1.2, rate: 1.1 }, static: { f: false, pitch: 0.95, rate: 1.12 }, mama: { f: true, pitch: 0.95, rate: 0.92 }, duarte: { f: false, pitch: 0.78, rate: 0.9 }, ines: { f: true, pitch: 1.0, rate: 1.0 }, dispatch: { f: true, pitch: 1.0, rate: 1.15 } };
 
 export class Voices {
   constructor(G) {

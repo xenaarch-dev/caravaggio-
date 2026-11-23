@@ -204,7 +204,10 @@ function init() {
   applyQuality();
   G.world.setTime(19.0, frida.pos); G.camYaw = -Math.PI / 2; frida.yaw = -Math.PI / 2; rafa.yaw = -Math.PI / 2;
   G.state = 'title';
-  $('play').disabled = false; $('play').textContent = 'PLAY';
+  // compile every shader behind the loading screen so the first seconds of play don't stall
+  $('play').textContent = 'PREPARING SHADERS…';
+  let ready = false; const done = () => { if (ready) return; ready = true; $('play').disabled = false; $('play').textContent = 'PLAY'; };
+  try { renderer.compileAsync(scene, camera).then(done, done); } catch (e) { done(); } setTimeout(done, 25000);
   requestAnimationFrame(loop);
 }
 

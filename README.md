@@ -6,6 +6,14 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v6: a living city
+- **Chapter 2: The Painted Ledger.** It picks up where Isla Dorado ends. Meet Detective Brandt in a booth at Hopper's Diner, read the receipt books behind three shop counters, then crash Artemisia Vela's private opening in the closed Galleria and bring her in alive.
+- **People talk.** Every character has their own voice, pitch and pace, using your browser's speech engine (Edge and Chrome on Windows have natural-sounding voices). Story scenes are voiced per cast member. Staff greet you and take orders, waiters ask and serve, diners chat at their tables, pedestrians mutter on the street, and everyone screams when guns come out. Subtitles show over heads. Turn voices off in the pause menu.
+- **Customers come from the street.** Shops recruit real pedestrians who can see their door. They walk over, go in, eat or shop, and walk back out to carry on down the sidewalk.
+- **Interiors are part of the fight.** Shop staff, customers and homeowners can be shot or punched. Customers run, staff duck behind the counter, and witnesses scream.
+- **Professional mix.** Mastering compressor and limiter, reverb that changes between street, rooms and the mall hall, interior beds (room tone, crowd murmur, cutlery, fridge hum, washers), café and bar music through ceiling speakers, door chimes, a cash register, footsteps by surface, birds by day, crickets by night, distant horns and sirens, and layered gunshots with shell casings.
+- **Quality and security.** `npm test` plays the game headless through 14 scenarios and fails on any error, and CI runs it on every push. Saves now keep everything (stats, outfits, pets, quests and trust were being lost) and are validated on load. CodeQL, secret scanning and Dependabot are on, there are 0 known vulnerabilities, and SECURITY.md explains the setup.
+
 ## What's new in v5.3: interiors
 Every shop and house on the map can be entered: 604 houses, 402 street shops, the 9 eateries, the 4 Kwik Stops, both Thread Haus stores, the Galleria mall, Solana General, Solana PD and both safehouses (1,026 in all).
 - **No loading screens.** When you walk up to a door, that building's ground floor opens in place. Its outside walls are cut out of the building shader, and a real shell is built in their place. The shell's windows and storefront glass line up with the painted facade, the door swings inward, and there's a ceiling with its own lights. Police, pedestrians, weather and the clock keep running, and you can see the street through the windows.
