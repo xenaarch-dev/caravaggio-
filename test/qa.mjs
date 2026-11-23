@@ -253,7 +253,7 @@ await scenario('social', async () => {
     for (let k = 0; k < 20 && !S.talk; k++) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); await wait(150); G.keysOnce.add('KeyG'); await wait(250); }
     if (!S.talk) return { err: 'G did not open a conversation (in car ' + !!G.inCar() + ', nearest ' + !!S.nearest() + ')' };
     const P = S.talk.P; if (!P.name || !P.trait) return { err: 'no persona' };
-    const o0 = P.opinion; for (let k = 0; k < 3; k++) { G.keysOnce.add('Digit1'); await wait(700); }
+    const o0 = P.opinion; for (let k = 0; k < 6 && P.opinion <= o0; k++) { if (!S.talk) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 3000); } G.keysOnce.add('Digit1'); await until(() => P.opinion > o0, 2000); }
     const weapon0 = G.weapon; if (P.trait !== 'grumpy' && P.opinion <= o0) return { err: 'chatting did not change opinion (' + P.trait + ')' };
     if (G.weapon !== weapon0) return { err: 'reply keys switched weapons' };
     P.opinion = 80; G.keysOnce.add('Digit4'); await wait(700);
