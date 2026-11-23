@@ -6,6 +6,17 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v7: people, friends and the finale
+
+- **Everyone is somebody.** Every pedestrian, waiter and clerk has a name, one of eight personalities (friendly, kind, gossip, tough, grumpy, nervous, flirty, hustler), a mood and an opinion of you.
+- **Talk to anyone (G).** Chat, compliment, ask a favour, ask for their number, or be rude, with number keys. Opinions rise and fall; favours give discounts, healing, cash or tips.
+- **Personalities under pressure.** Tough people square up and fight, gossips film you for Glimpse, kind people run to help the hurt, grumps shout, the nervous flee. Passers-by greet you.
+- **Friends and backup.** Friends go in your phone's Contacts. Call them (or your partner) and they follow you, hide while you drive and shoot anyone who shoots at you.
+- **Chapter 3: Low Tide** (a crew heist on Star Cay) and **Coral Way**, the ending, with credits that name the friends you made.
+- **Main story tracker** at the top of the screen and a Story app on the phone.
+- **Relaxed difficulty** (default): half damage, aim assist, police give up sooner. Switch in the pause menu.
+- `tools/capture.mjs` renders trailer clips and screenshots on a GPU with a virtual clock.
+
 ## What's new in v6: a living city
 - **Chapter 2: The Painted Ledger.** It picks up where Isla Dorado ends. Meet Detective Brandt in a booth at Hopper's Diner, read the receipt books behind three shop counters, then crash Artemisia Vela's private opening in the closed Galleria and bring her in alive.
 - **People talk.** Every character has their own voice, pitch and pace, using your browser's speech engine (Edge and Chrome on Windows have natural-sounding voices). Story scenes are voiced per cast member. Staff greet you and take orders, waiters ask and serve, diners chat at their tables, pedestrians mutter on the street, and everyone screams when guns come out. Subtitles show over heads. Turn voices off in the pause menu.

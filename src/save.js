@@ -30,6 +30,9 @@ export function sanitize(raw) {
   if (Array.isArray(raw.outfits)) s.outfits = raw.outfits.slice(0, 2).map(o => flatObj(o) || null);
   if (Array.isArray(raw.pets)) s.pets = raw.pets.slice(0, 6).map(p => ({ kind: str(p?.kind, 16), breed: str(p?.breed, 32), name: str(p?.name, 24), bond: num(p?.bond, 0, 100, 10) })).filter(p => p.kind && p.breed);
   if (raw.chapter2 && typeof raw.chapter2 === 'object') s.chapter2 = flatObj(raw.chapter2);
+  if (raw.diff === 'relaxed' || raw.diff === 'normal') s.diff = raw.diff;
+  if (raw.chapter3 && typeof raw.chapter3 === 'object') s.chapter3 = flatObj(raw.chapter3);
+  if (Array.isArray(raw.contacts)) s.contacts = raw.contacts.slice(0, 40).map(c => ({ id: str(c?.id, 32), name: str(c?.name, 40), trait: str(c?.trait, 12), job: str(c?.job, 16), kind: str(c?.kind, 16), tint: num(c?.tint, 0, 0xffffff, 0xffffff), opinion: num(c?.opinion, 0, 100, 50) })).filter(c => c.id && c.name && /^[a-z]+$/.test(c.trait || '') && /^[a-zA-Z]+$/.test(c.kind || ''));
   return s;
 }
 

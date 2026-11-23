@@ -94,6 +94,20 @@ Leave the search circle and stay out of sight long enough, and the stars clear.
 - **Bus Line 1:** wait at a 🚌 stop. When the bus pulls in, press **E** to board ($3); press **E** at any later stop to get off.
 - **Opening hours:** cafés 06:00 to 24:00, Hopper's Diner 24 hours, bars 16:00 to 04:00, Galleria Solana 10:00 to 22:00, Thread Haus 10:00 to 21:00, the gym 05:00 to 23:00, fuel 24 hours.
 
+## People and friends (v7)
+
+Press **G** next to anyone to talk. Pick a reply with **1-5**: chat, compliment, ask a favour (needs "Likes you"), ask for their number (needs "Friend"), or be rude. Hearts show their opinion of you. Personalities change how people talk and how they react to trouble: tough people fight back, gossips film, kind people help the injured, grumps shout, nervous people run.
+
+Friends appear in the phone's **Contacts** app. Tap one to call them for backup; your partner (Frida or Rafa) is always listed. Up to two people can be with you. They follow, hide when you drive and shoot hostiles.
+
+## Chapter 3: Low Tide (v7)
+
+Unlocks after Opening Night. Meet the crew at Casa Frida, take a boat to Star Cay, move while Static jams the radios for two minutes, hold **E** at the boathouse safe while your crew covers you, then lose the police. The last mission, **Coral Way**, ends the story at the diner.
+
+## Difficulty
+
+**Relaxed** (default): half damage, gentle aim assist, wanted level cools 70% faster. **Normal**: full damage, no assist. Change it in the pause menu.
+
 ## Chapter 2: The Painted Ledger
 After Isla Dorado, a blue **B** appears outside Hopper's Diner.
 1. **Coffee at Hopper's.** Walk in and up to the counter. Detective Brandt offers a deal: find who's washing Duarte's money through the corner shops.
@@ -168,12 +182,14 @@ Stray cats and dogs live on the streets and beaches, and locals walk leashed dog
 - **People:** every pedestrian gets a randomized look with a hat, glasses or a bag. They jog, take selfies, walk dogs, chat in pairs, sunbathe and dance, and they comment when you walk past.
 
 ## Story jobs (in order)
-1. **Low Tide**: the tutorial.
+1. **Prologue**: the tutorial.
 2. **Hot Merchandise** (Rafa) and **Late Shift** (Frida).
 3. **Golden Hour**: the sunset race.
 4. **Static on the Line**: unlocks after Late Shift.
 5. **Mutual Interest**: the armored van, after Hot Merchandise and Static.
-6. **Isla Dorado**: the finale, after Golden Hour and Mutual Interest.
+6. **Isla Dorado**: end of Chapter 1, after Golden Hour and Mutual Interest.
+7. **Coffee at Hopper's**, **Paper Trail**, **Opening Night**: Chapter 2.
+8. **Low Tide** and **Coral Way**: Chapter 3 and the ending.
 
 ## Side stories
 Three questlines run alongside the main story. Their givers show on the map with their own letter or icon.

@@ -64,6 +64,7 @@ export class Wanted {
     for (const v of G.npcs.policeCars) if (v.health > 0 && this.canSee(v.pos.x, v.pos.z, range)) { seen = true; break; }
     if (!seen) for (const c of G.npcs.cops) if (!c.ch.dead && this.canSee(c.ch.pos.x, c.ch.pos.z, range * 0.8)) { seen = true; break; }
     if (!seen && G.npcs.heli) { const h = G.npcs.heli.g.position; if (Math.hypot(h.x - p.x, h.z - p.z) < (this.status === 'seen' ? 110 : 60)) seen = true; }
+    if (!seen && G.diff === 'relaxed') dt *= 1.7; // relaxed: the heat cools off faster
     if (seen) {
       if (this.status !== 'seen') { if (!G.mask) this.desc.face = true; this.desc.clothes = true; if (G.inCar()) { this.desc.vehicle = G.inCar(); G.inCar().identified = true; } }
       this.status = 'seen'; this.unseenT = 0; this.clearT = 0; this.center = { x: p.x, z: p.z }; this.seenT += dt;

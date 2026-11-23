@@ -175,6 +175,7 @@ export class NPCs {
   updatePed(p, dt) {
     const ch = p.ch, ai = p.ai;
     if (ch.dead) { ch.updateDeath(dt); if (ch.towel) { this.G.scene.remove(ch.towel); ch.towel = null; } return; }
+    if (!p.cop && this.G.social?.updatePed(p, dt)) return;
     // arm poses for phone calls and selfies
     if (p.fleeT <= 0 && (p.style === 'phone' || p.style === 'selfie')) {
       const f = new THREE.Vector3(Math.sin(ch.yaw), 0, Math.cos(ch.yaw)), rt = new THREE.Vector3(-Math.cos(ch.yaw), 0, Math.sin(ch.yaw));
@@ -246,8 +247,8 @@ export class NPCs {
     const ped = { ch, ai: ai || { mode: 'wander' }, style: 'walk', speed: rand(1.2, 1.5), fleeT: 0, witnessT: 0, talkT: rand(6, 16) };
     ch.root.rotation.x = 0; this.peds.push(ped); return ped;
   }
-  scare(pos, radius, actor) {
-    for (const p of this.peds) { if (p.ch.dead) continue; if (Math.hypot(p.ch.pos.x - pos.x, p.ch.pos.z - pos.z) < radius) { p.fleeT = rand(6, 11); p.threat = { x: pos.x, z: pos.z }; if (p.ai.mode === 'dance' || p.ai.mode === 'idle') { p.ai.mode = 'wander'; p.ch.stopDance?.(); } } }
+  scare(pos, radius, actor, victim) {
+    for (const p of this.peds) { if (p.ch.dead) continue; if (Math.hypot(p.ch.pos.x - pos.x, p.ch.pos.z - pos.z) < radius) { if (p.ai.mode === 'confront' || p.ai.mode === 'film' || p.ai.mode === 'help') continue; if (this.G.social?.react(p, pos, victim)) continue; p.fleeT = rand(6, 11); p.threat = { x: pos.x, z: pos.z }; if (p.ai.mode === 'dance' || p.ai.mode === 'idle') { p.ai.mode = 'wander'; p.ch.stopDance?.(); } } }
   }
   // ---------------- POLICE ----------------
   spawnPoliceCar(target) {

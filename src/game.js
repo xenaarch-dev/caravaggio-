@@ -31,6 +31,8 @@ import { Wanted, Profile } from './wanted.js';
 import { HUD } from './hud.js';
 import { Missions, Feed, makeMarker } from './missions.js';
 import { Audio } from './audio.js';
+import { Social, TRAIT_LABEL } from './social.js';
+import { StoryTracker, MAIN_STORY, CHAPTERS } from './chapter3.js';
 
 const $ = id => document.getElementById(id);
 let save = loadSave();
@@ -115,6 +117,7 @@ G.playerPos = () => { const c = G.inCar(); return c ? c.pos : G.player().ch.pos;
 G.weaponDrawn = () => G.weapon !== 'fists' && !G.inCar();
 G.distToCam = p => camera.position.distanceTo(p);
 G.clockStr = () => `${String(Math.floor(G.hours) % 24).padStart(2, '0')}:${String(Math.floor((G.hours % 1) * 60)).padStart(2, '0')}`;
+G.diff = save.diff || 'relaxed';
 G.persist = () => storeSave(G.save, { cash: G.cash, bank: G.bank, done: [...G.missions.done], quests: G.quests ? [...G.quests.done] : G.save.quests, hours: G.hours, quality: qName });
 
 // ---------------- loading ----------------
@@ -186,11 +189,12 @@ function init() {
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
   G.voices = new Voices(G);
   G.interiors = new Interiors(G);
+  G.social = new Social(G); G.story = new StoryTracker(G);
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
   G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
-  G.phoneOpen = () => phoneOpen; G.setWeapon = setWeapon; G._test = { sanitize, enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
+  G.phoneOpen = () => phoneOpen; G.setWeapon = setWeapon; G._test = { sanitize, togglePhone: on => togglePhone(on), openApp: i => openApp(i), enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
   // speedboats: Palmira Key marina + Solana Beach
   for (const [x, z, h, kind] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2], [868, 60, Math.PI / 2, 'jetski'], [868, 70, Math.PI / 2, 'jetski'], [1405, 52, 0, 'jetski'], [1520, 470, Math.PI / 2, 'jetski']]) { const b = new Vehicle(kind || 'tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }
   // POI markers
@@ -234,6 +238,8 @@ function unlockPointer() { if (document.pointerLockElement) { expectUnlock = tru
 $('play').onclick = () => { G.audio.init(); $('title').style.display = 'none'; $('fade').style.opacity = 0; G.state = 'play'; G.hud.show(true); lockPointer(); if (!G.tutorial.done) setTimeout(() => G.tutorial.start(), 1200); G.hud.area(districtName(G.playerPos().x, G.playerPos().z)); if (G.tutorial.done) { G.hud.note('Open the map with M. Yellow blips are story jobs.', 6); } };
 $('controls').onclick = () => { $('title').style.display = 'none'; G.state = 'title-pause'; $('pause').style.display = 'flex'; };
 $('resume').onclick = () => { if (G.state === 'title-pause') { $('pause').style.display = 'none'; $('title').style.display = 'flex'; G.state = 'title'; return; } pause(false); };
+$('diffbtn').onclick = () => { G.diff = G.diff === 'relaxed' ? 'normal' : 'relaxed'; G.save.diff = G.diff; G.persist?.(); $('diffbtn').textContent = 'DIFFICULTY: ' + G.diff.toUpperCase(); G.hud.note(G.diff === 'relaxed' ? 'Relaxed: half damage, aim assist, police give up sooner.' : 'Normal: full damage, no aim assist.'); };
+$('diffbtn').textContent = 'DIFFICULTY: ' + G.diff.toUpperCase();
 $('voicebtn').onclick = () => { const on = G.voices?.toggle(); $('voicebtn').textContent = 'VOICES: ' + (on ? 'ON' : 'OFF'); };
 $('gfx').onclick = () => { qName = qName === 'low' ? 'high' : qName === 'high' ? 'ultra' : 'low'; applyQuality(); shadowsize(); G.persist(); };
 $('skiptut').onclick = () => { if (G.tutorial.active) G.tutorial.skip(); pause(false); };
@@ -257,7 +263,7 @@ $('mapc').addEventListener('mouseup', e => { if (mapDrag && !mapDrag.moved) { co
 
 // ---------------- phone ----------------
 let phoneOpen = false, phoneView = null;
-const APPS = [['Glimpse', '#ff4f8b', 'G'], ['Scanr', '#2ad4c4', 'S'], ['BuxBank', '#3ecf6a', '$'], ['Profile', '#9b4dff', 'P'], ['Jobs', '#ffc145', 'J'], ['Radio', '#ff9a3c', '♪']];
+const APPS = [['Glimpse', '#ff4f8b', 'G'], ['Scanr', '#2ad4c4', 'S'], ['BuxBank', '#3ecf6a', '$'], ['Profile', '#9b4dff', 'P'], ['Jobs', '#ffc145', 'J'], ['Radio', '#ff9a3c', '♪'], ['Contacts', '#5ab0ff', '☎'], ['Story', '#e8c07a', '★']];
 $('apps').innerHTML = APPS.map((a, i) => `<div class="app" data-i="${i}"><i style="background:${a[1]}">${a[2]}</i>${a[0]}</div>`).join('');
 $('apps').onclick = e => { const a = e.target.closest('.app'); if (a) openApp(+a.dataset.i); };
 function togglePhone(on) { phoneOpen = on; $('phone').style.display = on ? 'block' : 'none'; if (on) { unlockPointer(); phoneView = null; $('phView').style.display = 'none'; G.audio.click(); } else lockPointer(); }
@@ -281,6 +287,20 @@ function openApp(i) {
     v.querySelectorAll('.post').forEach(el => el.onclick = () => { const d = G.missions.defs.find(x => x.id === el.dataset.id); if (G.missions.available(d)) { G.waypoint = { ...d.start }; togglePhone(false); } });
   } else if (i === 5) {
     v.innerHTML = back + `<h3>Radio</h3><p style="opacity:.8">Get in a car and press <b>R</b> to cycle stations.</p>${G.audio.stations.map((s, k) => `<div class="row"><span>${s}</span><b>${k === G.audio.station ? '▶' : ''}</b></div>`).join('')}`;
+  } else if (i === 6) {
+    const S = G.social, list = S.contacts, other = G.players[1 - G.cur];
+    const heart = o => '♥'.repeat(Math.round(o / 20)) + '♡'.repeat(5 - Math.round(o / 20));
+    v.innerHTML = back + `<h3>Contacts</h3><div class="post" data-c="partner"><b>${other.name}</b> <span style="opacity:.6">· partner</span><br><span style="opacity:.8">Trust ${Math.round(G.save.trust ?? 55)} · tap to call for backup</span></div>`
+      + (list.length ? list.map((c, k) => `<div class="post" data-c="${k}"><b>${c.name}</b> <span style="opacity:.6">· ${TRAIT_LABEL[c.trait] || ''}</span> <span style="color:#ff4f8b">${heart(c.opinion)}</span><br><span style="opacity:.8">${S.companions.some(x => x.contact?.id === c.id) ? 'With you now' : c.opinion >= 60 ? 'Tap to call: they come and back you up' : 'Not close enough to ask a favour'}</span></div>`).join('')
+        : '<p style="opacity:.75">No numbers yet. Walk up to anyone and press <b>G</b> to talk. Chat, compliment, do them favours. When they like you enough, ask for their number.</p>')
+      + (S.companions.length ? `<div class="post" data-c="dismiss" style="text-align:center"><b>Send everyone home</b></div>` : '');
+    v.querySelectorAll('.post').forEach(el => el.onclick = () => { const c = el.dataset.c; if (c === 'partner') S.callPartner(); else if (c === 'dismiss') [...S.companions].forEach(x => S.dismiss(x)); else S.call(list[+c]); togglePhone(false); });
+  } else if (i === 7) {
+    const M = G.missions, nx = G.story.next(), pr = G.story.progress();
+    v.innerHTML = back + `<h3>Story</h3><div class="row"><span>Main story</span><b>${pr.n}/${pr.of} · ${pr.pct}%</b></div>`
+      + [1, 2, 3].map(ch => `<div style="margin-top:10px;color:#ffc145;font-size:12px;letter-spacing:2px">CHAPTER ${ch} · ${CHAPTERS[ch].toUpperCase()}</div>` + MAIN_STORY.filter(s => s.ch === ch).map(s => { const done = M.done.has(s.id), d = M.defs.find(x => x.id === s.id), ready = d && M.available(d); return `<div class="post" data-id="${s.id}" style="padding:6px 10px">${done ? '<span style="color:#3ecf6a">✓</span>' : ready ? '<span style="color:#ffc145">●</span>' : '<span style="opacity:.4">○</span>'} ${s.title}${nx && nx.id === s.id ? ' <span style="color:#ffc145">← next</span>' : ''}</div>`; }).join('')).join('')
+      + '<p style="opacity:.7;font-size:12px">Tap an open mission to set a waypoint. Side jobs (Jobs app) and friends make the story easier.</p>';
+    v.querySelectorAll('.post').forEach(el => el.onclick = () => { const d = M.defs.find(x => x.id === el.dataset.id); if (d && M.available(d)) { G.waypoint = { ...d.start }; G.hud.note('Waypoint set: ' + d.title); togglePhone(false); } });
   }
   $('phBack').onclick = () => { $('phView').style.display = 'none'; phoneView = null; };
 }
@@ -290,6 +310,7 @@ G.damagePlayer = (amt, from) => {
   const ch = G.playerChar(); if (ch.dead) return;
   if (G.inCar()) { G.inCar().damage(amt * 3); amt *= 0.35; }
   if (ch.armor > 0) { const a = Math.min(ch.armor, amt * 0.7); ch.armor -= a; amt -= a; }
+  if (G.diff === 'relaxed') amt *= 0.5;
   ch.health -= amt; G.hurtT = 0.4;
   if (ch.health <= 0) wasted();
 };
@@ -440,6 +461,8 @@ function castShot(spread = 0) {
   const targets = [...G.npcs.peds, ...G.npcs.cops, ...G.npcs.gang, ...(G.interiors ? G.interiors.targets() : [])];
   for (const p of targets) { if (p.ch.dead || !p.ch.root.visible) continue; const c = p.ch.pos;
     for (const [y, r, nm] of [[1.62, 0.17, 'head'], [1.2, 0.34, 'body'], [0.6, 0.3, 'legs']]) { const t = raySphere(_o, _ray, { x: c.x, y: c.y + y, z: c.z }, r); if (t > tMin && t < best) { best = t; hit = p; part = nm; } } }
+  // relaxed: gentle aim assist pulls a near miss onto the closest hostile (gangs, cops, people squaring up to you)
+  if (!hit && G.diff === 'relaxed') { let bestA = 0.07; for (const p of [...G.npcs.gang, ...(G.wanted.level ? G.npcs.cops : []), ...G.npcs.peds.filter(q => q.ai?.mode === 'confront')]) { if (p.ch.dead || !p.ch.root.visible) continue; const c = p.ch.pos, v = new THREE.Vector3(c.x - _o.x, c.y + 1.2 - _o.y, c.z - _o.z), dist = v.length(); if (dist > 70 || dist < tMin) continue; const ang = Math.acos(Math.min(1, v.dot(_ray) / dist)); if (ang < bestA && G.world.col.los(_o.x, _o.z, c.x, c.z)) { bestA = ang; hit = p; part = 'body'; best = dist; } } if (hit) _ray.copy(new THREE.Vector3(hit.ch.pos.x - _o.x, hit.ch.pos.y + 1.2 - _o.y, hit.ch.pos.z - _o.z).normalize()); }
   let carHit = null;
   for (const v of G.vehicles) { if (v === G.inCar()) continue; const t = raySphere(_o, _ray, { x: v.pos.x, y: 0.9, z: v.pos.z }, Math.max(v.m.W, 1.6) * 0.75); if (t > tMin && t < best) { best = t; carHit = v; hit = null; } }
   return { t: best, ped: hit, part, car: carHit, point: _o.clone().addScaledVector(_ray, best) };
@@ -465,7 +488,7 @@ function fire(w) {
     for (let k = 0; k < 4; k++) G.fx.emit(s.point, 0xd8c8a8, 0.18, 0.35, new THREE.Vector3(rand(-1.5, 1.5), rand(0, 2), rand(-1.5, 1.5)), 2, 0.7);
     G.wanted.crime('gunfire', pos, { weapon: true });
   }
-  G.npcs.scare(pos, 55);
+  G.npcs.scare(pos, 55, null, s.ped && s.ped.ch.dead ? s.ped.ch : null);
 }
 function punch() {
   const ch = G.playerChar(); G.punchT = 0.18; const f = { x: Math.sin(ch.yaw), z: Math.cos(ch.yaw) };
@@ -648,6 +671,7 @@ function updateSwitch(dt) {
 let lastMouseT = -9;
 const camTarget = new THREE.Vector3(), camWant = new THREE.Vector3();
 function updateCamera(rdt) {
+  if (G.camOverride) { G.camOverride(camera, rdt); return; } // scripted camera for trailers and screenshots
   const sens = 0.0024, md = G.mouse;
   if (!phoneOpen) { G.camYaw -= md.dx * sens; G.camPitch = clamp(G.camPitch + md.dy * sens, -0.7, 1.2); if (Math.abs(md.dx) + Math.abs(md.dy) > 0) lastMouseT = G.t; }
   if (G.keys.has('ArrowLeft')) G.camYaw += rdt * 2; if (G.keys.has('ArrowRight')) G.camYaw -= rdt * 2;
@@ -728,6 +752,8 @@ function loop(now) {
   G.dt = dt; G._lookDelta = (Math.abs(G.mouse.dx) + Math.abs(G.mouse.dy)) * 0.01;
   G.weather.update(dt, camera.position, G.audio); shared.uFlash.value = G.weather.flash;
   const inCine = G.director.update(rdt);
+  const sHelp = (!inCine && !deadKind && !sw && G.social) ? G.social.update(dt) : null;
+  G.story?.update(rdt);
   const photo = !!G.activities.photo;
   if (G.keysOnce.has('KeyK') && !inCine && !deadKind && !sw) G.activities.togglePhoto();
   if (inCine) { /* cutscene owns the camera */ }
@@ -740,7 +766,7 @@ function loop(now) {
   else updateOnFoot(dt, rdt);
 
   // idle partner
-  const other = G.players[1 - G.cur]; if (!other.car) other.ch.animate(dt, 0);
+  const other = G.players[1 - G.cur]; if (!other.car && !G.social?.partnerActive()) other.ch.animate(dt, 0);
   for (const pl of G.players) if (pl.car) { pl.ch.pos.copy(pl.car.pos); }
 
   G.npcs.update(dt);
@@ -758,7 +784,8 @@ function loop(now) {
     const actHelp = inCine ? null : G.activities.update(dt);
     const iHelp = G.interiors ? G.interiors.update(dt) : null;
     if (!inCine) G.life.update(dt); const lHelp = inCine ? null : (G.life2.update(dt) || G.life.help);
-    help = inCine ? null : (lHelp || G.missions.update(dt) || qHelp || aHelp || actHelp || interactions(dt) || iHelp);
+    const mHelp = inCine ? null : G.missions.update(dt); // always tick the active mission, whatever else is prompting
+    help = inCine ? null : (lHelp || mHelp || qHelp || aHelp || actHelp || interactions(dt) || iHelp || sHelp);
     if (!help && !G.inCar() && !lock) { const v = nearestVehicle(G.playerChar().pos, 4.6); if (v) help = v.mode === 'ai' || (v.driver && v.mode !== 'player') ? `Press <b>F</b> to carjack the ${v.m.name}.` : v.locked && v.mode === 'parked' && v.role !== 'free' && v.role !== 'player' ? `Press <b>F</b> to break into the ${v.m.name}.` : `Press <b>F</b> to drive the ${v.m.name}.`; }
     G.feed.update(dt);
   }

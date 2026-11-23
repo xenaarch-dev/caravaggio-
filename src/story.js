@@ -13,6 +13,7 @@ export const CAST = {
   MARISOL: { name: 'Marisol Duarte', color: '#ffffff' },
   BRANDT: { name: 'Det. Ana Brandt', color: '#4d8bff' },
   ARTEMISIA: { name: 'Artemisia Vela', color: '#e8c07a' },
+  INES: { name: 'Ines Duarte', color: '#d9d2ff' },
   RADIO: { name: 'Police scanner', color: '#9aa4b2' },
 };
 
@@ -81,7 +82,7 @@ export class Tutorial {
   }
   start() { this.active = true; this.i = 0; this.state = {}; this.steps[0].setup?.(this.state); $('tut').style.display = 'block'; this.render(); }
   render() {
-    $('tut').innerHTML = `<div class="th">PROLOGUE · LOW TIDE</div>` + this.steps.map((s, k) => `<div class="ts ${k < this.i ? 'ok' : k === this.i ? 'now' : ''}">${k < this.i ? '✓' : k === this.i ? '▸' : '·'} ${k === this.i ? s.t : plainText(s.t).slice(0, 46) + (s.t.length > 46 ? '…' : '')}</div>`).slice(Math.max(0, this.i - 2), this.i + 3).join('') + `<div class="tk">Pause menu → Skip tutorial</div>`;
+    $('tut').innerHTML = `<div class="th">PROLOGUE · SOLANA CITY</div>` + this.steps.map((s, k) => `<div class="ts ${k < this.i ? 'ok' : k === this.i ? 'now' : ''}">${k < this.i ? '✓' : k === this.i ? '▸' : '·'} ${k === this.i ? s.t : plainText(s.t).slice(0, 46) + (s.t.length > 46 ? '…' : '')}</div>`).slice(Math.max(0, this.i - 2), this.i + 3).join('') + `<div class="tk">Pause menu → Skip tutorial</div>`;
   }
   skip() { this.finish(true); }
   update() {
@@ -96,7 +97,7 @@ export class Tutorial {
   finish(skipped) {
     this.active = false; this.done = true; $('tut').style.display = 'none'; this.G.waypoint = null;
     this.G.save.tutorial = true; this.G.missions.done.add('prologue'); this.G.persist();
-    if (!skipped) { this.G.cash += 500; this.G.audio.passed(); this.G.hud.big('MISSION PASSED', 'Low Tide · +$500', '#ffc145', 4); }
+    if (!skipped) { this.G.cash += 500; this.G.audio.passed(); this.G.hud.big('MISSION PASSED', 'Prologue · +$500', '#ffc145', 4); }
     setTimeout(() => this.G.director.play([
       ['RAFA', 'So that is the plan? A few jobs, buy back your mom\'s diner, and we disappear to the Keys?'],
       ['FRIDA', 'Marisol Duarte bought every block on Coral Way with money that never saw a bank. We take some of it back.'],

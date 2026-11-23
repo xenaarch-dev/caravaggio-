@@ -244,6 +244,65 @@ await scenario('chapter-2', async () => {
   return r.err ? { fail: r.err } : { info: 'played through: ' + r.log.join(' > ') };
 });
 
+// ---------------------------------------------------------------- people: talk, opinions, friends, backup, personalities
+await scenario('social', async () => {
+  const r = await ev(async () => {
+    const S = G.social, wait = ms => new Promise(r => setTimeout(r, ms)); const until = async (f, ms = 15000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 120000) { if (f()) return true; await wait(60); } return false; } finally { G.noRender = false; } };
+    if (!S) return { err: 'no social system' };
+    G.wanted.level = 0; const pc = G.playerChar(); const ped = G.npcs.peds.find(p => !p.ch.dead && p.ai.mode !== 'sunbathe' && p.fleeT <= 0); if (!ped) return { err: 'no ped' };
+    for (let k = 0; k < 20 && !S.talk; k++) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); await wait(150); G.keysOnce.add('KeyG'); await wait(250); }
+    if (!S.talk) return { err: 'G did not open a conversation (in car ' + !!G.inCar() + ', nearest ' + !!S.nearest() + ')' };
+    const P = S.talk.P; if (!P.name || !P.trait) return { err: 'no persona' };
+    const o0 = P.opinion; for (let k = 0; k < 3; k++) { G.keysOnce.add('Digit1'); await wait(700); }
+    const weapon0 = G.weapon; if (P.trait !== 'grumpy' && P.opinion <= o0) return { err: 'chatting did not change opinion (' + P.trait + ')' };
+    if (G.weapon !== weapon0) return { err: 'reply keys switched weapons' };
+    P.opinion = 80; G.keysOnce.add('Digit4'); await wait(700);
+    if (!S.contacts.some(c => c.id === P.id)) return { err: 'number not added at opinion 80' };
+    G.keysOnce.add('KeyG'); await until(() => !S.talk);
+    const c = S.contacts.find(c => c.id === P.id); S.call(c); if (!S.companions.length) return { err: 'contact did not come' };
+    const comp = S.companions[0]; if (!await until(() => Math.hypot(comp.ch.pos.x - pc.pos.x, comp.ch.pos.z - pc.pos.z) < 4, 20000)) return { err: 'companion did not catch up: d=' + Math.hypot(comp.ch.pos.x - pc.pos.x, comp.ch.pos.z - pc.pos.z).toFixed(1) + ' vis ' + comp.ch.root.visible + ' t ' + G.t.toFixed(1) };
+    S.callPartner(true); if (!S.partnerActive()) return { err: 'partner did not join' };
+    [...S.companions].forEach(x => S.dismiss(x)); if (S.companions.length) return { err: 'dismiss failed' };
+    // personalities: a tough one squares up, a gossip films, everyone else runs
+    const peds = G.npcs.peds.filter(p => !p.ch.dead).slice(0, 6); const roles = ['tough', 'gossip', 'nervous'];
+    peds.slice(0, 3).forEach((p, k) => { S.persona(p.ch).trait = roles[k]; p.ai.mode = 'wander'; p.fleeT = 0; p.ch.pos.set(pc.pos.x + 8 + k * 2, 0, pc.pos.z + 3); });
+    const was = G.weapon; G.weapon = 'fists'; G.npcs.scare(pc.pos, 30); G.weapon = was;
+    const modes = peds.slice(0, 3).map(p => p.ai.mode + (p.fleeT > 0 ? '+flee' : ''));
+    if (peds[0].ai.mode !== 'confront') return { err: 'tough ped did not confront: ' + modes };
+    if (peds[1].ai.mode !== 'film') return { err: 'gossip did not film: ' + modes };
+    if (!(peds[2].fleeT > 0)) return { err: 'nervous ped did not flee: ' + modes };
+    peds.forEach(p => { p.ai.mode = 'wander'; p.fleeT = 0; });
+    return { info: `${P.name} (${P.trait}) → friend, backup arrived, reactions ${modes.join(' / ')}` };
+  });
+  return r.err ? { fail: r.err } : { info: r.info };
+});
+
+// ---------------------------------------------------------------- relaxed difficulty and the main story finale
+await scenario('chapter-3', async () => {
+  const r = await ev(async () => {
+    const M = G.missions, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 40000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 150000) { if (f()) return true; if (G.director.active) G.keysOnce.add('Space'); await wait(60); } return false; } finally { G.noRender = false; } };
+    if (G.diff !== 'relaxed') return { err: 'default difficulty is ' + G.diff };
+    const pc = G.playerChar(); const a0 = pc.armor; pc.armor = 0; pc.health = 100; G.damagePlayer(10, pc.pos); if (Math.abs(pc.health - 95) > 0.01) return { err: 'relaxed damage not halved: ' + pc.health }; pc.health = 100; pc.armor = a0;
+    G.wanted.level = 0; ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado', 'coralway', 'receipts', 'galleria'].forEach(id => M.done.add(id)); M.update(0.016);
+    const def = id => M.defs.find(d => d.id === id); if (!def('lowtide') || !def('homecoming')) return { err: 'chapter 3 not registered' };
+    if (G.story.next().id !== 'lowtide') return { err: 'tracker says next is ' + G.story.next().id };
+    M.active = null; M.start(def('lowtide')); await until(() => !!M.active); const lt = M.active; if (!lt) return { err: 'low tide did not start' };
+    if (!G.social.partnerActive()) return { err: 'partner not with you' };
+    lt.stage = 1; pc.pos.set(lt.site.center.x, 0, lt.site.center.z - 30); await until(() => lt.stage >= 2); if (lt.guards.length < 8) { let ex = ''; try { lt.update(0.016); } catch (e) { ex = e.message + ' ' + (e.stack || '').split('\n')[1]; } return { err: 'guards: ' + lt.guards.length + ' stage ' + lt.stage + ' active ' + (M.active === lt) + ' ex ' + ex + ' help ' + G.hud._lastHelp }; }
+    pc.pos.set(lt.site.safe.x, 0, lt.site.safe.z); G.keys.add('KeyE'); await until(() => lt.stage === 4 || !M.active, 30000); G.keys.delete('KeyE');
+    if (lt.stage !== 4) return { err: 'safe not cracked (stage ' + lt.stage + ', ' + lt.crack.toFixed(1) + 's)' };
+    log.push('safe cracked'); await until(() => !G.director.active && G.wanted.level > 0, 20000); G.wanted.level = 0; await until(() => M.done.has('lowtide'));
+    if (!M.done.has('lowtide')) return { err: 'low tide did not pass' }; log.push('lowtide');
+    await until(() => !G.director.active, 20000);
+    M.active = null; M.start(def('homecoming')); await until(() => !!M.active); const hc = M.active; const u = hc.u;
+    pc.pos.set(u.door.x + u.face.nx * 3, 0, u.door.z + u.face.nz * 3); await until(() => u.I && G.interiors.open.includes(u)); pc.pos.set(u.I.service.x - u.I.inward.x * 2, 0, u.I.service.z - u.I.inward.z * 2);
+    await until(() => M.done.has('homecoming'), 60000); if (!M.done.has('homecoming')) return { err: 'finale did not finish (stage ' + hc.stage + ')' };
+    const cr = document.getElementById('credits'); if (!cr) return { err: 'no credits' }; cr.remove(); log.push('homecoming + credits');
+    G.wanted.level = 0; return { log };
+  });
+  return r.err ? { fail: r.err } : { info: 'played through: ' + r.log.join(' > ') };
+});
+
 // ---------------------------------------------------------------- save integrity (tampered storage must not crash the game)
 await scenario('save-tamper-safe', async () => {
   const r = await ev(() => {
