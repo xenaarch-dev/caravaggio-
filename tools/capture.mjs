@@ -17,11 +17,11 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
   args: [`--window-size=${W},${H}`, '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--use-angle=' + (process.platform === 'win32' ? 'd3d11' : 'swiftshader'), '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 const page = await browser.newPage();
 page.on('pageerror', e => log('PAGEERROR', (e.message || '').slice(0, 300)));
-page.on('console', m => { if (m.type() === 'error') log('console.error', m.text().slice(0, 200)); });
+page.on('console', m => { if (m.type() === 'error') log('console.error', m.text().slice(0, 700)); });
 // virtual clock: once __cap.start() runs, rAF callbacks and performance.now only advance when we step
 await page.evaluateOnNewDocument(() => {
   const realRAF = window.requestAnimationFrame.bind(window), realNow = performance.now.bind(performance); let vt = 0, q = [];
-  window.__cap = { on: false, start() { vt = realNow(); this.on = true; }, step(ms) { vt += ms; const cbs = q; q = []; for (const f of cbs) { try { f(vt); } catch (e) { console.error(e); } } } };
+  window.__cap = { on: false, start() { vt = realNow(); this.on = true; }, step(ms) { vt += ms; const cbs = q; q = []; for (const f of cbs) { try { f(vt); } catch (e) { console.error(String(e.stack || e).slice(0, 600)); } } } };
   window.requestAnimationFrame = f => { if (window.__cap.on) { q.push(f); return 1; } return realRAF(t => { if (window.__cap.on) q.push(f); else f(t); }); };
   performance.now = () => (window.__cap.on ? vt : realNow());
 });
@@ -86,12 +86,12 @@ const CLIPS = [
       CAP.tough = peds[0]; pc.yaw = Math.atan2(peds[0].ch.pos.x - pc.pos.x, peds[0].ch.pos.z - pc.pos.z); G.social.open({ ch: peds[0].ch, ped: peds[0], job: 'pedestrian' });
       CAP.twoShot(() => pc.pos, () => CAP.tough.ch.pos, 1, 6.5, 2.4); },
     at: { 34: () => G.keysOnce.add('Digit5'), 40: () => { const pc = G.playerChar(); G.npcs.scare(pc.pos, 30); } } },
-  { name: 'story_cutscene', frames: 330, still: 150, hours: 20.1, pre: () => { G.social.close(); CAP.tough && (CAP.tough.ai.mode = 'wander'); G.wanted.level = 0; for (const p of G.npcs.peds) { p.fleeT = 0; } }, setup: () => {
+  { name: 'story_cutscene', frames: 330, still: 150, hours: 17.4, every: () => { const pc = G.playerChar(); pc.yaw = +(new URLSearchParams(location.search).get('fy') ?? 0.35 + Math.PI); }, pre: () => { G.social.close(); CAP.tough && (CAP.tough.ai.mode = 'wander'); G.wanted.level = 0; for (const p of G.npcs.peds) { p.fleeT = 0; } }, setup: () => {
       CAP.clean(true); const M = G.missions; ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado', 'coralway', 'receipts', 'galleria'].forEach(id => M.done.add(id)); M.update(0.016);
-      const pc = G.playerChar(); pc.pos.set(706, 0, -40); G.social.callPartner(true); const c = G.social.companions[0]; c.ch.pos.set(pc.pos.x + 1.1, 0, pc.pos.z + 0.2); c.ch.attachWeapon(null);
+      const pc = G.playerChar(); pc.pos.set(700, 0, -46); G.social.callPartner(true); const c = G.social.companions[0]; c.ch.pos.set(pc.pos.x + 1.1, 0, pc.pos.z + 0.2); c.ch.attachWeapon(null);
       pc.yaw = 0.35; c.ch.yaw = -0.25; CAP.partner = c; G.setWeapon('fists');
       const d = M.defs.find(x => x.id === 'lowtide'); window.__cine = true;
-      G.director.play(d.intro.slice(1, 5), { focus: { x: pc.pos.x + 0.55, y: 1.45, z: pc.pos.z + 0.1 }, angle: Math.PI + 0.1, radius: 3.6, height: 0.25 }); },
+      G.director.play(d.intro.slice(1, 5), { focus: { x: pc.pos.x + 0.55, y: 1.45, z: pc.pos.z + 0.1 }, angle: Math.PI + 0.1, radius: 4.8, height: 0.3 }); },
     late: () => { const c = CAP.partner; if (c) { c.ch.pos.set(G.playerChar().pos.x + 1.1, 0, G.playerChar().pos.z + 0.2); c.ch.yaw = -0.25; } } },
   { name: 'star_cay_fight', frames: 330, still: 200, warm: 40, hours: 19.85, pre: () => { window.__cine = false; if (G.director.active) G.director.end(); }, setup: () => {
       const M = G.missions; const d = M.defs.find(x => x.id === 'lowtide'); const intro = d.intro; d.intro = null; M.active = null; M.start(d); d.intro = intro;
@@ -119,6 +119,7 @@ for (const c of CLIPS) {
   const t0 = Date.now();
   for (let i = 0; i < c.frames; i++) {
     if (c.at && c.at[i]) await ev(`(${c.at[i].toString()})()`);
+    if (c.every) await ev(`(${c.every.toString()})()`);
     await ev((i, h) => { CAP.t = i; if (h != null) G.hours = h + i / 30 / 120; }, i, c.hours ?? null); await step(1, true);
     const buf = await shot(null, 'jpeg'); fs.writeSync(fd, buf);
     if (i === c.still) await shot(path.join(OUT, `still_${c.name}.png`), 'png');

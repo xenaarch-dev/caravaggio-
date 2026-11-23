@@ -187,7 +187,7 @@ export class NPCs {
     if (ai.mode === 'sunbathe') { if (p.fleeT > 0) { ai.mode = 'wander'; ch.root.rotation.x = 0; ch.pos.y = 0; } else { ch.animate(dt, 0); return; } }
     let mv = 0;
     if (p.fleeT > 0) {
-      p.fleeT -= dt; const th = p.threat; let dx = ch.pos.x - th.x, dz = ch.pos.z - th.z; const d = Math.hypot(dx, dz) || 1;
+      p.fleeT -= dt; const th = p.threat || (p.threat = { x: this.G.playerPos().x, z: this.G.playerPos().z }); // any source that forgot to say what to run from let dx = ch.pos.x - th.x, dz = ch.pos.z - th.z; const d = Math.hypot(dx, dz) || 1;
       const des = Math.atan2(dx / d, dz / d) + Math.sin(this.G.t * 1.3 + ch.pos.x) * 0.4;
       ch.yaw = lerpAngle(ch.yaw, des, 1 - Math.exp(-6 * dt)); mv = 5.6;
       if (p.fleeT <= 0 && ai.mode === 'walk') ai.mode = 'wander';

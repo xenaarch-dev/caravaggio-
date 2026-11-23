@@ -294,10 +294,12 @@ await scenario('chapter-3', async () => {
     log.push('safe cracked'); await until(() => !G.director.active && G.wanted.level > 0, 20000); G.wanted.level = 0; await until(() => M.done.has('lowtide'));
     if (!M.done.has('lowtide')) return { err: 'low tide did not pass' }; log.push('lowtide');
     await until(() => !G.director.active, 20000);
+    G.save.contacts.push({ id: 'qa1', name: 'Qa Friend', trait: 'kind', job: 'pedestrian', kind: (window.__PED_LIST || [{ id: 'male' }])[0].id, tint: 0xffffff, opinion: 90 }, { id: 'qa2', name: 'Qa Robot', trait: 'tough', job: 'pedestrian', kind: 'male', tint: 0xffffff, opinion: 75 });
     M.active = null; M.start(def('homecoming')); await until(() => !!M.active); const hc = M.active; const u = hc.u;
     pc.pos.set(u.door.x + u.face.nx * 3, 0, u.door.z + u.face.nz * 3); await until(() => u.I && G.interiors.open.includes(u)); pc.pos.set(u.I.service.x - u.I.inward.x * 2, 0, u.I.service.z - u.I.inward.z * 2);
     await until(() => M.done.has('homecoming'), 60000); if (!M.done.has('homecoming')) return { err: 'finale did not finish (stage ' + hc.stage + ')' };
     const cr = document.getElementById('credits'); if (!cr) return { err: 'no credits' }; cr.remove(); log.push('homecoming + credits');
+    await until(() => false, 3000);
     G.wanted.level = 0; return { log };
   });
   return r.err ? { fail: r.err } : { info: 'played through: ' + r.log.join(' > ') };

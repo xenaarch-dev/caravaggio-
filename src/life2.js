@@ -50,7 +50,7 @@ class Trunk {
     const pc = G.playerChar(), carry = G.save.carry;
     // long gun out on foot: people notice and call it in
     if (G.weapon === 'smg' && G.weaponDrawn?.() && this.reportCd <= 0) {
-      for (const p of G.npcs.peds) { if (p.ch.dead) continue; const d = Math.hypot(p.ch.pos.x - pc.pos.x, p.ch.pos.z - pc.pos.z); if (d < 22 && G.world.col.los(p.ch.pos.x, p.ch.pos.z, pc.pos.x, pc.pos.z)) { this.reportCd = 25; p.fleeT = 6; G.wanted.crime('brandish', pc.pos.clone()); G.hud.note('Someone called in a person carrying a rifle in public. Keep long guns in the trunk.'); break; } }
+      for (const p of G.npcs.peds) { if (p.ch.dead) continue; const d = Math.hypot(p.ch.pos.x - pc.pos.x, p.ch.pos.z - pc.pos.z); if (d < 22 && G.world.col.los(p.ch.pos.x, p.ch.pos.z, pc.pos.x, pc.pos.z)) { this.reportCd = 25; p.fleeT = 6; p.threat = { x: pc.pos.x, z: pc.pos.z }; G.wanted.crime('brandish', pc.pos.clone()); G.hud.note('Someone called in a person carrying a rifle in public. Keep long guns in the trunk.'); break; } }
     }
     const v = G.lastCar; if (!v || v.health <= 0 || v.m.boat) return;
     const fx = Math.sin(v.heading), fz = Math.cos(v.heading); const rx = v.pos.x - fx * (v.lenHalf + 0.5), rz = v.pos.z - fz * (v.lenHalf + 0.5);
