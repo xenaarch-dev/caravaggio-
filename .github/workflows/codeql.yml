@@ -5,6 +5,7 @@ on:
   schedule: [{ cron: '23 3 * * 1' }]
 permissions:
   contents: read
+  actions: read
   security-events: write
 jobs:
   analyze:
@@ -13,4 +14,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: github/codeql-action/init@v3
         with: { languages: javascript-typescript }
+      # private repos without Advanced Security can't upload to code scanning: keep the report as an artifact
       - uses: github/codeql-action/analyze@v3
+        with:
+          upload: ${{ github.event.repository.private && 'never' || 'always' }}
+          output: codeql-results
+      - uses: actions/upload-artifact@v4
+        with: { name: codeql-sarif, path: codeql-results }
+      - name: Fail on findings
+        run: |
+          n=$(python3 -c "import json,glob; print(sum(len(r.get('results',[])) for f in glob.glob('codeql-results/*.sarif') for r in json.load(open(f))['runs']))")
+          echo "CodeQL findings: $n"; test "$n" -eq 0
