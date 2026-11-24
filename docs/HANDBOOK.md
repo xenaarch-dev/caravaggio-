@@ -1,7 +1,7 @@
 # CARAVAGGIO Handbook
 
 ## Getting started
-You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state of Palmira. A first launch starts the **Low Tide** tutorial, which teaches you every control step by step. You can skip it from the pause menu (Esc → Skip tutorial). Yellow letters on the map are story jobs. **R** jobs belong to Rafa, **F** jobs to Frida, and the rest are open to either.
+You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state of Palmira. A first launch starts the **Prologue** tutorial, which teaches you every control step by step. You can skip it from the pause menu (Esc → Skip tutorial). Yellow letters on the map are story jobs. **R** jobs belong to Rafa, **F** jobs to Frida, and the rest are open to either.
 
 ## Controls
 | Key | Action |
@@ -11,16 +11,17 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 | Shift | Sprint / swim faster |
 | Space | Jump on foot, handbrake in a car |
 | F | Enter, exit or carjack a vehicle. In the lockpick minigame, press F in the green zone |
-| E | Interact (shops, robberies, safehouses, missions). In a car, it's the horn. In the lockpick, it smashes the window |
+| E | Interact (shops, robberies, safehouses, missions). Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window |
+| G | Talk to the person in front of you. While talking, 1 to 5 pick a reply |
 | Left mouse | Shoot or punch |
 | Right mouse | Aim over the shoulder |
 | Tab (hold) | Weapon wheel: move the mouse to pick, release to equip. Time slows while it's open |
-| 1 / 2 / 3 | Fists, pistol, SMG |
+| 1 / 2 / 3 | Fists, pistol, SMG (reply keys while you're talking to someone) |
 | V (hold) | Focus: slow motion that drains the gold bar |
 | C | Switch between Frida and Rafa (not while wanted or on a job) |
 | H | Mask on or off |
-| T | Throw a ball for a nearby dog or cat (fetch) |
-| Y | Adopt a pet once it trusts you, send a pet home, or take a home pet along |
+| T | Throw a ball for a dog or toss a toy for a cat |
+| Y | Adopt a pet once it trusts you (two or more hearts), leave a pet at home, or take a home pet along |
 | K | Photo mode: W/S dolly, Q/E zoom, click to post to Glimpse |
 | 4 / 5 / 6 | At a café or restaurant: coffee, sit-down meal, start a delivery shift |
 | R | Change radio station (in a vehicle) |
@@ -139,11 +140,17 @@ After Isla Dorado, a blue **B** appears outside Hopper's Diner.
 - **Graphics card banner:** if a yellow banner says the browser is drawing without your graphics card, turn on hardware acceleration in the browser settings, restart it, and set the browser to High performance in Windows Settings → Display → Graphics.
 
 ## Pets
-Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds.
-- **Pet (E)** when you're close. Every pat builds **bond**, shown as hearts.
-- **Fetch (T)** throws a ball. Dogs bring it back. Cats sometimes can't be bothered.
-- **Adopt (Y)** a stray once its bond reaches 15. It follows you on foot and hops into your car.
-- At a safehouse, **Y** leaves your pet at home, and **Y** again takes it along. Adopted pets are saved.
+Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds. Cats sit and watch you when you walk up slowly, so they're easy to reach.
+
+| Step | Key | What happens |
+|---|---|---|
+| Pet | **E** | Your character bends down and strokes them. Cats purr, dogs wag. Each pat adds bond, shown as hearts |
+| Belly rub | **E** again while petting | Once they like you (one heart, about 20% bond) they roll onto their back, paws up, and wriggle for a belly rub. Big bond boost |
+| Adopt | **Y** | Needs about two hearts (15% bond). They roll over happily and become yours |
+| Fetch | **T** | Throws a ball. Dogs bring it back for extra bond. Cats pounce on it, sometimes |
+| Leave at home | **Y** at your safehouse | Your pet waits there. **Y** again takes it along |
+
+Adopted pets follow you on foot, ride along in your car (hidden while you drive), and are saved. Your own pet will roll over any time you pet them twice. Leashed dogs belong to someone: you can pet them, but not adopt them. Gunfire scares animals away for a few seconds.
 
 ## Things to do
 | Activity | Where | How |
@@ -172,6 +179,8 @@ Stray cats and dogs live on the streets and beaches, and locals walk leashed dog
 | BuxBank | Shows your wallet and bank balances. |
 | Profile | Your criminal profile and stats. |
 | Jobs | Story missions, their status and waypoints. |
+| Contacts | Friends you've made. Tap one, or your partner, to call them for backup. |
+| Story | Every main story mission by chapter, with the next one marked. Tap an open one for a waypoint. |
 | Radio | Stations: SUNWAVE 98.7 (synthwave) and LA PALMA 104.1 (reggaeton). |
 
 ## World and weather

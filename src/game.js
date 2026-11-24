@@ -413,6 +413,7 @@ function updateOnFoot(dt, rdt) {
   }
   ch.aimDir = aiming || (shootCD > WEAPONS[G.weapon].rate * 0.3 && G.weapon !== 'fists') ? G.camFwd.clone() : (G.punchT > 0 ? new THREE.Vector3(Math.sin(ch.yaw), 0, Math.cos(ch.yaw)) : null);
   G.punchT = (G.punchT || 0) - rdt;
+  if (G.petPose && !ch.aimDir && ml <= 0.01) { ch.aimDir = G.petPose.dir; ch.lean = G.petPose.lean; } else ch.lean = 0;
   ch.animate(dt, speed * (ml > 0.01 ? 1 : 0));
   // regen
   if (ch.health < (G._hpPrev ?? 100) - 0.01) G._hurtT = G.t;

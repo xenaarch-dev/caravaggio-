@@ -77,7 +77,7 @@ export class Animal {
     }
     this.pos = this.root.position; this.yaw = Math.random() * 6.28; this.speed = 0; this.phase = 0; this.wag = 0;
     this.mode = 'wander'; this.timer = rand(1, 4); this.bond = 0; this.name = pick(kind === 'cat' ? CAT_NAMES : DOG_NAMES); this.adopted = false; this.hearts = 0; this.target = null;
-    this.ball = null; this.sitT = 0; this.r = R + 0.1;
+    this.ball = null; this.sitT = 0; this.r = R + 0.1; this.hc = this.h + R * 0.4; this.R = R; this.roll = 0; this.rollT = 0; this.rollSide = 1;
     scene.add(this.root);
   }
   animate(dt, t) {
@@ -91,6 +91,16 @@ export class Animal {
     const wagRate = this.kind === 'cat' ? 2.5 : 6 + this.wag * 10;
     this.tail.rotation.z = Math.sin(t * wagRate) * (this.kind === 'cat' ? 0.25 : 0.25 + this.wag * 0.5);
     this.head.rotation.x = Math.sin(t * 1.3 + this.pos.x) * 0.08 + (sit ? 0.3 : 0);
+    // roll over: turn onto the back about the torso, paws in the air, wriggle (belly rub)
+    this.rollT -= dt; this.roll = lerp(this.roll, this.rollT > 0 ? 1 : 0, 1 - Math.exp(-5 * dt));
+    if (this.roll > 0.01) {
+      const th = this.roll * Math.PI * 0.93 * this.rollSide + (this.rollT > 0 ? Math.sin(t * 5) * 0.12 : 0), k = (1 - Math.cos(th)) / 2;
+      this.body.rotation.z = th; this.body.rotation.x *= 1 - this.roll;
+      this.body.position.x = this.hc * Math.sin(th); this.body.position.y = this.hc * (1 - Math.cos(th)) - k * (this.hc - this.R);
+      for (const l of this.legs) l.g.rotation.x = lerp(l.g.rotation.x, Math.sin(t * 9 + l.ph * 1.7) * 0.5 - 0.3, this.roll);
+      this.head.rotation.x = lerp(this.head.rotation.x, -0.4, this.roll); this.head.rotation.z = Math.sin(t * 2) * 0.25 * this.roll;
+      this.tail.rotation.z = Math.sin(t * 7) * 0.5;
+    } else { this.body.rotation.z = 0; this.body.position.x = 0; this.head.rotation.z = 0; }
     this.root.rotation.y = this.yaw;
     this.wag = Math.max(0, this.wag - dt * 0.15);
   }
@@ -159,7 +169,7 @@ export class Animals {
   }
   leashed(owner) { const a = new Animal(this.G.scene, 'dog'); a.leash = owner; a.pos.copy(owner.ch.pos).add(new THREE.Vector3(1, 0, 0)); a.mode = 'leash'; this.list.push(a); return a; }
   nearest(p, r) { let best = null, bd = r; for (const a of this.list) { const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z); if (d < bd) { bd = d; best = a; } } return best; }
-  sound(a, kind) { const au = this.G.audio; if (!au.ctx) return; if (a.kind === 'dog') { au.tone('square', a.b.size < 0.6 ? 900 : 420, a.b.size < 0.6 ? 600 : 240, 0.12, 0.12); if (kind === 'happy') setTimeout(() => au.tone('square', a.b.size < 0.6 ? 950 : 460, 260, 0.1, 0.1), 160); } else au.tone('sine', 700, 1100, 0.35, 0.08); }
+  sound(a, kind) { const au = this.G.audio; if (!au.ctx) return; if (a.kind === 'dog') { au.tone('square', a.b.size < 0.6 ? 900 : 420, a.b.size < 0.6 ? 600 : 240, 0.12, 0.12); if (kind === 'happy') setTimeout(() => au.tone('square', a.b.size < 0.6 ? 950 : 460, 260, 0.1, 0.1), 160); } else if (kind === 'purr') { for (let k = 0; k < 6; k++) setTimeout(() => au.tone('sawtooth', 26 + Math.random() * 4, 24, 0.32, 0.05), k * 300); } else au.tone('sine', 700, 1100, 0.35, 0.08); }
   throwBall() {
     const G = this.G, c = G.playerChar(); if (this.ballMesh) G.scene.remove(this.ballMesh);
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd8f02a, roughness: 0.6 })); b.castShadow = true;
@@ -204,6 +214,7 @@ export class Animals {
         if (a.timer <= 0) { a.timer = rand(2, 6); a.target = Math.random() < 0.4 ? null : { x: a.pos.x + rand(-8, 8), z: a.pos.z + rand(-8, 8) }; if (Math.random() < 0.25) a.sitT = rand(2, 5); }
         if (a.target && a.sitT <= 0) { if (this.move(a, a.target.x, a.target.z, a.kind === 'cat' ? 1.1 : 1.4, dt) < 0.4) a.target = null; } else a.speed = lerp(a.speed, 0, dt * 6);
         if (G.lastShot && G.t - G.lastShot.t < 0.5 && dP < 40) { a.mode = 'flee'; a.timer = 4; }
+        if (dP < 4 && !inCar && (pc.speedAnim || 0) < 2.5 && a.kind === 'cat' || dP < 3 && !inCar && (pc.speedAnim || 0) < 2.5) { a.sitT = Math.max(a.sitT, 0.6); a.target = null; a.yaw += wrapAngle(Math.atan2(pc.pos.x - a.pos.x, pc.pos.z - a.pos.z) - a.yaw) * dt * 3; }
       } else if (a.mode === 'flee') { const ang = Math.atan2(a.pos.x - P.x, a.pos.z - P.z); this.move(a, a.pos.x + Math.sin(ang) * 5, a.pos.z + Math.cos(ang) * 5, 6, dt); if (a.timer <= 0) a.mode = a.adopted ? 'follow' : 'wander'; }
       else if (a.mode === 'leash') { const o = a.leash.ch.pos; const side = { x: o.x + Math.cos(a.leash.ch.yaw) * 1.1, z: o.z - Math.sin(a.leash.ch.yaw) * 1.1 }; const d = Math.hypot(side.x - a.pos.x, side.z - a.pos.z); this.move(a, side.x, side.z, d > 1 ? Math.min(5, d * 2.2) : 0, dt); }
       else if (a.mode === 'follow') {
@@ -214,6 +225,7 @@ export class Animals {
         if (!a.ball) { const d = this.move(a, ball.position.x, ball.position.z, 7.5, dt); if (d < 0.6 && ball.position.y < 0.4 && !this.taken) { this.taken = a; a.ball = ball; ball.userData.live = false; for (const o of this.list) if (o !== a && o.mode === 'fetch') o.mode = o.adopted ? 'follow' : 'wander'; } }
         else { a.head.add(ball); ball.position.set(0, -0.1, a.r * 1.6); const d = this.move(a, pc.pos.x, pc.pos.z, 6, dt); if (d < 1.4) { G.scene.add(ball); ball.position.set(a.pos.x + Math.sin(a.yaw) * 0.6, 0.09, a.pos.z + Math.cos(a.yaw) * 0.6); a.ball = null; this.taken = null; a.bond = Math.min(100, a.bond + 12); a.wag = 1; a.sitT = 2; this.sound(a, 'happy'); a.mode = a.adopted ? 'follow' : 'wander'; this.hearts(a); G.hud.note(`${a.name} brought the ball back! Bond ${Math.round(a.bond)}%`); } }
       } else if (a.mode === 'pounce') { if (ball) this.move(a, ball.position.x, ball.position.z, a.timer > 0 ? 4 : 0, dt); if (a.timer <= 0) a.mode = a.adopted ? 'follow' : 'wander'; }
+      else if (a.mode === 'belly') { a.speed = 0; if (a.rollT <= 0 && a.roll < 0.05) { a.mode = a.adopted ? 'follow' : 'wander'; a.sitT = 1.5; } }
       else if (a.mode === 'pet') { a.speed = lerp(a.speed, 0, dt * 8); a.yaw += wrapAngle(Math.atan2(pc.pos.x - a.pos.x, pc.pos.z - a.pos.z) - a.yaw) * dt * 6; if (a.timer <= 0) a.mode = a.adopted ? 'follow' : 'wander'; }
       // keep on land
       if (waterDepth(a.pos.x, a.pos.z) > 0.3 && !onDeck(a.pos.x, a.pos.z)) { a.pos.x -= Math.sin(a.yaw) * 0.3; a.pos.z -= Math.cos(a.yaw) * 0.3; a.target = null; }
@@ -221,8 +233,9 @@ export class Animals {
       if (visible) a.animate(dt, t);
     }
     // player interaction
-    if (inCar || pc.dead || G.director?.active) return null;
-    const a = this.nearest(pc.pos, 2.4);
+    this.updatePetPose(dt, pc);
+    if (inCar || pc.dead || G.director?.active) { G.petPose = null; return null; }
+    const a = (this.petting && !this.petting.dead && Math.hypot(this.petting.pos.x - pc.pos.x, this.petting.pos.z - pc.pos.z) < 2.6) ? this.petting : this.nearest(pc.pos, 2.4);
     const K = G.keysOnce;
     if (K.has('KeyT')) this.throwBall();
     if (!a) {
@@ -231,17 +244,42 @@ export class Animals {
       return null;
     }
     const safe = G.player().safe.pos; const atHome = Math.hypot(pc.pos.x - safe.x, pc.pos.z - safe.z) < 18;
-    if (K.has('KeyE')) { a.mode = 'pet'; a.timer = 2.5; a.sitT = 2; a.wag = 1; a.bond = Math.min(100, a.bond + 8); this.sound(a, 'happy'); this.hearts(a); if (a.leash) G.hud.note(`"Aww, ${a.name} likes you!"`); }
+    const petting = a.mode === 'pet' || a.mode === 'belly', canRoll = a.bond >= 20 || a.adopted;
+    if (K.has('KeyE')) {
+      if (a.mode === 'pet' && canRoll) { // second press while petting: they roll over for a belly rub
+        a.mode = 'belly'; a.rollT = 4; a.rollSide = Math.random() < 0.5 ? 1 : -1; a.timer = 4.5; a.wag = 1; a.bond = Math.min(100, a.bond + 10);
+        this.sound(a, a.kind === 'cat' ? 'purr' : 'happy'); this.hearts(a); this.hearts(a); this.petting = a; this.petT = 4.5;
+        G.hud.note(a.kind === 'cat' ? `${a.name} rolls over and purrs. Belly rub!` : `${a.name} flops over for belly rubs!`);
+      } else if (a.mode !== 'belly') {
+        a.mode = 'pet'; a.timer = 3; a.sitT = 3; a.wag = 1; a.bond = Math.min(100, a.bond + 8); this.petting = a; this.petT = 3;
+        this.sound(a, a.kind === 'cat' ? (a.bond > 30 ? 'purr' : 'meow') : 'happy'); this.hearts(a);
+        if (a.leash) G.hud.note(`"Aww, ${a.name} likes you!"`); else if (a.bond >= 15 && a.bond - 8 < 15 && !a.adopted) G.hud.note(`${a.name} trusts you now. Press Y to adopt.`);
+      }
+      if (a.adopted) this.save();
+    }
     if (K.has('KeyY')) {
       if (a.leash) G.hud.note('That dog has an owner. Try a stray.');
-      else if (!a.adopted) { if (a.bond < 15) G.hud.note(`${a.name} doesn't trust you yet. Pet them first (E).`); else { a.adopted = true; a.owner = G.cur; a.mode = 'follow'; this.pets.push(a); this.hearts(a); this.sound(a, 'happy'); G.hud.big('NEW BEST FRIEND', `${a.name} the ${a.b.breed} is yours`, '#ff9a3c', 3.5); this.save(); } }
+      else if (!a.adopted) { if (a.bond < 15) G.hud.note(`${a.name} doesn't trust you yet. Pet them a couple of times first (E).`); else { a.adopted = true; a.owner = G.cur; a.mode = 'belly'; a.rollT = 2.5; a.timer = 3; this.petting = a; this.petT = 3; this.pets.push(a); this.hearts(a); this.hearts(a); this.sound(a, a.kind === 'cat' ? 'purr' : 'happy'); G.hud.big('NEW BEST FRIEND', `${a.name} the ${a.b.breed} is yours. They follow you everywhere.`, '#ff9a3c', 4); this.save(); } }
       else if (a.mode === 'follow' && atHome) { a.mode = 'home'; a.home = { x: safe.x - 3, z: safe.z }; G.hud.note(`${a.name} will wait for you at home.`); this.save(); }
       else if (a.mode === 'home') { a.mode = 'follow'; G.hud.note(`${a.name} is coming with you.`); }
       else G.hud.note(`Go to ${G.player().name}'s safehouse to leave ${a.name} at home.`);
     }
-    const tag = a.adopted ? `<b>${a.name}</b> · ${a.b.breed} · bond ${Math.round(a.bond)}%` : a.leash ? `Someone's ${a.b.breed}` : `Stray ${a.kind} (${a.b.breed}) · bond ${Math.round(a.bond)}%`;
-    const opts = a.adopted ? (a.mode === 'follow' ? (atHome ? '<b>Y</b> leave at home' : 'Follows you everywhere, even in cars') : '<b>Y</b> take along') : a.leash ? '' : '<b>Y</b> adopt';
-    return `${tag}<br><b>E</b> pet · ${a.kind === 'dog' ? '<b>T</b> throw ball · ' : '<b>T</b> toss a toy · '}${opts}`;
+    const hearts = '♥'.repeat(Math.round(a.bond / 20)) + '♡'.repeat(5 - Math.round(a.bond / 20));
+    const tag = a.adopted ? `<b>${a.name}</b> · your ${a.b.breed} <span style="color:#ff4f8b">${hearts}</span>` : a.leash ? `Someone's ${a.b.breed}` : `Stray ${a.kind} · ${a.b.breed} <span style="color:#ff4f8b">${hearts}</span>`;
+    const pet = a.mode === 'belly' ? 'Belly rub!' : a.mode === 'pet' ? (canRoll ? '<b>E</b> again: roll over for a belly rub' : '<b>E</b> keep petting to earn trust') : '<b>E</b> pet';
+    const opts = a.adopted ? (a.mode === 'follow' ? (atHome ? ' · <b>Y</b> leave at home' : '') : a.mode === 'home' ? ' · <b>Y</b> take along' : '') : a.leash ? '' : a.bond >= 15 ? ' · <b>Y</b> adopt' : ' · adopt at ♥ (pet first)';
+    return `${tag}<br>${pet}${opts} · <b>T</b> ${a.kind === 'dog' ? 'throw ball' : 'toss a toy'}`;
+  }
+  // kneel-and-stroke pose on the player while petting (read by updateOnFoot)
+  updatePetPose(dt, pc) {
+    const G = this.G, a = this.petting; this.petT = (this.petT || 0) - dt;
+    const moving = (pc.speedAnim || 0) > 0.8 || G.inCar();
+    if (!a || this.petT <= 0 || moving || Math.hypot(a.pos.x - pc.pos.x, a.pos.z - pc.pos.z) > 2.8) { this.petting = null; if (G.petPose) { G.petPose.lean = lerp(G.petPose.lean, 0, 1 - Math.exp(-8 * dt)); if (G.petPose.lean < 0.02) G.petPose = null; } return; }
+    const t = G.t, along = Math.sin(t * (a.mode === 'belly' ? 7 : 4)) * 0.18;
+    const target = new THREE.Vector3(a.pos.x + Math.sin(a.yaw) * along, a.hc + a.R * (a.mode === 'belly' ? 0.2 : 1.1), a.pos.z + Math.cos(a.yaw) * along);
+    const shoulder = new THREE.Vector3(pc.pos.x, pc.pos.y + 1.2, pc.pos.z);
+    const yawTo = Math.atan2(a.pos.x - pc.pos.x, a.pos.z - pc.pos.z); pc.yaw += wrapAngle(yawTo - pc.yaw) * Math.min(1, dt * 8);
+    G.petPose = { dir: target.sub(shoulder).normalize(), lean: lerp(G.petPose?.lean || 0, a.kind === 'cat' ? 1.35 : a.b.size < 0.7 ? 1.15 : 0.8, 1 - Math.exp(-6 * dt)) };
   }
   hearts(a) { for (let k = 0; k < 4; k++) this.G.fx.emit(a.pos.clone().add(new THREE.Vector3(rand(-0.3, 0.3), a.h * 2 + 0.3, rand(-0.3, 0.3))), 0xff4f8b, 0.25, 1.2, new THREE.Vector3(rand(-0.2, 0.2), 1.2, rand(-0.2, 0.2)), 0.5, 0.9, true); }
 }

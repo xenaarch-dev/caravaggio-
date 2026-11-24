@@ -186,7 +186,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="row"><button class="primary" id="play" disabled>LOADING…</button><button class="ghost" id="controls">CONTROLS</button></div>
   <div class="fine">An original fan-made open-world game in the style of the genre. Not affiliated with or endorsed by Rockstar Games or Take-Two. Best with keyboard and mouse on desktop. Characters (Mixamo rigs) and water normal map from the three.js examples. Everything else is procedural.</div></div>
 <div id="handbook"><div class="in"><button class="x" id="hbClose">CLOSE</button><h1>Handbook</h1><h2>Getting started</h2>
-<p>You play as <strong>Frida Ortega</strong> and <strong>Rafa Quintero</strong> in Solana City, in the state of Palmira. A first launch starts the <strong>Low Tide</strong> tutorial, which teaches you every control step by step. You can skip it from the pause menu (Esc → Skip tutorial). Yellow letters on the map are story jobs. <strong>R</strong> jobs belong to Rafa, <strong>F</strong> jobs to Frida, and the rest are open to either.</p>
+<p>You play as <strong>Frida Ortega</strong> and <strong>Rafa Quintero</strong> in Solana City, in the state of Palmira. A first launch starts the <strong>Prologue</strong> tutorial, which teaches you every control step by step. You can skip it from the pause menu (Esc → Skip tutorial). Yellow letters on the map are story jobs. <strong>R</strong> jobs belong to Rafa, <strong>F</strong> jobs to Frida, and the rest are open to either.</p>
 <h2>Controls</h2>
 <table>
 <thead>
@@ -218,7 +218,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </tr>
 <tr>
 <td>E</td>
-<td>Interact (shops, robberies, safehouses, missions). In a car, it's the horn. In the lockpick, it smashes the window</td>
+<td>Interact (shops, robberies, safehouses, missions). Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window</td>
+</tr>
+<tr>
+<td>G</td>
+<td>Talk to the person in front of you. While talking, 1 to 5 pick a reply</td>
 </tr>
 <tr>
 <td>Left mouse</td>
@@ -234,7 +238,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </tr>
 <tr>
 <td>1 / 2 / 3</td>
-<td>Fists, pistol, SMG</td>
+<td>Fists, pistol, SMG (reply keys while you're talking to someone)</td>
 </tr>
 <tr>
 <td>V (hold)</td>
@@ -250,11 +254,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </tr>
 <tr>
 <td>T</td>
-<td>Throw a ball for a nearby dog or cat (fetch)</td>
+<td>Throw a ball for a dog or toss a toy for a cat</td>
 </tr>
 <tr>
 <td>Y</td>
-<td>Adopt a pet once it trusts you, send a pet home, or take a home pet along</td>
+<td>Adopt a pet once it trusts you (two or more hearts), leave a pet at home, or take a home pet along</td>
 </tr>
 <tr>
 <td>K</td>
@@ -435,11 +439,44 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <li><strong>Graphics card banner:</strong> if a yellow banner says the browser is drawing without your graphics card, turn on hardware acceleration in the browser settings, restart it, and set the browser to High performance in Windows Settings → Display → Graphics.</li>
 </ul>
 <h2>Pets</h2>
-<p>Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds.
-- <strong>Pet (E)</strong> when you're close. Every pat builds <strong>bond</strong>, shown as hearts.
-- <strong>Fetch (T)</strong> throws a ball. Dogs bring it back. Cats sometimes can't be bothered.
-- <strong>Adopt (Y)</strong> a stray once its bond reaches 15. It follows you on foot and hops into your car.
-- At a safehouse, <strong>Y</strong> leaves your pet at home, and <strong>Y</strong> again takes it along. Adopted pets are saved.</p>
+<p>Stray cats and dogs live on the streets and beaches, and locals walk leashed dogs. There are eight dog breeds and five cat breeds. Cats sit and watch you when you walk up slowly, so they're easy to reach.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Key</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pet</td>
+<td><strong>E</strong></td>
+<td>Your character bends down and strokes them. Cats purr, dogs wag. Each pat adds bond, shown as hearts</td>
+</tr>
+<tr>
+<td>Belly rub</td>
+<td><strong>E</strong> again while petting</td>
+<td>Once they like you (one heart, about 20% bond) they roll onto their back, paws up, and wriggle for a belly rub. Big bond boost</td>
+</tr>
+<tr>
+<td>Adopt</td>
+<td><strong>Y</strong></td>
+<td>Needs about two hearts (15% bond). They roll over happily and become yours</td>
+</tr>
+<tr>
+<td>Fetch</td>
+<td><strong>T</strong></td>
+<td>Throws a ball. Dogs bring it back for extra bond. Cats pounce on it, sometimes</td>
+</tr>
+<tr>
+<td>Leave at home</td>
+<td><strong>Y</strong> at your safehouse</td>
+<td>Your pet waits there. <strong>Y</strong> again takes it along</td>
+</tr>
+</tbody>
+</table>
+<p>Adopted pets follow you on foot, ride along in your car (hidden while you drive), and are saved. Your own pet will roll over any time you pet them twice. Leashed dogs belong to someone: you can pet them, but not adopt them. Gunfire scares animals away for a few seconds.</p>
 <h2>Things to do</h2>
 <table>
 <thead>
@@ -528,6 +565,14 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <tr>
 <td>Jobs</td>
 <td>Story missions, their status and waypoints.</td>
+</tr>
+<tr>
+<td>Contacts</td>
+<td>Friends you've made. Tap one, or your partner, to call them for backup.</td>
+</tr>
+<tr>
+<td>Story</td>
+<td>Every main story mission by chapter, with the next one marked. Tap an open one for a waypoint.</td>
 </tr>
 <tr>
 <td>Radio</td>

@@ -277,6 +277,26 @@ await scenario('social', async () => {
   return r.err ? { fail: r.err } : { info: r.info };
 });
 
+// ---------------------------------------------------------------- pets: pet, roll over, adopt
+await scenario('pets', async () => {
+  const r = await ev(async () => {
+    const A = G.animals, wait = ms => new Promise(r => setTimeout(r, ms)); const until = async (f, ms = 8000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 90000) { if (f()) return true; await wait(50); } return false; } finally { G.noRender = false; } };
+    if (G.inCar()) G.exitCar(true); const pc = G.playerChar(); G.wanted.level = 0;
+    let cat = A.list.find(a => a.kind === 'cat' && !a.adopted && !a.leash) || A.spawnStray(pc.pos); if (!cat) return { err: 'no stray to pet' };
+    const kind = cat.kind; cat.bond = 0; cat.mode = 'wander'; cat.pos.set(pc.pos.x + 1.2, 0, pc.pos.z);
+    G.keysOnce.add('KeyE'); if (!await until(() => cat.mode === 'pet')) return { err: 'E did not start petting' };
+    if (!await until(() => G.petPose && G.petPose.lean > 0.5, 3000)) return { err: 'no petting pose on the player' };
+    G.keysOnce.add('KeyY'); await until(() => false, 300); if (cat.adopted) return { err: 'adopted with no trust' };
+    for (let k = 0; k < 3; k++) { cat.mode = 'wander'; cat.pos.set(pc.pos.x + 1.2, 0, pc.pos.z); G.keysOnce.add('KeyE'); await until(() => cat.mode === 'pet', 2000); }
+    G.keysOnce.add('KeyE'); if (!await until(() => cat.mode === 'belly' && cat.roll > 0.6, 4000)) return { err: 'no roll over (mode ' + cat.mode + ', bond ' + cat.bond + ')' };
+    G.keysOnce.add('KeyY'); if (!await until(() => cat.adopted)) return { err: 'Y did not adopt at bond ' + cat.bond };
+    if (!(G.save.pets || []).some(p => p.name === cat.name)) return { err: 'adopted pet not saved' };
+    await until(() => cat.mode === 'follow', 8000); if (cat.mode !== 'follow') return { err: 'adopted pet not following (' + cat.mode + ')' };
+    return { info: `${cat.name} the ${kind}: petted, rolled over, adopted, following` };
+  });
+  return r.err ? { fail: r.err } : { info: r.info };
+});
+
 // ---------------------------------------------------------------- relaxed difficulty and the main story finale
 await scenario('chapter-3', async () => {
   const r = await ev(async () => {

@@ -102,6 +102,12 @@ const CLIPS = [
     late: () => { G.hours = 19.9; const lt = CAP.lt, pc = G.playerChar(); const P = pc.pos; G.social.companions.forEach((c, k) => { c.ch.pos.set(P.x + (k ? -2.2 : 2.2), 0, P.z - 0.8); c.ch.root.visible = true; });
       lt.guards.forEach((g, k) => { g.alert = true; g.ch.pos.set(P.x - 14 + (k % 5) * 7 + Math.random() * 2, 0, P.z + 20 + Math.floor(k / 5) * 6); }); lt.jamT = 0; lt.jamOver = true;
       CAP.path([P.x - 10, 2.4, P.z - 7], [P.x + 9, 2.8, P.z - 6], [P.x, 1.3, P.z + 9], [P.x + 1, 1.3, P.z + 12]); } },
+  { name: 'pet_cat', frames: 300, still: 210, hours: 17.2, setup: () => {
+      const pc = G.playerChar(); pc.pos.set(-150, 0, 72); G.setWeapon('fists'); pc.root.visible = true;
+      const A = G.animals; let cat = A.list.find(x => x.kind === 'cat' && !x.adopted); if (!cat) { cat = A.spawnStray(pc.pos); } if (cat.kind !== 'cat') { const C = cat.constructor; cat.remove(); A.list.splice(A.list.indexOf(cat), 1); cat = new C(G.scene, 'cat'); A.list.push(cat); }
+      cat.pos.set(pc.pos.x + 1.1, 0, pc.pos.z + 0.2); cat.mode = 'wander'; cat.bond = 5; cat.yaw = -Math.PI / 2; CAP.cat = cat; pc.yaw = Math.PI / 2;
+      CAP.twoShot(() => pc.pos, () => CAP.cat.pos, 1, 3.4, 1.5); },
+    at: { 20: () => G.keysOnce.add('KeyE'), 75: () => G.keysOnce.add('KeyE'), 130: () => G.keysOnce.add('KeyE'), 150: () => G.keysOnce.add('KeyE'), 260: () => G.keysOnce.add('KeyY') } },
   { name: 'finale_diner', frames: 330, still: 230, pre: () => { const M = G.missions; if (M.active) { M.active.cleanup?.(); M.active = null; } M.done.add('lowtide'); for (const c of [...G.social.companions]) G.social.dismiss(c); G.wanted.level = 0; }, setup: () => {
       CAP.clean(true); const M = G.missions; const d = M.defs.find(x => x.id === 'homecoming'); const u = d.unit; const pc = G.playerChar(); pc.pos.set(u.door.x + u.face.nx * 2, 0, u.door.z + u.face.nz * 2); window.__cine = true; M.start(d); CAP.hc = M.active; },
     warm: 120, late: () => { const u = CAP.hc.u, pc = G.playerChar(); pc.pos.set(u.I.service.x - u.I.inward.x * 2.6, 0, u.I.service.z - u.I.inward.z * 2.6); } },

@@ -224,6 +224,7 @@ export class Character {
     else if (this._lod === 1) { this._lodDt = (this._lodDt || 0) + dt; if ((this._lodTick = (this._lodTick || 0) + 1) % 2 === 0) { this.mixer.update(this._lodDt); this._lodDt = 0; } }
     else { this.mixer.update(dt + (this._lodDt || 0)); this._lodDt = 0; }
     this.root.rotation.y = this.yaw;
+    if (this.lean > 0.01) { for (const [n, k] of [['Spine', 0.45], ['Spine1', 0.4], ['Spine2', 0.3], ['Neck', 0.25]]) { const b = this.bones[n]; if (b) b.rotateX(this.lean * k); } } // bend down (petting)
     if (this.aimDir) this.applyAim(this.aimDir);
   }
   // point right arm chain along world direction
