@@ -256,7 +256,7 @@ await scenario('social', async () => {
     const o0 = P.opinion; for (let k = 0; k < 6 && P.opinion <= o0; k++) { if (!S.talk) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 3000); } G.keysOnce.add('Digit1'); await until(() => P.opinion > o0, 2000); }
     const weapon0 = G.weapon; if (P.trait !== 'grumpy' && P.opinion <= o0) return { err: 'chatting did not change opinion (' + P.trait + ')' };
     if (G.weapon !== weapon0) return { err: 'reply keys switched weapons' };
-    P.opinion = 80; G.keysOnce.add('Digit4'); await wait(700);
+    P.opinion = 80; for (let k = 0; k < 5 && !S.contacts.some(c => c.id === P.id); k++) { if (!S.talk) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 3000); } G.keysOnce.add('Digit4'); await until(() => S.contacts.some(c => c.id === P.id), 2000); }
     if (!S.contacts.some(c => c.id === P.id)) return { err: 'number not added at opinion 80' };
     G.keysOnce.add('KeyG'); await until(() => !S.talk);
     const c = S.contacts.find(c => c.id === P.id); S.call(c); if (!S.companions.length) return { err: 'contact did not come' };
