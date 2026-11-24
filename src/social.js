@@ -165,7 +165,8 @@ export class Social {
     const G = this.G; if (this.companions.length >= 2) { G.hud.note('You already have two people with you.'); return; }
     if (this.companions.some(c => c.contact?.id === contact.id)) { G.hud.note(`${contact.name} is already with you.`); return; }
     if ((contact.opinion || 0) < 60) { G.hud.note(`${contact.name} doesn't pick up.`); return; }
-    const p = G.playerPos(), a = Math.random() * 6.28; const ch = G.spawnFriend(contact.kind || 'male', contact.tint || 0xffffff, p.x + Math.cos(a) * 26, p.z + Math.sin(a) * 26);
+    const p = G.playerPos(); let sx = p.x + 3, sz = p.z + 3; for (let k = 0; k < 12; k++) { const a = Math.random() * 6.28, r = 18 + Math.random() * 8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (G.world.col.los(p.x, p.z, x, z)) { sx = x; sz = z; break; } }
+    const ch = G.spawnFriend(contact.kind || 'male', contact.tint || 0xffffff, sx, sz);
     ch.persona = { id: contact.id, name: contact.name, trait: contact.trait, job: 'friend', mood: 0.5, opinion: contact.opinion, met: true };
     try { ch.attachWeapon('pistol'); } catch (e) { } ch.health = 160;
     const c = { ch, contact, shootT: 1, arrived: false, name: contact.name.split(' ')[0] }; this.companions.push(c);
@@ -212,7 +213,8 @@ export class Social {
     const side = { x: -Math.cos(pc.yaw), z: Math.sin(pc.yaw) }, back = { x: -Math.sin(pc.yaw), z: -Math.cos(pc.yaw) }, k = this.companions.indexOf(c) ? -1 : 1;
     const want = { x: pc.pos.x + back.x * 1.8 + side.x * 1.2 * k, z: pc.pos.z + back.z * 1.8 + side.z * 1.2 * k };
     const dx = want.x - ch.pos.x, dz = want.z - ch.pos.z, d = Math.hypot(dx, dz);
-    if (d > 45) { ch.pos.set(want.x, 0, want.z); }
+    c.stuckT = d > 10 && !G.world.col.los(ch.pos.x, ch.pos.z, pc.pos.x, pc.pos.z) ? (c.stuckT || 0) + dt : 0; // blocked by a building: catch up out of sight
+    if (d > 45 || c.stuckT > 3) { ch.pos.set(want.x, 0, want.z); c.stuckT = 0; }
     if (d > 0.4) { const sp = d > 6 ? 5.2 : d > 2 ? 2.6 : 1.3; const s = Math.min(d, sp * dt); ch.pos.x += dx / d * s; ch.pos.z += dz / d * s; ch.yaw = Math.atan2(dx, dz); ch.animate(dt, sp); G.world.col.circle(ch.pos, ch.r); if (!c.arrived && d < 3) { c.arrived = true; G.voices?.say(ch, pick(SAY.arrive)); } }
     else { ch.yaw = lerpYaw(ch.yaw, pc.yaw, dt * 3); ch.animate(dt, 0); }
     ch.root.position.copy(ch.pos); ch.root.rotation.y = ch.yaw;
