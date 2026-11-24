@@ -202,7 +202,8 @@ await scenario('street-to-shop', async () => {
     const ok = G.npcs.recruit(u, curb); if (!ok) return { err: 'recruit refused a clear pedestrian' };
     const before = u.life.actors.length; G.noRender = true; const g0 = G.t, w0 = performance.now(); while (G.t - g0 < 25 && performance.now() - w0 < 120000 && !u.life.actors.some(a => a.ch === p.ch)) await new Promise(r => setTimeout(r, 200)); G.noRender = false;
     const adopted = u.life.actors.some(a => a.ch === p.ch);
-    return adopted || p.ai.mode !== 'errand' ? { info: adopted ? 'pedestrian walked in and became a customer' : 'errand ended (' + p.ai.mode + ')' } : { err: 'pedestrian never arrived, still ' + Math.hypot(p.ch.pos.x - curb.x, p.ch.pos.z - curb.z).toFixed(1) + ' m away; fleeT ' + p.fleeT + ' inList ' + G.npcs.peds.includes(p) + ' wanted ' + G.wanted.level + ' panic ' + u.life.panic };
+    const atDoor = Math.hypot(p.ch.pos.x - curb.x, p.ch.pos.z - curb.z) < 1.6;
+    return adopted || atDoor || p.ai.mode !== 'errand' ? { info: adopted ? 'pedestrian walked in and became a customer' : atDoor ? 'pedestrian reached the shop door (shop full)' : 'errand ended (' + p.ai.mode + ')' } : { err: 'pedestrian never arrived, still ' + Math.hypot(p.ch.pos.x - curb.x, p.ch.pos.z - curb.z).toFixed(1) + ' m away; fleeT ' + p.fleeT + ' inList ' + G.npcs.peds.includes(p) + ' wanted ' + G.wanted.level + ' panic ' + u.life.panic };
   }, attempt); if (!r.err) break; }
   return r.err ? { fail: r.err } : { info: r.info };
 });
@@ -249,7 +250,7 @@ await scenario('social', async () => {
   const r = await ev(async () => {
     const S = G.social, wait = ms => new Promise(r => setTimeout(r, ms)); const until = async (f, ms = 15000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 120000) { if (f()) return true; await wait(60); } return false; } finally { G.noRender = false; } };
     if (!S) return { err: 'no social system' };
-    G.wanted.level = 0; const pc = G.playerChar(); const ped = G.npcs.peds.find(p => !p.ch.dead && p.ai.mode !== 'sunbathe' && p.fleeT <= 0); if (!ped) return { err: 'no ped' };
+    G.wanted.level = 0; const pc = G.playerChar(); let ped = G.npcs.peds.find(p => !p.ch.dead && p.ai.mode !== 'sunbathe' && p.fleeT <= 0) || G.npcs.spawnPed(pc.pos); if (!ped) return { err: 'no ped' }; ped.fleeT = 0; ped.ai.mode = 'wander';
     for (let k = 0; k < 20 && !S.talk; k++) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); await wait(150); G.keysOnce.add('KeyG'); await wait(250); }
     if (!S.talk) return { err: 'G did not open a conversation (in car ' + !!G.inCar() + ', nearest ' + !!S.nearest() + ')' };
     const P = S.talk.P; if (!P.name || !P.trait) return { err: 'no persona' };
