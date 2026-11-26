@@ -6,6 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { clamp, lerp, rand, pick, wrapAngle, roadCoord, districtName, BEACH_X, SEA_X, SWAMP_X, LANE } from './config.js';
 import { buildWorld } from './world.js';
 import { buildProps } from './props.js';
@@ -32,6 +33,7 @@ import { HUD } from './hud.js';
 import { Missions, Feed, makeMarker } from './missions.js';
 import { Audio } from './audio.js';
 import { Social, TRAIT_LABEL } from './social.js';
+import { Empire } from './empire.js';
 import { StoryTracker, MAIN_STORY, CHAPTERS } from './chapter3.js';
 
 const $ = id => document.getElementById(id);
@@ -57,7 +59,7 @@ const grade = new ShaderPass({
     float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){
       vec2 c = vUv-0.5; float r2 = dot(c,c);
-      vec2 off = c*r2*0.012*(1.+uSlow*2.);
+      vec2 off = c*r2*0.006*(1.+uSlow*2.);
       vec3 col = vec3(texture2D(tDiffuse,vUv+off).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv-off).b);
       // high-speed radial blur toward the vanishing point (strongest at the frame edges)
       if (uSpeed > 0.001) {
@@ -72,11 +74,12 @@ const grade = new ShaderPass({
       col *= mix(vec3(1.), vec3(0.85,0.92,1.08), uSlow);
       col = mix(col, vec3(l)*vec3(1.05,0.95,0.95), uWasted*0.6);
       col *= 1. - r2*(0.55+uSlow*0.8+uWasted*0.6);
-      col += (hash(vUv*1000.+uTime)-0.5)*0.028;
+      col += (hash(vUv*1000.+uTime)-0.5)*0.012;
       gl_FragColor = vec4(col,1.);
     }`
 });
 composer.addPass(grade);
+const smaa = new SMAAPass(innerWidth, innerHeight); composer.addPass(smaa); // edge anti-aliasing: no more jagged rooflines and poles
 
 const QUALITY = {
   ultra: { pr: Math.min(devicePixelRatio, 1.5), shadow: 2048, traffic: 30, peds: 34, bloom: true, gtao: true },
@@ -84,9 +87,12 @@ const QUALITY = {
   low: { pr: Math.min(devicePixelRatio, 1) * 0.75, shadow: 1024, traffic: 16, peds: 14, bloom: false },
 };
 let qName = save.quality || 'high';
+let _dynT = 0, _dynN = 0, _dynDone = false; // one-time resolution calibration state
 // Detect software WebGL (GPU acceleration off): drop to the lightest settings and tell the player how to fix it
 const SOFT_GPU = (() => { try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); const r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; return /swiftshader|basic render|llvmpipe|software/i.test(r) ? r : null; } catch (e) { return null; } })();
 if (SOFT_GPU) { QUALITY.low.pr = 0.55; if (!save.quality) qName = 'low'; }
+// a real gaming GPU (RTX / Radeon RX / Arc) starts on ULTRA: ambient occlusion and the sharper image; the one-time frame-rate check scales it back if needed
+if (!SOFT_GPU && !save.quality) { try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; if (/RTX|GTX 1[06-9]|Radeon RX|Arc A/i.test(r)) qName = 'ultra'; } catch (err) { /* keep high */ } }
 function softGpuBanner() {
   if (!SOFT_GPU || document.getElementById('gpuwarn')) return;
   const d = document.createElement('div'); d.id = 'gpuwarn';
@@ -97,7 +103,7 @@ function softGpuBanner() {
 function applyQuality() {
   const q = QUALITY[qName]; G.quality = q;
   renderer.setPixelRatio(q.pr); composer.setPixelRatio(q.pr); resize();
-  bloom.enabled = q.bloom; gtao.enabled = !!q.gtao; $('gfx').textContent = 'GRAPHICS: ' + qName.toUpperCase();
+  bloom.enabled = q.bloom; gtao.enabled = !!q.gtao; smaa.enabled = qName !== 'low' && !SOFT_GPU; G.dynScale = 1; _dynDone = false; $('gfx').textContent = 'GRAPHICS: ' + qName.toUpperCase();
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize);
@@ -189,7 +195,7 @@ function init() {
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
   G.voices = new Voices(G);
   G.interiors = new Interiors(G);
-  G.social = new Social(G); G.story = new StoryTracker(G);
+  G.social = new Social(G); G.story = new StoryTracker(G); G.empire = new Empire(G);
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
@@ -263,7 +269,7 @@ $('mapc').addEventListener('mouseup', e => { if (mapDrag && !mapDrag.moved) { co
 
 // ---------------- phone ----------------
 let phoneOpen = false, phoneView = null;
-const APPS = [['Glimpse', '#ff4f8b', 'G'], ['Scanr', '#2ad4c4', 'S'], ['BuxBank', '#3ecf6a', '$'], ['Profile', '#9b4dff', 'P'], ['Jobs', '#ffc145', 'J'], ['Radio', '#ff9a3c', '♪'], ['Contacts', '#5ab0ff', '☎'], ['Story', '#e8c07a', '★']];
+const APPS = [['Glimpse', '#ff4f8b', 'G'], ['Scanr', '#2ad4c4', 'S'], ['BuxBank', '#3ecf6a', '$'], ['Profile', '#9b4dff', 'P'], ['Jobs', '#ffc145', 'J'], ['Radio', '#ff9a3c', '♪'], ['Contacts', '#5ab0ff', '☎'], ['Story', '#e8c07a', '★'], ['Empire', '#3ecf6a', '$']];
 $('apps').innerHTML = APPS.map((a, i) => `<div class="app" data-i="${i}"><i style="background:${a[1]}">${a[2]}</i>${a[0]}</div>`).join('');
 $('apps').onclick = e => { const a = e.target.closest('.app'); if (a) openApp(+a.dataset.i); };
 function togglePhone(on) { phoneOpen = on; $('phone').style.display = on ? 'block' : 'none'; if (on) { unlockPointer(); phoneView = null; $('phView').style.display = 'none'; G.audio.click(); } else lockPointer(); }
@@ -298,9 +304,12 @@ function openApp(i) {
   } else if (i === 7) {
     const M = G.missions, nx = G.story.next(), pr = G.story.progress();
     v.innerHTML = back + `<h3>Story</h3><div class="row"><span>Main story</span><b>${pr.n}/${pr.of} · ${pr.pct}%</b></div>`
-      + [1, 2, 3].map(ch => `<div style="margin-top:10px;color:#ffc145;font-size:12px;letter-spacing:2px">CHAPTER ${ch} · ${CHAPTERS[ch].toUpperCase()}</div>` + MAIN_STORY.filter(s => s.ch === ch).map(s => { const done = M.done.has(s.id), d = M.defs.find(x => x.id === s.id), ready = d && M.available(d); return `<div class="post" data-id="${s.id}" style="padding:6px 10px">${done ? '<span style="color:#3ecf6a">✓</span>' : ready ? '<span style="color:#ffc145">●</span>' : '<span style="opacity:.4">○</span>'} ${s.title}${nx && nx.id === s.id ? ' <span style="color:#ffc145">← next</span>' : ''}</div>`; }).join('')).join('')
+      + [1, 2, 3, 4].map(ch => `<div style="margin-top:10px;color:#ffc145;font-size:12px;letter-spacing:2px">CHAPTER ${ch} · ${CHAPTERS[ch].toUpperCase()}</div>` + MAIN_STORY.filter(s => s.ch === ch).map(s => { const done = M.done.has(s.id), d = M.defs.find(x => x.id === s.id), ready = d && M.available(d); return `<div class="post" data-id="${s.id}" style="padding:6px 10px">${done ? '<span style="color:#3ecf6a">✓</span>' : ready ? '<span style="color:#ffc145">●</span>' : '<span style="opacity:.4">○</span>'} ${s.title}${nx && nx.id === s.id ? ' <span style="color:#ffc145">← next</span>' : ''}</div>`; }).join('')).join('')
       + '<p style="opacity:.7;font-size:12px">Tap an open mission to set a waypoint. Side jobs (Jobs app) and friends make the story easier.</p>';
     v.querySelectorAll('.post').forEach(el => el.onclick = () => { const d = M.defs.find(x => x.id === el.dataset.id); if (d && M.available(d)) { G.waypoint = { ...d.start }; G.hud.note('Waypoint set: ' + d.title); togglePhone(false); } });
+  } else if (i === 8) {
+    v.innerHTML = back + G.empire.appHTML();
+    v.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => { G.empire.appAction(b.dataset.act, b.dataset.id); if (b.dataset.act === 'run') togglePhone(false); else openApp(8); });
   }
   $('phBack').onclick = () => { $('phView').style.display = 'none'; phoneView = null; };
 }
@@ -392,15 +401,22 @@ function updateOnFoot(dt, rdt) {
   if (lock) { lockpickUpdate(rdt); ch.animate(dt, 0); return; }
   mx = f.x * fw + r.x * st; mz = f.z * fw + r.z * st; const ml = Math.hypot(mx, mz);
   let speed = 0;
+  const backing = fw < 0 && !ch.swimming && !aiming; // S steps backwards facing forward, like a person would
   if (ml > 0.01) { mx /= ml; mz /= ml; speed = aiming ? 1.8 : (K.has('ShiftLeft') || K.has('ShiftRight')) && G.life.canSprint() ? 6.6 * (1 + (G.stats?.strength || 0) / 900) * (1 + G.life.body().muscle * 0.1 - G.life.body().weight * 0.12) : 4.2 * (1 - G.life.body().weight * 0.08); }
+  if (backing) speed = Math.min(speed, 2.6);
   const comp = 1 / Math.max(G.slowmo, 0.45);
   const depth = onDeck(ch.pos.x, ch.pos.z) ? -1 : waterDepth(ch.pos.x, ch.pos.z);
   ch.swimming = depth > 1.15;
   if (ch.swimming) speed = ml > 0.01 ? (K.has('ShiftLeft') || K.has('ShiftRight') ? 3.6 : 2.3) : 0;
-  ch.pos.x += mx * speed * dt * comp; ch.pos.z += mz * speed * dt * comp;
+  // smooth acceleration and braking instead of instant start/stop
+  ch._pv = ch._pv || { x: 0, z: 0 }; const accK = 1 - Math.exp(-(ml > 0.01 ? (ch.swimming ? 4 : 10) : 13) * dt);
+  ch._pv.x += (mx * speed - ch._pv.x) * accK; ch._pv.z += (mz * speed - ch._pv.z) * accK;
+  ch.pos.x += ch._pv.x * dt * comp; ch.pos.z += ch._pv.z * dt * comp;
+  const moveSpeed = Math.hypot(ch._pv.x, ch._pv.z); ch._moving = moveSpeed > 0.6;
   ch.root.rotation.x = lerp(ch.root.rotation.x, ch.swimming && speed > 0 ? 1.25 : 0, 1 - Math.exp(-6 * rdt));
   if (aiming || (G.mouse.l && G.weapon !== 'fists')) ch.yaw = lerpAngle(ch.yaw, G.camYaw, 1 - Math.exp(-20 * rdt));
-  else if (ml > 0.01) ch.yaw = lerpAngle(ch.yaw, Math.atan2(mx, mz), 1 - Math.exp(-12 * rdt));
+  else if (ml > 0.01) ch.yaw = lerpAngle(ch.yaw, backing ? Math.atan2(-mx, -mz) : Math.atan2(mx, mz), 1 - Math.exp(-12 * rdt));
+  ch.backpedal = backing && ml > 0.01;
   // jump & gravity
   const floor = ch.swimming ? WATER_Y - 1.32 : (onDeck(ch.pos.x, ch.pos.z) ? 0 : Math.min(0, heightAt(ch.pos.x, ch.pos.z)));
   if (K.has('Space') && ch.onGround && !ch.swimming) { ch.vy = 5.2; ch.onGround = false; }
@@ -417,7 +433,7 @@ function updateOnFoot(dt, rdt) {
   ch.aimDir = aiming || (shootCD > WEAPONS[G.weapon].rate * 0.3 && G.weapon !== 'fists') ? G.camFwd.clone() : (G.punchT > 0 ? new THREE.Vector3(Math.sin(ch.yaw), 0, Math.cos(ch.yaw)) : null);
   G.punchT = (G.punchT || 0) - rdt;
   if (G.petPose && !ch.aimDir && ml <= 0.01) { ch.aimDir = G.petPose.dir; ch.lean = G.petPose.lean; } else ch.lean = 0;
-  ch.animate(dt, speed * (ml > 0.01 ? 1 : 0));
+  ch.animate(dt, moveSpeed > 0.15 ? moveSpeed : 0);
   // regen
   if (ch.health < (G._hpPrev ?? 100) - 0.01) G._hurtT = G.t;
   if (ch.health > 0 && ch.health < 100) ch.health = Math.min(100, ch.health + dt * (G.t - (G._hurtT || -99) > 5 ? 6 : 1.2));
@@ -692,14 +708,26 @@ function updateCamera(rdt) {
     dist = aiming ? 1.7 : 3.7; right = aiming ? 0.6 : 0.4; fov = aiming ? 48 : 62;
     if (G.interiors?.inside) { dist = Math.min(dist, 2.5); fov = aiming ? 50 : 70; }
   }
+  // follow cam: while you walk and leave the mouse alone, the camera swings in behind you (faster when squeezed by a wall)
+  if (!v && ch && ch._moving && G.t - lastMouseT > 0.8 && !(G.mouse.r && G.weapon !== 'fists')) {
+    let dy = ch.yaw - G.camYaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+    if (Math.abs(dy) < (G._camJam ? 2.4 : 1.15)) G.camYaw += dy * (1 - Math.exp(-((G._camJam ? 3.2 : 1.3) * rdt))); // mostly-forward walking only, so strafing doesn't circle
+  }
   G._camDist = lerp(G._camDist || dist, dist, 1 - Math.exp(-8 * rdt));
   const cp = Math.cos(G.camPitch), f = new THREE.Vector3(Math.sin(G.camYaw) * cp, -Math.sin(G.camPitch), Math.cos(G.camYaw) * cp);
   const r = new THREE.Vector3(-Math.cos(G.camYaw), 0, Math.sin(G.camYaw));
   G._camRight = lerp(G._camRight || right, right, 1 - Math.exp(-8 * rdt));
   const base = camTarget.clone().addScaledVector(r, G._camRight);
   let d = G._camDist; const back = f.clone().negate();
-  const hit = G.world.col.ray(base, back, d + 0.3); if (hit < d + 0.3) d = Math.max(0.6, hit - 0.35);
-  camWant.copy(base).addScaledVector(back, d); camWant.y = Math.max(camWant.y, 0.35);
+  // collision with a little thickness (three rays), eased so the camera never pops: pulls in fast, drifts back out slowly
+  let hit = G.world.col.ray(base, back, d + 0.4); const side = r.clone().multiplyScalar(0.28);
+  hit = Math.min(hit, G.world.col.ray(base.clone().add(side), back, d + 0.4), G.world.col.ray(base.clone().sub(side), back, d + 0.4));
+  const want = hit < d + 0.4 ? Math.max(0.55, hit - 0.4) : d;
+  G._camHitD = G._camHitD == null ? want : want < G._camHitD ? lerp(G._camHitD, want, 1 - Math.exp(-30 * rdt)) : lerp(G._camHitD, want, 1 - Math.exp(-3.5 * rdt));
+  d = Math.min(d, G._camHitD); G._camJam = !v && d < 1.7;
+  camWant.copy(base).addScaledVector(back, d);
+  if (!v) { const lift = clamp((2.1 - d) / 2.1, 0, 1); camWant.y += lift * 1.15; camWant.addScaledVector(r, -G._camRight * lift); } // squeezed: rise over the shoulder instead of sitting inside her head
+  camWant.y = Math.max(camWant.y, 0.35);
   G.interiors?.clampCam(camWant);
   camera.position.copy(camWant);
   // shake
@@ -757,6 +785,7 @@ function loop(now) {
   G.weather.update(dt, camera.position, G.audio); shared.uFlash.value = G.weather.flash;
   const inCine = G.director.update(rdt);
   const sHelp = (!inCine && !deadKind && !sw && G.social) ? G.social.update(dt) : null;
+  const eHelp = (!inCine && !deadKind && !sw && G.empire) ? G.empire.update(dt) : null;
   G.story?.update(rdt);
   const photo = !!G.activities.photo;
   if (G.keysOnce.has('KeyK') && !inCine && !deadKind && !sw) G.activities.togglePhoto();
@@ -789,7 +818,7 @@ function loop(now) {
     const iHelp = G.interiors ? G.interiors.update(dt) : null;
     if (!inCine) G.life.update(dt); const lHelp = inCine ? null : (G.life2.update(dt) || G.life.help);
     const mHelp = inCine ? null : G.missions.update(dt); // always tick the active mission, whatever else is prompting
-    help = inCine ? null : (lHelp || mHelp || qHelp || aHelp || actHelp || interactions(dt) || iHelp || sHelp);
+    help = inCine ? null : (lHelp || mHelp || qHelp || aHelp || actHelp || interactions(dt) || iHelp || eHelp || sHelp);
     if (!help && !G.inCar() && !lock) { const v = nearestVehicle(G.playerChar().pos, 4.6); if (v) help = v.mode === 'ai' || (v.driver && v.mode !== 'player') ? `Press <b>F</b> to carjack the ${v.m.name}.` : v.locked && v.mode === 'parked' && v.role !== 'free' && v.role !== 'player' ? `Press <b>F</b> to break into the ${v.m.name}.` : `Press <b>F</b> to drive the ${v.m.name}.`; }
     G.feed.update(dt);
   }
@@ -853,6 +882,16 @@ function render(rdt) {
   bloom.strength = 0.4 + G.night * 0.35 + G.dusk * 0.15; bloom.threshold = 3.0 - G.night * 1.9 - G.dusk * 0.6;
   renderer.toneMappingExposure = 0.72 + G.night * 0.4 + G.dusk * 0.14;
   composer.render(rdt);
+  dynamicResolution(rdt);
+}
+// pick a render resolution once, a few seconds into play, from the measured frame rate (switching it live would flash the screen)
+function dynamicResolution(rdt) {
+  if (!G.quality || G.noRender || G.state !== 'play') return;
+  _dynT += rdt; _dynN++; if (_dynT >= 1) { G.fps = Math.round(_dynN / _dynT); if (!_dynDone && G.t > 6) calibrate(G.fps); _dynT = 0; _dynN = 0; }
+}
+function calibrate(fps) {
+  _dynDone = true; if (fps >= 50) return;
+  const sc = fps < 30 ? 0.72 : fps < 40 ? 0.8 : 0.9; G.dynScale = sc; const pr = G.quality.pr * sc; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); resize();
 }
 function setMask(ch, on) {
   if (ch.maskMesh) { ch.maskMesh.parent?.remove(ch.maskMesh); ch.maskMesh = null; }

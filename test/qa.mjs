@@ -70,12 +70,13 @@ await scenario('boot', async () => {
 await scenario('controls-direction', async () => {
   const out = {};
   for (const [key, axis] of [['KeyW', 'fwd'], ['KeyS', 'back'], ['KeyD', 'right'], ['KeyA', 'left']]) {
-    const s = await ev(() => { const c = G.cam || window.__camera; const p = G.playerPos(); return { x: p.x, z: p.z }; });
+    const s = await ev(() => { const p = G.playerPos(), f = new p.constructor(); G._camObj.getWorldDirection(f); f.y = 0; f.normalize(); return { x: p.x, z: p.z, fx: f.x, fz: f.z }; });
     await page.keyboard.down(key); await fast(700); await page.keyboard.up(key); await fast(200);
     out[axis] = await ev((s) => {
       const p = G.playerPos(), dx = p.x - s.x, dz = p.z - s.z, L = Math.hypot(dx, dz) || 1;
-      const cam = G._camObj; const f = new p.constructor(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = { x: -f.z, z: f.x };
-      return { moved: +L.toFixed(2), fwd: +((dx * f.x + dz * f.z) / L).toFixed(2), right: +((dx * r.x + dz * r.z) / L).toFixed(2), inside: G.interiors?.inside?.name || null, camToPlayer: +Math.hypot(cam.position.x - p.x, cam.position.z - p.z).toFixed(2) };
+      const cam = G._camObj; const f = { x: s.fx, z: s.fz }; const r = { x: -f.z, z: f.x }; // the view you had when you pressed the key
+      const ch = G.playerChar(); const facesAway = +(Math.sin(ch.yaw) * f.x + Math.cos(ch.yaw) * f.z).toFixed(2);
+      return { facesAway, moved: +L.toFixed(2), fwd: +((dx * f.x + dz * f.z) / L).toFixed(2), right: +((dx * r.x + dz * r.z) / L).toFixed(2), inside: G.interiors?.inside?.name || null, camToPlayer: +Math.hypot(cam.position.x - p.x, cam.position.z - p.z).toFixed(2) };
     }, s);
   }
   // even if the camera ends up in front of the player looking back at them, W must go into the screen
@@ -85,6 +86,7 @@ await scenario('controls-direction', async () => {
   out.flipped = await ev((s) => { const p = G.playerPos(), dx = p.x - s.x, dz = p.z - s.z, L = Math.hypot(dx, dz) || 1; const f = new p.constructor(); G._camObj.getWorldDirection(f); f.y = 0; f.normalize(); G.camOverride = null; return { fwd: +((dx * f.x + dz * f.z) / L).toFixed(2) }; }, s2);
   const bad = [];
   if (!(out.fwd.fwd > 0.7)) bad.push('W ' + JSON.stringify(out.fwd)); if (!(out.back.fwd < -0.7)) bad.push('S ' + JSON.stringify(out.back));
+  if (!(out.back.facesAway > 0.7)) bad.push('S should step back still facing away from the camera ' + JSON.stringify(out.back));
   if (!(out.right.right > 0.7)) bad.push('D ' + JSON.stringify(out.right)); if (!(out.flipped.fwd > 0.7)) bad.push('W with camera in front ' + JSON.stringify(out.flipped)); if (!(out.left.right < -0.7)) bad.push('A ' + JSON.stringify(out.left));
   return bad.length ? { fail: bad.join(' | ') } : { info: `W fwd ${out.fwd.fwd}, S ${out.back.fwd}, D right ${out.right.right}, A ${out.left.right} ${JSON.stringify(out.fwd)}` };
 });
@@ -243,7 +245,7 @@ await scenario('audio', async () => {
 
 await scenario('chapter-2', async () => {
   const r = await ev(async () => {
-    const M = G.missions, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 40000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return true; await wait(150); } return false; };
+    const M = G.missions, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 40000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 150000) { if (f()) return true; if (G.director.active) G.keysOnce.add('Space'); await wait(60); } return false; } finally { G.noRender = false; } };
     G.wanted.level = 0; ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado'].forEach(id => M.done.add(id));
     M.update(0.016); const def = id => M.defs.find(d => d.id === id);
     if (!def('coralway') || !def('receipts') || !def('galleria')) return { err: 'chapter 2 missions not registered' };
@@ -347,6 +349,44 @@ await scenario('chapter-3', async () => {
     G.wanted.level = 0; return { log };
   });
   return r.err ? { fail: r.err } : { info: 'played through: ' + r.log.join(' > ') };
+});
+
+// ---------------------------------------------------------------- Act 4: hire, supply run, lunch rush, defend; empire income
+await scenario('chapter-4', async () => {
+  const r = await ev(async () => {
+    const M = G.missions, E = G.empire, S = G.social, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 40000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 150000) { if (f()) return true; if (G.director.active) G.keysOnce.add('Space'); await wait(60); } return false; } finally { G.noRender = false; } };
+    G.wanted.level = 0; if (G.inCar()) G.exitCar(true); ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado', 'coralway', 'receipts', 'galleria', 'lowtide', 'homecoming'].forEach(id => M.done.add(id)); M.update(0.016);
+    const def = id => M.defs.find(d => d.id === id); if (!def('reopening') || !def('uninvited')) return { err: 'act 4 not registered' };
+    M.active = null; M.start(def('reopening')); await until(() => !!M.active); const ro = M.active; if (!ro) return { err: 'reopening did not start' };
+    if (!E.active() || !E.owned('diner')) return { err: 'empire not unlocked' };
+    const pc = G.playerChar();
+    for (let n = 0; n < 2; n++) {
+      const ped = G.npcs.peds.find(p => !p.ch.dead && !Object.values(E.s.staff).flat().some(x => x.id === p.ch.persona?.id)) || G.npcs.spawnPed(pc.pos); ped.fleeT = 0; ped.ai.mode = 'wander';
+      S.persona(ped.ch).opinion = 75;
+      for (let k = 0; k < 10 && !S.talk; k++) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 1500); }
+      if (!S.talk) return { err: 'could not talk to a recruit' };
+      const before = (E.s.staff.diner || []).length; G.keysOnce.add('Digit6'); await until(() => (E.s.staff.diner || []).length > before, 3000);
+      if ((E.s.staff.diner || []).length <= before) return { err: 'job offer (6) did not hire' };
+      G.keysOnce.add('KeyG'); await until(() => !S.talk, 2000);
+    }
+    log.push('hired ' + E.s.staff.diner.map(p => p.job).join('+'));
+    if (!await until(() => ro.stage === 1 && E.run)) return { err: 'supply run did not start' };
+    const m = E.market(), v = G.vehicles.filter(v => v.mode !== 'ai')[0] || G.vehicles[0]; v.pos.set(m.x, 0, m.z); v.speed = 0; G._test.enterCar(v);
+    if (!await until(() => E.run && E.run.stage === 1, 15000)) return { err: 'crates did not load (stage ' + (E.run && E.run.stage) + ')' };
+    const site = E.site('diner'); v.pos.set(site.x, 0, site.z); v.speed = 0;
+    if (!await until(() => ro.stage === 2, 15000)) return { err: 'crates not delivered' }; G.exitCar(true); log.push('supply run');
+    const u = ro.u; pc.pos.set(u.door.x + u.face.nx * 3, 0, u.door.z + u.face.nz * 3); await until(() => u.I && G.interiors.open.includes(u)); pc.pos.set(u.I.service.x - u.I.inward.x * 2, 0, u.I.service.z - u.I.inward.z * 2);
+    if (!await until(() => M.done.has('reopening'), 90000)) return { err: 'lunch rush did not finish (' + ro.rush.toFixed(1) + 's, inside ' + (G.interiors.inside === u) + ')' }; log.push('reopening');
+    const safe0 = E.s.safe.diner || 0; E.s.stock.diner = 60; E.hourTick(); if (!((E.s.safe.diner || 0) > safe0)) return { err: 'no income after an hour' }; log.push('income $' + Math.round(E.s.safe.diner - safe0) + '/h');
+    await until(() => !G.director.active, 20000);
+    const dmg = G.damagePlayer; G.damagePlayer = () => {}; pc.health = 100;
+    pc.pos.set(site.x, 0, site.z); M.active = null; M.start(def('uninvited')); await until(() => !!M.active); if (!E.raid) return { err: 'raid did not start' };
+    const alive = () => E.raid ? E.raid.guards.filter(g => !g.ch.dead && g.ch.health > 0) : [];
+    for (let w = 0; w < 6 && !M.done.has('uninvited'); w++) { await until(() => M.done.has('uninvited') || alive().length > 0, 5000); for (const g of alive()) g.ch.health = 0; await until(() => M.done.has('uninvited') || alive().length > 0, 8000); }
+    G.damagePlayer = dmg; if (!M.done.has('uninvited')) return { err: 'uninvited did not pass (wave ' + (E.raid && E.raid.wave) + ', dead ' + pc.dead + ', guards ' + (E.raid && JSON.stringify(E.raid.guards.map(g => [g.ch.health, g.ch.dead]))) + ', cine ' + !!G.director.active + ', active ' + (M.active && M.active.def.id) + ')' }; log.push('uninvited');
+    G.wanted.level = 0; return { log };
+  });
+  return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
 });
 
 // ---------------------------------------------------------------- save integrity (tampered storage must not crash the game)

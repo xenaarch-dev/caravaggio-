@@ -6,7 +6,7 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 ## Controls
 | Key | Action |
 |---|---|
-| W A S D | Move or drive |
+| W A S D | Move or drive. On foot: W walks where the camera looks, S steps backwards while still facing forward, A and D go left and right. Leave the mouse alone while walking and the camera settles in behind you |
 | Mouse | Look (click the game to capture the mouse) |
 | Shift | Sprint / swim faster |
 | Space | Jump on foot, handbrake in a car |
@@ -105,6 +105,19 @@ Friends appear in the phone's **Contacts** app. Tap one to call them for backup;
 
 Unlocks after Opening Night. Meet the crew at Casa Frida, take a boat to Star Cay, move while Static jams the radios for two minutes, hold **E** at the boathouse safe while your crew covers you, then lose the police. The last mission, **Coral Way**, ends the story at the diner.
 
+## Act 4: Open for Business (v8)
+
+After the ending (Coral Way) the diner is yours and the empire game starts.
+- **Grand Reopening**: hire a cook and a waiter. Talk to people with **G**, make friends, then press **6** to offer them a job. Then get any vehicle, drive to the **Port market** (gold marker) and stop to load crates, and drive them back to the diner. Survive the lunch rush inside.
+- **Uninvited**: Los Tiburones come for protection money. Your partner joins you; call friends from Contacts. Hold off three waves.
+- **Running businesses**: every in-game hour each business with stock and staff puts money in its safe. Stand at its door and press **E** to collect. Keep stock up with supply runs (cheaper) or delivery (instant). Upgrades raise income. Staff personality matters: hustlers and kind people earn more, grumpy ones less.
+- **Raids**: once a safe holds more than $3,000, Los Tiburones may hit that business. Go and stop them, or they empty the safe.
+- **For sale**: Quintero Motors ($25,000), Teo's Boat Charters ($40,000), Club Velvet ($90,000), all in the Empire app.
+
+## Play on your computer
+
+Double-click **Play CARAVAGGIO.bat** in the CARAVAGGIO folder. It starts a small local server and opens the game in its own full-screen window on your graphics card, with no tabs or extensions. Needs Node.js and Chrome or Edge.
+
 ## Difficulty
 
 **Relaxed** (default): half damage, gentle aim assist, wanted level cools 70% faster. **Normal**: full damage, no assist. Change it in the pause menu.
@@ -181,6 +194,7 @@ Adopted pets follow you on foot, ride along in your car (hidden while you drive)
 | Jobs | Story missions, their status and waypoints. |
 | Contacts | Friends you've made. Tap one, or your partner, to call them for backup. |
 | Story | Every main story mission by chapter, with the next one marked. Tap an open one for a waypoint. |
+| Empire | Your businesses (Act 4): stock, safe, staff, upgrades. Buy new businesses, start a supply run, or pay for delivery. |
 | Radio | Stations: SUNWAVE 98.7 (synthwave) and LA PALMA 104.1 (reggaeton). |
 
 ## World and weather

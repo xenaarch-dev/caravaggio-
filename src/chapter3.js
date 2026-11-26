@@ -15,8 +15,9 @@ export const MAIN_STORY = [
   { id: 'golden', ch: 1, title: 'Golden Hour' }, { id: 'static', ch: 1, title: 'Static on the Line' }, { id: 'van', ch: 1, title: 'Mutual Interest' },
   { id: 'dorado', ch: 1, title: 'Isla Dorado' }, { id: 'coralway', ch: 2, title: "Coffee at Hopper's" }, { id: 'receipts', ch: 2, title: 'Paper Trail' },
   { id: 'galleria', ch: 2, title: 'Opening Night' }, { id: 'lowtide', ch: 3, title: 'Low Tide' }, { id: 'homecoming', ch: 3, title: 'Coral Way' },
+  { id: 'reopening', ch: 4, title: 'Grand Reopening' }, { id: 'uninvited', ch: 4, title: 'Uninvited' },
 ];
-export const CHAPTERS = { 1: 'The Coral Way Job', 2: 'The Painted Ledger', 3: 'Low Tide' };
+export const CHAPTERS = { 1: 'The Coral Way Job', 2: 'The Painted Ledger', 3: 'Low Tide', 4: 'Open for Business' };
 
 export function chapter3Defs(G) {
   const safe = G.world.pois.find(p => p.name === "Frida's Place");
@@ -72,7 +73,7 @@ function buildStarCay(G) {
 }
 
 // ---------------------------------------------------------------- guards that fight the whole crew, not just you
-function guardAI(G, guards, dt, sightR) {
+export function guardAI(G, guards, dt, sightR) {
   const pc = G.playerChar(), p = G.playerPos(), crew = [{ ch: pc, me: true }, ...(G.social?.companions || []).filter(c => !c.ch.dead && c.ch.root.visible).map(c => ({ ch: c.ch, comp: c }))];
   for (const g of guards) {
     const ch = g.ch; if (ch.dead) { ch.updateDeath(dt); continue; }

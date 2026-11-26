@@ -86,6 +86,8 @@ export class Social {
     const hearts = '♥'.repeat(Math.round(P.opinion / 20)) + '♡'.repeat(5 - Math.round(P.opinion / 20));
     const opts = comp ? [['1', 'How are you holding up?'], ['2', 'Thanks for having my back.'], ['3', 'You can head home now.']]
       : [['1', 'Chat'], ['2', 'Compliment'], ['3', P.opinion >= 60 ? 'Ask for a favour' : 'Ask for a favour (needs Likes you)'], ['4', isFriend ? 'Already in your phone ✓' : P.opinion >= 70 ? 'Ask for their number' : 'Ask for their number (needs Friend)'], ['5', 'Be rude']];
+    const job = this.G.empire?.active() && this.G.empire.openJob(), isStaff = this.G.empire && Object.values(this.G.empire.s.staff || {}).some(l => l.some(x => x.id === P.id));
+    if (!comp && job && !isStaff) opts.push(['6', P.opinion >= 55 ? `Offer a job at ${job.name}` : `Offer a job at ${job.name} (needs Likes you)`]);
     this.panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><b style="font-size:16px">${P.name}</b><span style="color:#ff4f8b;letter-spacing:2px">${hearts}</span></div>
       <div style="opacity:.65;font-size:12px;margin-bottom:6px">${TRAIT_LABEL[P.trait]} · ${JOB_LABEL[P.job] || 'Local'} · ${this.opinionWord(P.opinion)}</div>
       <div style="margin:6px 0 10px;font-style:italic">“${T.last || ''}”</div>` + opts.map(o => `<div><b style="color:#ffc145">${o[0]}</b> ${o[1]}</div>`).join('') + `<div style="opacity:.5;font-size:12px;margin-top:8px">G or walk away to leave</div>`;
@@ -96,7 +98,7 @@ export class Social {
     if (T.ch.dead || Math.hypot(T.ch.pos.x - pc.pos.x, T.ch.pos.z - pc.pos.z) > 3.6 || G.inCar() || K.has('KeyG') || K.has('Escape')) { this.close(); return null; }
     T.ch.yaw = Math.atan2(pc.pos.x - T.ch.pos.x, pc.pos.z - T.ch.pos.z); if (T.ped) T.ped.talkFreeze = 2;
     const P = T.P, comp = this.companions.find(c => c.ch === T.ch);
-    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
+    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
     if (comp) {
       if (pressed === 1) { this.you('How are you holding up?'); this.reply(pick(['Still breathing. You?', 'Better with you around.', 'I could use a coffee after this.'])); }
       if (pressed === 2) { this.you('Thanks for having my back.'); this.change(T.ch, 3); this.reply(pick(['Always.', 'You would do the same for me.'])); }
@@ -107,6 +109,7 @@ export class Social {
     else if (pressed === 2) { this.you(pick(['I like your style.', 'You have a great smile.', 'This street is lucky to have you.'])); const d = { friendly: 5, grumpy: -1, nervous: 3, tough: 2, gossip: 4, flirty: 8, hustler: 2, kind: 5 }[P.trait]; this.change(T.ch, d); this.reply(pickT('compliment', P.trait)); }
     else if (pressed === 3) { this.you('Could you do me a favour?'); if (P.opinion >= 60) { this.reply(pickT('yes')); this.favour(T); } else { this.change(T.ch, -2); this.reply(pickT('no')); } }
     else if (pressed === 4) { if (this.contacts.some(c => c.id === P.id)) this.reply('You already have it, silly.'); else if (P.opinion >= 70) { this.you('Can I get your number?'); this.reply(pickT('number')); this.addContact(T.ch); } else { this.you('Can I get your number?'); this.change(T.ch, -1); this.reply(pickT('noNumber')); } }
+    else if (pressed === 6) { const E = this.G.empire, job = E?.active() && E.openJob(); if (job) { this.you(`How would you like a job at ${job.name}?`); if (P.opinion >= 55) { if (E.hire(T.ch, P, job.id)) { P.job = 'staff'; this.change(T.ch, 6); this.reply(pick(['Are you serious? Yes! When do I start?', 'Finally, a boss I actually like.', 'I won\'t let you down.'])); } } else { this.change(T.ch, -1); this.reply(pick(['I barely know you.', 'Let\'s get to know each other first.'])); } } }
     else if (pressed === 5) { this.you(pick(['Get out of my way.', 'Nobody asked you.', 'You are embarrassing yourself.'])); this.change(T.ch, -22); this.reply(pickT('rude', P.trait)); const ped = T.ped; this.close(); if (ped) this.provoked(ped); return null; }
     this.render(); return null;
   }

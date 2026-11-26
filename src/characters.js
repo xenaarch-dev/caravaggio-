@@ -219,6 +219,7 @@ export class Character {
     this.actions.Idle.setEffectiveWeight(wIdle); this.actions.Walk.setEffectiveWeight(wWalk); this.actions.Run.setEffectiveWeight(wRun);
     this.actions.Walk.timeScale = s < 2.2 ? Math.max(0.6, s / 1.5) : 1;
     this.actions.Run.timeScale = Math.max(0.8, s / 5.5);
+    if (this.backpedal) { this.actions.Walk.timeScale *= -1; this.actions.Run.timeScale *= -1; } // stepping backwards
     // detail level from perf.lodCharacters: off-screen people skip posing, distant ones pose at half rate
     if (this._lod === 2) { this._lodDt = (this._lodDt || 0) + dt; }
     else if (this._lod === 1) { this._lodDt = (this._lodDt || 0) + dt; if ((this._lodTick = (this._lodTick || 0) + 1) % 2 === 0) { this.mixer.update(this._lodDt); this._lodDt = 0; } }

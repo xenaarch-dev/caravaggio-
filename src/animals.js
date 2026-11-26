@@ -273,7 +273,7 @@ export class Animals {
   // kneel-and-stroke pose on the player while petting (read by updateOnFoot)
   updatePetPose(dt, pc) {
     const G = this.G, a = this.petting; this.petT = (this.petT || 0) - dt;
-    const moving = (pc.speedAnim || 0) > 0.8 || G.inCar();
+    const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(k => G.keys.has(k)) || G.inCar();
     if (!a || this.petT <= 0 || moving || Math.hypot(a.pos.x - pc.pos.x, a.pos.z - pc.pos.z) > 2.8) { this.petting = null; if (G.petPose) { G.petPose.lean = lerp(G.petPose.lean, 0, 1 - Math.exp(-8 * dt)); if (G.petPose.lean < 0.02) G.petPose = null; } return; }
     const t = G.t, along = Math.sin(t * (a.mode === 'belly' ? 7 : 4)) * 0.18;
     const target = new THREE.Vector3(a.pos.x + Math.sin(a.yaw) * along, a.hc + a.R * (a.mode === 'belly' ? 0.2 : 1.1), a.pos.z + Math.cos(a.yaw) * along);

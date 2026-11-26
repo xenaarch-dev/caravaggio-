@@ -14,6 +14,7 @@ export const CAST = {
   BRANDT: { name: 'Det. Ana Brandt', color: '#4d8bff' },
   ARTEMISIA: { name: 'Artemisia Vela', color: '#e8c07a' },
   INES: { name: 'Ines Duarte', color: '#d9d2ff' },
+  DAX: { name: 'Dax Moreau', color: '#5ad1ff' },
   RADIO: { name: 'Police scanner', color: '#9aa4b2' },
 };
 
