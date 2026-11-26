@@ -66,6 +66,29 @@ await scenario('boot', async () => {
   return { info: `units ${st.units}, peds ${st.peds}, cars ${st.cars}` };
 });
 
+// ---------------------------------------------------------------- WASD must move relative to what you see on screen
+await scenario('controls-direction', async () => {
+  const out = {};
+  for (const [key, axis] of [['KeyW', 'fwd'], ['KeyS', 'back'], ['KeyD', 'right'], ['KeyA', 'left']]) {
+    const s = await ev(() => { const c = G.cam || window.__camera; const p = G.playerPos(); return { x: p.x, z: p.z }; });
+    await page.keyboard.down(key); await fast(700); await page.keyboard.up(key); await fast(200);
+    out[axis] = await ev((s) => {
+      const p = G.playerPos(), dx = p.x - s.x, dz = p.z - s.z, L = Math.hypot(dx, dz) || 1;
+      const cam = G._camObj; const f = new p.constructor(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = { x: -f.z, z: f.x };
+      return { moved: +L.toFixed(2), fwd: +((dx * f.x + dz * f.z) / L).toFixed(2), right: +((dx * r.x + dz * r.z) / L).toFixed(2), inside: G.interiors?.inside?.name || null, camToPlayer: +Math.hypot(cam.position.x - p.x, cam.position.z - p.z).toFixed(2) };
+    }, s);
+  }
+  // even if the camera ends up in front of the player looking back at them, W must go into the screen
+  await ev(() => { G.camOverride = (cam) => { const p = G.playerPos(); cam.position.set(p.x + Math.sin(G.camYaw) * 4, 2, p.z + Math.cos(G.camYaw) * 4); cam.lookAt(p.x, 1.2, p.z); }; });
+  await fast(100); const s2 = await ev(() => ({ x: G.playerPos().x, z: G.playerPos().z }));
+  await page.keyboard.down('KeyW'); await fast(700); await page.keyboard.up('KeyW');
+  out.flipped = await ev((s) => { const p = G.playerPos(), dx = p.x - s.x, dz = p.z - s.z, L = Math.hypot(dx, dz) || 1; const f = new p.constructor(); G._camObj.getWorldDirection(f); f.y = 0; f.normalize(); G.camOverride = null; return { fwd: +((dx * f.x + dz * f.z) / L).toFixed(2) }; }, s2);
+  const bad = [];
+  if (!(out.fwd.fwd > 0.7)) bad.push('W ' + JSON.stringify(out.fwd)); if (!(out.back.fwd < -0.7)) bad.push('S ' + JSON.stringify(out.back));
+  if (!(out.right.right > 0.7)) bad.push('D ' + JSON.stringify(out.right)); if (!(out.flipped.fwd > 0.7)) bad.push('W with camera in front ' + JSON.stringify(out.flipped)); if (!(out.left.right < -0.7)) bad.push('A ' + JSON.stringify(out.left));
+  return bad.length ? { fail: bad.join(' | ') } : { info: `W fwd ${out.fwd.fwd}, S ${out.back.fwd}, D right ${out.right.right}, A ${out.left.right} ${JSON.stringify(out.fwd)}` };
+});
+
 await scenario('walk-and-sprint', async () => {
   const a = await ev(() => G.playerPos().clone());
   await page.keyboard.down('KeyW'); await page.keyboard.down('ShiftLeft'); await fast(3000); await page.keyboard.up('ShiftLeft'); await page.keyboard.up('KeyW');

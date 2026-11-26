@@ -103,7 +103,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); composer.s
 addEventListener('resize', resize);
 
 // ---------------- game state ----------------
-const G = window.G = { CharacterClass: Character, VehicleClass: Vehicle,
+const G = window.G = { _camObj: camera, CharacterClass: Character, VehicleClass: Vehicle,
   scene, camera, renderer, t: 0, hours: save.hours ?? 18.1, night: 0, dusk: 0, state: 'loading',
   cash: save.cash ?? 1500, bank: save.bank ?? 8000, mask: false, focus: 100, slowmo: 1,
   weapon: 'pistol', ammo: { pistol: 96, smg: 180 }, vehicles: [], camYaw: Math.PI, camPitch: 0.2, camFwd: new THREE.Vector3(),
@@ -379,11 +379,14 @@ function smash(v) {
   G.wanted.crime('theft', G.playerPos()); enterCar(v, 'steal');
 }
 
+const _camDir = new THREE.Vector3();
 function updateOnFoot(dt, rdt) {
   const P = G.player(), ch = P.ch, K = G.keys;
   if (ch.dead) { ch.updateDeath(dt); return; }
   const aiming = G.mouse.r && G.weapon !== 'fists' && !ch.swimming;
+  // move relative to what is actually on screen: W = into the screen, D = screen right, whatever the camera is doing
   const f = { x: Math.sin(G.camYaw), z: Math.cos(G.camYaw) }, r = { x: -Math.cos(G.camYaw), z: Math.sin(G.camYaw) };
+  camera.getWorldDirection(_camDir); _camDir.y = 0; if (_camDir.lengthSq() > 0.02) { _camDir.normalize(); f.x = _camDir.x; f.z = _camDir.z; r.x = -_camDir.z; r.z = _camDir.x; }
   let mx = 0, mz = 0; const fw = (K.has('KeyW') ? 1 : 0) - (K.has('KeyS') ? 1 : 0), st = (K.has('KeyD') ? 1 : 0) - (K.has('KeyA') ? 1 : 0);
   if (G.riding) { ch.animate(dt, 0); return; }
   if (lock) { lockpickUpdate(rdt); ch.animate(dt, 0); return; }
