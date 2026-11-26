@@ -23,6 +23,7 @@ export class Director {
   constructor(G) { this.G = G; this.active = null; }
   play(lines, opts = {}) {
     const G = this.G;
+    if (this.active) { (this.queue = this.queue || []).push([lines, opts]); return; } // never drop a scene (and its onDone) because another one is playing
     const focus = opts.focus ? new THREE.Vector3(opts.focus.x, opts.focus.y ?? 1.4, opts.focus.z) : G.playerPos().clone().setY(1.4);
     this.active = { lines, i: 0, t: 0, focus, ang: opts.angle ?? G.camYaw + Math.PI * 0.8, radius: opts.radius ?? 7, height: opts.height ?? 2.2, onDone: opts.onDone, title: opts.title, wide: opts.wide };
     $('cine').classList.add('on'); G.hud.show(false); this.showLine();
@@ -56,6 +57,7 @@ export class Director {
     const a = this.active; this.active = null; $('cine').classList.remove('on'); $('sub').innerHTML = '';
     const G = this.G; G.hud.show(true); G.camYaw = G.player().car ? G.player().car.heading : G.camYaw; G.lockPointer?.();
     a?.onDone?.();
+    if (!this.active && this.queue?.length) { const [l, o] = this.queue.shift(); this.play(l, o); }
   }
 }
 

@@ -357,7 +357,7 @@ await scenario('chapter-4', async () => {
     const M = G.missions, E = G.empire, S = G.social, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 40000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 150000) { if (f()) return true; if (G.director.active) G.keysOnce.add('Space'); await wait(60); } return false; } finally { G.noRender = false; } };
     G.wanted.level = 0; if (G.inCar()) G.exitCar(true); ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado', 'coralway', 'receipts', 'galleria', 'lowtide', 'homecoming'].forEach(id => M.done.add(id)); M.update(0.016);
     const def = id => M.defs.find(d => d.id === id); if (!def('reopening') || !def('uninvited')) return { err: 'act 4 not registered' };
-    M.active = null; M.start(def('reopening')); await until(() => !!M.active); const ro = M.active; if (!ro) return { err: 'reopening did not start' };
+    M.active = null; M.start(def('reopening')); await until(() => !!M.active); const ro = M.active; if (!ro) return { err: 'reopening did not start (cine ' + !!G.director.active + ', line ' + (G.director.active && G.director.active.i) + ', state ' + G.state + ', dead ' + G.playerChar().dead + ')' };
     if (!E.active() || !E.owned('diner')) return { err: 'empire not unlocked' };
     const pc = G.playerChar();
     for (let n = 0; n < 2; n++) {
