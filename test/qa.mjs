@@ -365,6 +365,7 @@ await scenario('chapter-4', async () => {
       S.persona(ped.ch).opinion = 75;
       for (let k = 0; k < 10 && !S.talk; k++) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 1500); }
       if (!S.talk) return { err: 'could not talk to a recruit' };
+      S.talk.P.opinion = 75; S.render(); // whoever answered, make them a friend
       const before = (E.s.staff.diner || []).length; G.keysOnce.add('Digit6'); await until(() => (E.s.staff.diner || []).length > before, 3000);
       if ((E.s.staff.diner || []).length <= before) return { err: 'job offer (6) did not hire' };
       G.keysOnce.add('KeyG'); await until(() => !S.talk, 2000);
