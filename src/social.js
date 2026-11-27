@@ -54,7 +54,7 @@ export class Social {
   opinionWord(o) { return o >= 85 ? 'Close friend' : o >= 70 ? 'Friend' : o >= 55 ? 'Likes you' : o >= 40 ? 'Neutral' : o >= 25 ? 'Wary' : 'Hates you'; }
   change(ch, d) { const P = this.persona(ch); P.opinion = clamp(P.opinion + d, 0, 100); const c = this.contacts.find(x => x.id === P.id); if (c) { c.opinion = Math.round(P.opinion); this.G.persist?.(); } return P.opinion; }
   // ---------------------------------------------------------------- who can I talk to
-  candidates() { const G = this.G; const out = []; for (const p of G.npcs.peds) if (!p.ch.dead && p.ai.mode !== 'sunbathe') out.push({ ch: p.ch, ped: p, job: 'pedestrian' }); for (const a of G.interiors?.targets() || []) if (!a.ch.dead) out.push({ ch: a.ch, actor: a, job: a.role }); for (const c of this.companions) out.push({ ch: c.ch, comp: c, job: 'friend' }); return out; }
+  candidates() { const G = this.G; const out = []; for (const p of G.npcs.peds) if (!p.ch.dead && p.ai.mode !== 'sunbathe') out.push({ ch: p.ch, ped: p, job: 'pedestrian' }); for (const a of G.interiors?.targets() || []) if (!a.ch.dead) out.push({ ch: a.ch, actor: a, job: a.role }); for (const c of this.companions) out.push({ ch: c.ch, comp: c, job: 'friend' }); for (const a of G.agents?.list || []) if (!a.inside && !a.ch.dead && a.ch.root.visible) out.push({ ch: a.ch, agent: a, job: 'agent' }); return out; }
   nearest(r = 2.6) { const G = this.G, pc = G.playerChar(); if (!pc || G.inCar()) return null; let best = null, bd = r; for (const c of this.candidates()) { const d = Math.hypot(c.ch.pos.x - pc.pos.x, c.ch.pos.z - pc.pos.z); if (d < bd) { bd = d; best = c; } } return best; }
   // ---------------------------------------------------------------- per frame
   update(dt) {
@@ -87,18 +87,20 @@ export class Social {
     const opts = comp ? [['1', 'How are you holding up?'], ['2', 'Thanks for having my back.'], ['3', 'You can head home now.']]
       : [['1', 'Chat'], ['2', 'Compliment'], ['3', P.opinion >= 60 ? 'Ask for a favour' : 'Ask for a favour (needs Likes you)'], ['4', isFriend ? 'Already in your phone ✓' : P.opinion >= 70 ? 'Ask for their number' : 'Ask for their number (needs Friend)'], ['5', 'Be rude']];
     const job = this.G.empire?.active() && this.G.empire.openJob(), isStaff = this.G.empire && Object.values(this.G.empire.s.staff || {}).some(l => l.some(x => x.id === P.id));
+    if (!comp) opts.push(['7', this.G.agents?.llm.ok ? 'Say anything (type, local AI)' : 'Say anything (type)']);
     if (!comp && job && !isStaff) opts.push(['6', P.opinion >= 55 ? `Offer a job at ${job.name}` : `Offer a job at ${job.name} (needs Likes you)`]);
     this.panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><b style="font-size:16px">${P.name}</b><span style="color:#ff4f8b;letter-spacing:2px">${hearts}</span></div>
-      <div style="opacity:.65;font-size:12px;margin-bottom:6px">${TRAIT_LABEL[P.trait]} · ${JOB_LABEL[P.job] || 'Local'} · ${this.opinionWord(P.opinion)}</div>
+      <div style="opacity:.65;font-size:12px;margin-bottom:6px">${TRAIT_LABEL[P.trait]} · ${P.work ? P.work[0].toUpperCase() + P.work.slice(1) : JOB_LABEL[P.job] || 'Local'} · ${this.opinionWord(P.opinion)}${T.agent ? ' · ' + (this.G.agents.status(T.ch) || '') : ''}</div>
       <div style="margin:6px 0 10px;font-style:italic">“${T.last || ''}”</div>` + opts.map(o => `<div><b style="color:#ffc145">${o[0]}</b> ${o[1]}</div>`).join('') + `<div style="opacity:.5;font-size:12px;margin-top:8px">G or walk away to leave</div>`;
     this.panel.style.display = 'block';
   }
   updateTalk(dt, K) {
     const G = this.G, T = this.talk, pc = G.playerChar(); T.t += dt;
+    if (G.typing) return null;
     if (T.ch.dead || Math.hypot(T.ch.pos.x - pc.pos.x, T.ch.pos.z - pc.pos.z) > 3.6 || G.inCar() || K.has('KeyG') || K.has('Escape')) { this.close(); return null; }
     T.ch.yaw = Math.atan2(pc.pos.x - T.ch.pos.x, pc.pos.z - T.ch.pos.z); if (T.ped) T.ped.talkFreeze = 2;
     const P = T.P, comp = this.companions.find(c => c.ch === T.ch);
-    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
+    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
     if (comp) {
       if (pressed === 1) { this.you('How are you holding up?'); this.reply(pick(['Still breathing. You?', 'Better with you around.', 'I could use a coffee after this.'])); }
       if (pressed === 2) { this.you('Thanks for having my back.'); this.change(T.ch, 3); this.reply(pick(['Always.', 'You would do the same for me.'])); }
@@ -109,9 +111,27 @@ export class Social {
     else if (pressed === 2) { this.you(pick(['I like your style.', 'You have a great smile.', 'This street is lucky to have you.'])); const d = { friendly: 5, grumpy: -1, nervous: 3, tough: 2, gossip: 4, flirty: 8, hustler: 2, kind: 5 }[P.trait]; this.change(T.ch, d); this.reply(pickT('compliment', P.trait)); }
     else if (pressed === 3) { this.you('Could you do me a favour?'); if (P.opinion >= 60) { this.reply(pickT('yes')); this.favour(T); } else { this.change(T.ch, -2); this.reply(pickT('no')); } }
     else if (pressed === 4) { if (this.contacts.some(c => c.id === P.id)) this.reply('You already have it, silly.'); else if (P.opinion >= 70) { this.you('Can I get your number?'); this.reply(pickT('number')); this.addContact(T.ch); } else { this.you('Can I get your number?'); this.change(T.ch, -1); this.reply(pickT('noNumber')); } }
+    else if (pressed === 7) { this.typeBox(T); return null; }
     else if (pressed === 6) { const E = this.G.empire, job = E?.active() && E.openJob(); if (job) { this.you(`How would you like a job at ${job.name}?`); if (P.opinion >= 55) { if (E.hire(T.ch, P, job.id)) { P.job = 'staff'; this.change(T.ch, 6); this.reply(pick(['Are you serious? Yes! When do I start?', 'Finally, a boss I actually like.', 'I won\'t let you down.'])); } } else { this.change(T.ch, -1); this.reply(pick(['I barely know you.', 'Let\'s get to know each other first.'])); } } }
     else if (pressed === 5) { this.you(pick(['Get out of my way.', 'Nobody asked you.', 'You are embarrassing yourself.'])); this.change(T.ch, -22); this.reply(pickT('rude', P.trait)); const ped = T.ped; this.close(); if (ped) this.provoked(ped); return null; }
     this.render(); return null;
+  }
+  // free text: you type, they answer (local AI if available)
+  typeBox(T) {
+    const G = this.G; if (this.panel.querySelector('input')) return; G.typing = true;
+    const box = document.createElement('div'); box.style.cssText = 'margin-top:10px;display:flex;gap:6px';
+    box.innerHTML = '<input maxlength="200" placeholder="Say something, then Enter (Esc to cancel)" style="flex:1;background:#0008;border:1px solid #fff3;border-radius:8px;color:#fff;padding:8px;font:inherit">';
+    this.panel.appendChild(box); const inp = box.querySelector('input'); G.unlockPointer?.(); setTimeout(() => inp.focus(), 30);
+    const done = () => { G.typing = false; box.remove(); G.lockPointer?.(); };
+    inp.addEventListener('keydown', async e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { done(); return; }
+      if (e.key !== 'Enter' || !inp.value.trim()) return;
+      const text = inp.value.trim(); inp.value = ''; inp.disabled = true; this.you(text); T.last = '…'; this.render(); this.panel.appendChild(box);
+      const reply = await G.agents.ask(T.ch, text); if (this.talk !== T) { done(); return; }
+      this.change(T.ch, 1); this.reply(reply); this.render(); this.panel.appendChild(box); inp.disabled = false; inp.focus();
+    });
+    inp.addEventListener('keyup', e => e.stopPropagation());
   }
   favour(T) {
     const G = this.G, P = T.P;
@@ -129,7 +149,7 @@ export class Social {
   addContact(ch) {
     const P = this.persona(ch); if (this.contacts.some(c => c.id === P.id)) return;
     this.contacts.push({ id: P.id, name: P.name, trait: P.trait, job: P.job, kind: ch.kind || 'male', tint: ch.mats?.[0]?.color ? ch.mats[0].color.getHex() : 0xffffff, opinion: Math.round(P.opinion) });
-    this.G.persist?.(); this.G.hud.big('NEW CONTACT', `${P.name} · ${TRAIT_LABEL[P.trait]} · open your phone to call`, '#ff4f8b', 4);
+    this.G.progress?.addXP(100); this.G.persist?.(); this.G.hud.big('NEW CONTACT', `${P.name} · ${TRAIT_LABEL[P.trait]} · open your phone to call`, '#ff4f8b', 4);
   }
   // ---------------------------------------------------------------- reactions to trouble (called by NPCs.scare)
   react(p, pos, victim) {

@@ -249,7 +249,7 @@ export class Animals {
       if (a.mode === 'pet' && canRoll) { // second press while petting: they roll over for a belly rub
         a.mode = 'belly'; a.rollT = 4; a.rollSide = Math.random() < 0.5 ? 1 : -1; a.timer = 4.5; a.wag = 1; a.bond = Math.min(100, a.bond + 10);
         this.sound(a, a.kind === 'cat' ? 'purr' : 'happy'); this.hearts(a); this.hearts(a); this.petting = a; this.petT = 4.5;
-        G.hud.note(a.kind === 'cat' ? `${a.name} rolls over and purrs. Belly rub!` : `${a.name} flops over for belly rubs!`);
+        G.hud.note(a.kind === 'cat' ? `${a.name} rolls over and purrs. Belly rub!` : `${a.name} flops over for belly rubs!`); G.save.progress && (G.save.progress.bellyRubs = (G.save.progress.bellyRubs || 0) + 1);
       } else if (a.mode !== 'belly') {
         a.mode = 'pet'; a.timer = 3; a.sitT = 3; a.wag = 1; a.bond = Math.min(100, a.bond + 8); this.petting = a; this.petT = 3;
         this.sound(a, a.kind === 'cat' ? (a.bond > 30 ? 'purr' : 'meow') : 'happy'); this.hearts(a);
@@ -259,7 +259,7 @@ export class Animals {
     }
     if (K.has('KeyY')) {
       if (a.leash) G.hud.note('That dog has an owner. Try a stray.');
-      else if (!a.adopted) { if (a.bond < 15) G.hud.note(`${a.name} doesn't trust you yet. Pet them a couple of times first (E).`); else { a.adopted = true; a.owner = G.cur; a.mode = 'belly'; a.rollT = 2.5; a.timer = 3; this.petting = a; this.petT = 3; this.pets.push(a); this.hearts(a); this.hearts(a); this.sound(a, a.kind === 'cat' ? 'purr' : 'happy'); G.hud.big('NEW BEST FRIEND', `${a.name} the ${a.b.breed} is yours. They follow you everywhere.`, '#ff9a3c', 4); this.save(); } }
+      else if (!a.adopted) { if (a.bond < 15) G.hud.note(`${a.name} doesn't trust you yet. Pet them a couple of times first (E).`); else { a.adopted = true; a.owner = G.cur; a.mode = 'belly'; a.rollT = 2.5; a.timer = 3; this.petting = a; this.petT = 3; this.pets.push(a); this.hearts(a); this.hearts(a); this.sound(a, a.kind === 'cat' ? 'purr' : 'happy'); G.progress?.addXP(150); G.hud.big('NEW BEST FRIEND', `${a.name} the ${a.b.breed} is yours. They follow you everywhere.`, '#ff9a3c', 4); this.save(); } }
       else if (a.mode === 'follow' && atHome) { a.mode = 'home'; a.home = { x: safe.x - 3, z: safe.z }; G.hud.note(`${a.name} will wait for you at home.`); this.save(); }
       else if (a.mode === 'home') { a.mode = 'follow'; G.hud.note(`${a.name} is coming with you.`); }
       else G.hud.note(`Go to ${G.player().name}'s safehouse to leave ${a.name} at home.`);

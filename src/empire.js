@@ -23,6 +23,9 @@ export class Empire {
   owned(id) { return !!this.s.owned[id]; }
   // where each business is in the world
   site(id) {
+    this._sites = this._sites || {}; if (this._sites[id]) return this._sites[id]; const r = this._site(id); if (r) this._sites[id] = r; return r;
+  }
+  _site(id) {
     const G = this.G, I = G.interiors;
     if (id === 'diner') { const u = I?.units.find(x => x.name === "Hopper's Diner"); return u ? { x: u.door.x + u.face.nx * 2.5, z: u.door.z + u.face.nz * 2.5, u } : null; }
     if (id === 'garage') { const p = G.world.pois.find(x => x.type === 'garage'); return p ? { x: p.pos.x, z: p.pos.z + 3 } : null; }
@@ -49,6 +52,7 @@ export class Empire {
     const b = this.def(bizId), st = this.s.staff[bizId] = this.s.staff[bizId] || [];
     if (st.length >= b.jobs.length) return false;
     st.push({ id: persona.id, name: persona.name, trait: persona.trait, job: b.jobs[st.length] }); this.G.persist?.();
+    this.G.progress?.addXP(150);
     this.G.hud.big('HIRED', `${persona.name} is your new ${b.jobs[st.length - 1].toLowerCase()} at ${b.name}`, '#3ecf6a', 3.5); return true;
   }
   openJob() { for (const b of BUSINESSES) if (this.owned(b.id) && (this.s.staff[b.id] || []).length < b.jobs.length) return b; return null; }
@@ -92,7 +96,7 @@ export class Empire {
   // ---------------------------------------------------------------- per frame
   update(dt) {
     const G = this.G; if (!this.active()) return null;
-    const h = Math.floor(G.hours); if (h !== this.lastHour) { this.lastHour = h; this.hourTick(); }
+    const h = Math.floor(G.hours); if (h !== this.lastHour) { const n = Math.min(24, ((h - this.lastHour) % 24 + 24) % 24 || 24); this.lastHour = h; for (let k = 0; k < n; k++) this.hourTick(); } // sleeping or skipping time still pays
     const rh = this.updateRaid(dt); const rr = this.updateRun(dt);
     // random raids once you are rich enough, never during a mission
     this.raidCd -= dt;
@@ -104,7 +108,7 @@ export class Empire {
       if (!this.owned(b.id)) continue; const s = this.site(b.id); if (!s) continue;
       if (Math.hypot(p.x - s.x, p.z - s.z) < 4) {
         const cash = Math.round(this.s.safe[b.id] || 0);
-        if (G.keysOnce.has('KeyE') && cash > 0) { G.cash += cash; this.s.safe[b.id] = 0; G.audio.cash?.(); G.hud.note(`Collected $${cash.toLocaleString()} from ${b.name}.`); G.persist?.(); }
+        if (G.keysOnce.has('KeyE') && cash > 0) { G.cash += cash; this.s.safe[b.id] = 0; G.audio.cash?.(); G.progress?.addXP(Math.min(500, cash / 40)); G.hud.note(`Collected $${cash.toLocaleString()} from ${b.name}.`); G.persist?.(); }
         return rr || `<b>${b.name}</b> · stock ${Math.round(this.s.stock[b.id] || 0)}% · staff ${(this.s.staff[b.id] || []).length}/${b.jobs.length} · $${this.ratePerHour(b.id)}/h<br>${cash > 0 ? `Press <b>E</b> to collect <b>$${cash.toLocaleString()}</b>` : 'Safe is empty. Come back later.'}`;
       }
     }

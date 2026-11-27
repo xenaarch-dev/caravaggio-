@@ -12,7 +12,7 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 | Space | Jump on foot, handbrake in a car |
 | F | Enter, exit or carjack a vehicle. In the lockpick minigame, press F in the green zone |
 | E | Interact (shops, robberies, safehouses, missions). Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window |
-| G | Talk to the person in front of you. While talking, 1 to 5 pick a reply |
+| G | Talk to the person in front of you. While talking, 1 to 5 pick a reply, 6 offers a job (Act 4), 7 lets you type anything |
 | Left mouse | Shoot or punch |
 | Right mouse | Aim over the shoulder |
 | Tab (hold) | Weapon wheel: move the mouse to pick, release to equip. Time slows while it's open |
@@ -105,6 +105,24 @@ Friends appear in the phone's **Contacts** app. Tap one to call them for backup;
 
 Unlocks after Opening Night. Meet the crew at Casa Frida, take a boat to Star Cay, move while Static jams the radios for two minutes, hold **E** at the boathouse safe while your crew covers you, then lose the police. The last mission, **Coral Way**, ends the story at the diner.
 
+## Residents with their own lives (v9)
+
+Ten named residents live in Solana City: a nurse, a barista, a mechanic, a surf instructor, a bouncer and more. Each has a home, a job, needs (hunger, energy, friends, fun) and money, and decides what to do next by what they need most: they go to work, grab food, meet their friend at the beach, jog, shop and sleep at night. Walk up and press **G** to see what they're doing right now.
+
+**Talk freely (7).** While talking to anyone, press **7** and type. If Ollama is running on your computer (it is on yours, with llama3.2:3b), the game asks your local AI to answer in character, knowing their name, job, mood and what they're doing. Without it they still answer from their situation. Only works when you play from your computer (the desktop launcher), never sent online.
+
+**Your partner lives too.** Whoever you're not playing goes about their day: Frida visits the diner and the beach, Rafa the garage and the marina, both go home at night. Switch with **C** and pick up wherever they are.
+
+## Levels, medals and achievements (v9)
+
+- **XP and levels**: missions, new friends, hires, adopted pets, collected takings and losing the cops give XP. Each level pays a cash bonus.
+- **Mission medals**: every mission is rated GOLD, SILVER or BRONZE from your time against the mission's par and the damage you took. Replay for gold.
+- **Achievements**: 16 to unlock, from First Wheels to Mogul. See them all in the phone's **Profile** app.
+
+## Fuel
+
+A full tank now lasts a long session, and an empty tank never strands you: the engine just runs weak until you refuel at a ⛽ station.
+
 ## Act 4: Open for Business (v8)
 
 After the ending (Coral Way) the diner is yours and the empire game starts.
@@ -112,7 +130,9 @@ After the ending (Coral Way) the diner is yours and the empire game starts.
 - **Uninvited**: Los Tiburones come for protection money. Your partner joins you; call friends from Contacts. Hold off three waves.
 - **Running businesses**: every in-game hour each business with stock and staff puts money in its safe. Stand at its door and press **E** to collect. Keep stock up with supply runs (cheaper) or delivery (instant). Upgrades raise income. Staff personality matters: hustlers and kind people earn more, grumpy ones less.
 - **Raids**: once a safe holds more than $3,000, Los Tiburones may hit that business. Go and stop them, or they empty the safe.
-- **For sale**: Quintero Motors ($25,000), Teo's Boat Charters ($40,000), Club Velvet ($90,000), all in the Empire app.
+- **Quintero Motors** (Rafa): fill three customer orders, a cab, an SUV and a pickup, delivered undamaged, and the garage is yours.
+- **Charter Season** (Rafa): run two tourists by boat from the marina to the Star Cay pier in three minutes while Tiburon gunmen wait on the pier.
+- **For sale**: Club Velvet ($90,000) in the Empire app; the garage and charters can also be bought outright.
 
 ## Play on your computer
 

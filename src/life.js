@@ -184,11 +184,11 @@ export class Life {
     // fuel + engine
     const car = G.inCar(); const panel = $('carpanel');
     if (car && !car.m.boat) {
-      if (car.fuel === undefined) car.fuel = rand(0.35, 0.9);
-      const burn = 0.00035 + Math.abs(car.throttle) * 0.0018 * (0.4 + clamp(Math.abs(car.speed) / car.m.top, 0, 1));
+      if (car.fuel === undefined) car.fuel = rand(0.75, 1);
+      const burn = (0.00035 + Math.abs(car.throttle) * 0.0018 * (0.4 + clamp(Math.abs(car.speed) / car.m.top, 0, 1))) / 5; // a full tank lasts a long session
       const before = car.fuel; car.fuel = Math.max(0, car.fuel - burn * dt);
       if (before > 0.15 && car.fuel <= 0.15) G.hud.note('Fuel low. Solana Fuel stations are marked ⛽ on the map.');
-      if (before > 0 && car.fuel <= 0) G.hud.note('Out of fuel. Push it to a station or find another ride.');
+      if (before > 0 && car.fuel <= 0) G.hud.note('Running on fumes: the engine is weak until you refuel at a ⛽ station.');
       panel.style.display = 'block'; $('fuelbar').style.width = (car.fuel * 100).toFixed(1) + '%';
       const eh = clamp(car.health / 1000, 0, 1); const eb = $('engbar'); eb.style.width = (eh * 100).toFixed(1) + '%'; eb.style.background = eh > 0.6 ? '#3ecf6a' : eh > 0.3 ? '#ffc145' : '#ff4a3d';
       // engine smoke when badly damaged

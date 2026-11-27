@@ -5,7 +5,7 @@ import { crossStreet } from './hud.js';
 import { DV } from './npc.js';
 import { chapter2Defs, CoralWay, PaperTrail, OpeningNight } from './chapter2.js';
 import { chapter3Defs, LowTide, Homecoming } from './chapter3.js';
-import { chapter4Defs, GrandReopening, Uninvited } from './chapter4.js';
+import { chapter4Defs, GrandReopening, Uninvited, QuinteroMotors, CharterSeason } from './chapter4.js';
 
 export function makeMarker(scene, color, r = 2.2, h = 3.2) {
   const mat = new THREE.ShaderMaterial({
@@ -78,18 +78,18 @@ export class Missions {
   }
   start(d) {
     const G = this.G; G.audio.click();
-    const M = { hot: HotMerch, late: LateShift, golden: GoldenHour, van: MutualInterest, static: StaticLine, dorado: IslaDorado, coralway: CoralWay, receipts: PaperTrail, galleria: OpeningNight, lowtide: LowTide, homecoming: Homecoming, reopening: GrandReopening, uninvited: Uninvited }[d.id];
-    const begin = () => { G.hud.big(d.title, d.blurb, '#ffc145', 3); this.active = new M(G, this, d); };
+    const M = { hot: HotMerch, late: LateShift, golden: GoldenHour, van: MutualInterest, static: StaticLine, dorado: IslaDorado, coralway: CoralWay, receipts: PaperTrail, galleria: OpeningNight, lowtide: LowTide, homecoming: Homecoming, reopening: GrandReopening, uninvited: Uninvited, motors: QuinteroMotors, charters: CharterSeason }[d.id];
+    const begin = () => { G.hud.big(d.title, d.blurb, '#ffc145', 3); this.active = new M(G, this, d); G.progress?.onMissionStart(d); };
     if (d.intro && G.director) G.director.play(d.intro, { onDone: begin }); else begin();
   }
   pass(reward, text) {
     const G = this.G; const d = this.active.def; this.done.add(d.id); this.active.cleanup?.(); this.active = null; G.duo?.onMission();
     G.cash += reward; G.audio.passed(); G.hud.big('MISSION PASSED', `${text || d.title}  ·  +$${reward.toLocaleString()}`, '#ffc145', 5);
-    G.hud.objective(''); G.waypoint = null; G.persist();
+    G.hud.objective(''); G.waypoint = null; G.progress?.onMissionPass(d, reward); G.persist();
     if (d.outro && G.director) setTimeout(() => { if (!G.director.active) G.director.play(d.outro, { onDone: () => { if (d.id === 'dorado') G.hud.big('CHAPTER 2', 'The Painted Ledger. Detective Brandt is waiting at Hopper\'s Diner.', '#ff4f8b', 8); if (d.id === 'galleria') G.hud.big('CHAPTER 3', 'Low Tide. The crew meets at Casa Frida. Make some friends first: they can come with you.', '#ff4f8b', 8); } }); }, 4500);
-    if (!['homecoming', 'reopening', 'uninvited'].includes(d.id) && this.defs.every(x => this.done.has(x.id))) setTimeout(() => G.hud.big('SOLANA IS YOURS', 'Every job done. Free roam, Glimpse events and robberies keep going.', '#ff4f8b', 6), 6000);
+    if (!['homecoming', 'reopening', 'uninvited', 'motors', 'charters'].includes(d.id) && this.defs.every(x => this.done.has(x.id))) setTimeout(() => G.hud.big('SOLANA IS YOURS', 'Every job done. Free roam, Glimpse events and robberies keep going.', '#ff4f8b', 6), 6000);
   }
-  fail(reason) { const G = this.G; if (!this.active) return; this.active.cleanup?.(); this.active = null; G.hud.big('MISSION FAILED', reason, '#ff4040', 4); G.hud.objective(''); G.waypoint = null; }
+  fail(reason) { const G = this.G; if (!this.active) return; G.progress?.onMissionFail(); this.active.cleanup?.(); this.active = null; G.hud.big('MISSION FAILED', reason, '#ff4040', 4); G.hud.objective(''); G.waypoint = null; }
   onEvent(type, data) { this.active?.onEvent?.(type, data); }
 }
 

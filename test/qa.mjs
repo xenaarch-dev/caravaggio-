@@ -25,9 +25,9 @@ const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--window-size=1280,720', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage(); await page.setViewport({ width: 1280, height: 720 });
 const errors = [];
-page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
+page.on('console', m => { if (m.type() === 'error' && !/ERR_CONNECTION_REFUSED/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
 page.on('pageerror', e => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 600)));
-page.on('requestfailed', r => errors.push('requestfailed: ' + r.url().replace(/^.*?:\d+/, '')));
+page.on('requestfailed', r => { if (!r.url().includes(':11434/')) errors.push('requestfailed: ' + r.url().replace(/^.*?:\d+/, '')); }); // the optional local AI (Ollama) probe may find nothing
 page.on('response', r => { if (r.status() >= 400) errors.push('http ' + r.status() + ': ' + r.url().replace(/^.*?:\d+/, '')); });
 
 const results = [];
@@ -297,6 +297,7 @@ await scenario('social', async () => {
     if (peds[0].ai.mode !== 'confront') return { err: 'tough ped did not confront: ' + modes };
     if (peds[1].ai.mode !== 'film') return { err: 'gossip did not film: ' + modes };
     if (!(peds[2].fleeT > 0)) return { err: 'nervous ped did not flee: ' + modes };
+    const f0 = { x: peds[2].ch.pos.x, z: peds[2].ch.pos.z }; await until(() => Math.hypot(peds[2].ch.pos.x - f0.x, peds[2].ch.pos.z - f0.z) > 2, 3000); if (Math.hypot(peds[2].ch.pos.x - f0.x, peds[2].ch.pos.z - f0.z) <= 2) return { err: 'fleeing ped did not actually run' };
     peds.forEach(p => { p.ai.mode = 'wander'; p.fleeT = 0; });
     return { info: `${P.name} (${P.trait}) → friend, backup arrived, reactions ${modes.join(' / ')}` };
   });
@@ -385,9 +386,47 @@ await scenario('chapter-4', async () => {
     const alive = () => E.raid ? E.raid.guards.filter(g => !g.ch.dead && g.ch.health > 0) : [];
     for (let w = 0; w < 6 && !M.done.has('uninvited'); w++) { await until(() => M.done.has('uninvited') || alive().length > 0, 5000); for (const g of alive()) g.ch.health = 0; await until(() => M.done.has('uninvited') || alive().length > 0, 8000); }
     G.damagePlayer = dmg; if (!M.done.has('uninvited')) return { err: 'uninvited did not pass (wave ' + (E.raid && E.raid.wave) + ', dead ' + pc.dead + ', guards ' + (E.raid && JSON.stringify(E.raid.guards.map(g => [g.ch.health, g.ch.dead]))) + ', cine ' + !!G.director.active + ', active ' + (M.active && M.active.def.id) + ')' }; log.push('uninvited');
-    G.wanted.level = 0; return { log };
+    // Quintero Motors: three orders delivered clean
+    G.damagePlayer = () => {}; M.active = null; M.start(def('motors')); await until(() => !!M.active); const qm = M.active; if (!qm) return { err: 'motors did not start' };
+    for (const key of ['taxi', 'caiman', 'pelican']) {
+      const v = new G.VehicleClass(key, G.scene, 0xffffff); v.pos.set(qm.drop.x + 12, 0, qm.drop.z); v.mode = 'parked'; G.vehicles.push(v); G._test.enterCar(v);
+      await until(() => G.inCar() === v, 3000); v.pos.set(qm.drop.x, 0, qm.drop.z); v.speed = 0; const k0 = qm.k;
+      if (!await until(() => qm.k > k0 || M.done.has('motors'), 8000)) return { err: 'order ' + key + ' not accepted' };
+    }
+    if (!await until(() => M.done.has('motors'), 5000) || !E.owned('garage')) return { err: 'motors did not pass' }; log.push('motors');
+    await until(() => !G.director.active, 20000); if (G.inCar()) G.exitCar(true);
+    // Charter Season: boat to the pier in time
+    M.active = null; M.start(def('charters')); await until(() => !!M.active); const cs = M.active; if (!cs) return { err: 'charters did not start' };
+    const boat = new G.VehicleClass('tarpon', G.scene, 0xffffff); boat.pos.set(G.world.marina.x + 30, 0, G.world.marina.z); boat.mode = 'parked'; G.vehicles.push(boat); G._test.enterCar(boat);
+    if (!await until(() => cs.stage === 1, 5000)) return { err: 'tourists did not board' };
+    boat.pos.set(cs.pier.x, 0, cs.pier.z + 25); boat.speed = 0;
+    if (!await until(() => M.done.has('charters'), 8000)) return { err: 'charter run did not finish' };
+    if (!E.owned('charters')) return { err: 'charters not owned' }; log.push('charters');
+    G.damagePlayer = dmg; if (G.inCar()) G.exitCar(true); G.wanted.level = 0;
+    const L = G.progress.level(); log.push('level ' + L.lv + ', medals ' + Object.keys(G.save.progress.medals).length);
+    return { log };
   });
   return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
+});
+
+// ---------------------------------------------------------------- agents: residents live their own lives
+await scenario('agents', async () => {
+  const r = await ev(async () => {
+    const A = G.agents, wait = ms => new Promise(r => setTimeout(r, ms)); const until = async (f, ms = 8000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 60000) { if (f()) return true; await wait(50); } return false; } finally { G.noRender = false; } };
+    if (!A || !A.ready || A.list.length < 8) return { err: 'agents not ready: ' + (A && A.list.length) };
+    const acts = A.list.map(a => a.act); const p0 = A.list.map(a => ({ x: a.ch.pos.x, z: a.ch.pos.z }));
+    await until(() => false, 6000);
+    const moved = A.list.filter((a, i) => Math.hypot(a.ch.pos.x - p0[i].x, a.ch.pos.z - p0[i].z) > 1 || a.inside).length;
+    if (moved < 5) return { err: 'agents are not going anywhere (' + moved + ' moved)' };
+    // talk to one and ask something (scripted reply when no local AI)
+    const a = A.list.find(x => !x.inside) || A.list[0]; a.inside = false; a.ch.root.visible = true; const reply = await A.ask(a.ch, 'What is your job?');
+    if (!reply || reply.length < 3) return { err: 'no reply from agent' };
+    // the off-duty protagonist moves on their own
+    const other = G.players[1 - G.cur]; const o0 = { x: other.ch.pos.x, z: other.ch.pos.z }; A.off && (A.off.stayT = 0); await until(() => Math.hypot(other.ch.pos.x - o0.x, other.ch.pos.z - o0.z) > 2, 12000);
+    const om = Math.hypot(other.ch.pos.x - o0.x, other.ch.pos.z - o0.z);
+    return { info: `${A.list.length} residents (${[...new Set(acts)].join(', ')}), ${moved} active, ${a.ch.persona.name} says "${reply.slice(0, 50)}", ${other.name} moved ${om.toFixed(0)} m on their own, local AI ${A.llm.ok ? 'on' : 'off'}` };
+  });
+  return r.err ? { fail: r.err } : { info: r.info };
 });
 
 // ---------------------------------------------------------------- save integrity (tampered storage must not crash the game)

@@ -34,6 +34,8 @@ import { Missions, Feed, makeMarker } from './missions.js';
 import { Audio } from './audio.js';
 import { Social, TRAIT_LABEL } from './social.js';
 import { Empire } from './empire.js';
+import { Progress } from './progress.js';
+import { Agents } from './agents.js';
 import { StoryTracker, MAIN_STORY, CHAPTERS } from './chapter3.js';
 
 const $ = id => document.getElementById(id);
@@ -92,7 +94,7 @@ let _dynT = 0, _dynN = 0, _dynDone = false; // one-time resolution calibration s
 const SOFT_GPU = (() => { try { const gl = renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); const r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; return /swiftshader|basic render|llvmpipe|software/i.test(r) ? r : null; } catch (e) { return null; } })();
 if (SOFT_GPU) { QUALITY.low.pr = 0.55; if (!save.quality) qName = 'low'; }
 // a real gaming GPU (RTX / Radeon RX / Arc) starts on ULTRA: ambient occlusion and the sharper image; the one-time frame-rate check scales it back if needed
-if (!SOFT_GPU && !save.quality) { try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; if (/RTX|GTX 1[06-9]|Radeon RX|Arc A/i.test(r)) qName = 'ultra'; } catch (err) { /* keep high */ } }
+if (!SOFT_GPU && !save.quality) { try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'), r = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; if (/RTX|GTX 1[06-9]|Radeon RX|Arc A/i.test(r)) qName = 'high'; /* smooth first; ULTRA is one click away in the pause menu */ } catch (err) { /* keep high */ } }
 function softGpuBanner() {
   if (!SOFT_GPU || document.getElementById('gpuwarn')) return;
   const d = document.createElement('div'); d.id = 'gpuwarn';
@@ -195,7 +197,7 @@ function init() {
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
   G.voices = new Voices(G);
   G.interiors = new Interiors(G);
-  G.social = new Social(G); G.story = new StoryTracker(G); G.empire = new Empire(G);
+  G.social = new Social(G); G.story = new StoryTracker(G); G.empire = new Empire(G); G.progress = new Progress(G); G.agents = new Agents(G);
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
@@ -223,6 +225,7 @@ function init() {
 
 // ---------------- input ----------------
 addEventListener('keydown', e => {
+  if (G.typing) return; // typing to someone
   if (e.repeat) { G.keys.add(e.code); return; }
   G.keys.add(e.code); G.keysOnce.add(e.code);
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
@@ -287,7 +290,7 @@ function openApp(i) {
     v.innerHTML = back + `<h3>BuxBank</h3><div class="row"><span>Wallet</span><b>$${Math.floor(G.cash).toLocaleString()}</b></div><div class="row"><span>Bank</span><b>$${Math.floor(G.bank).toLocaleString()}</b></div><p style="opacity:.7">Wallet cash is lost if you get wasted or busted. Deposit at any Kwik Stop ATM.</p>`;
   } else if (i === 3) {
     const s = G.profile.stats;
-    v.innerHTML = back + `<h3>Profile</h3><div class="row"><span>Character</span><b>${G.player().name}</b></div><div class="row"><span>Criminal profile</span><b>${G.profile.tier()}</b></div><div class="row"><span>Kills</span><b>${s.kills}</b></div><div class="row"><span>Robberies</span><b>${s.robberies}</b></div><div class="row"><span>Cars taken</span><b>${s.cars}</b></div><div class="row"><span>Crimes reported</span><b>${s.crimes}</b></div><div class="row"><span>Glimpse followers</span><b>${G.stats.followers.toLocaleString()}</b></div><div class="row"><span>Strength</span><b>${Math.round(G.stats.strength)}/100</b></div><div class="row"><span>Fish caught</span><b>${G.stats.fish}</b></div><div class="row"><span>Deliveries</span><b>${G.stats.deliveries}</b></div><div class="row"><span>Lost canvases</span><b>${G.stats.canvases.length}/24</b></div><div class="row"><span>Pets</span><b>${G.animals.pets.map(a => a.name).join(', ') || 'none yet'}</b></div>`;
+    v.innerHTML = back + `<h3>Profile</h3><div class="row"><span>Character</span><b>${G.player().name}</b></div><div class="row"><span>Criminal profile</span><b>${G.profile.tier()}</b></div><div class="row"><span>Kills</span><b>${s.kills}</b></div><div class="row"><span>Robberies</span><b>${s.robberies}</b></div><div class="row"><span>Cars taken</span><b>${s.cars}</b></div><div class="row"><span>Crimes reported</span><b>${s.crimes}</b></div><div class="row"><span>Glimpse followers</span><b>${G.stats.followers.toLocaleString()}</b></div><div class="row"><span>Strength</span><b>${Math.round(G.stats.strength)}/100</b></div><div class="row"><span>Fish caught</span><b>${G.stats.fish}</b></div><div class="row"><span>Deliveries</span><b>${G.stats.deliveries}</b></div><div class="row"><span>Lost canvases</span><b>${G.stats.canvases.length}/24</b></div><div class="row"><span>Pets</span><b>${G.animals.pets.map(a => a.name).join(', ') || 'none yet'}</b></div>` + (G.progress ? G.progress.html() : '');
   } else if (i === 4) {
     v.innerHTML = back + '<h3>Jobs</h3>' + G.missions.defs.map(d => `<div class="post" data-id="${d.id}"><b>${d.title}</b> ${G.missions.done.has(d.id) ? '<span style="color:#3ecf6a">✓ DONE</span>' : G.missions.available(d) ? '' : '<span style="opacity:.6">LOCKED</span>'}<br><span style="opacity:.8">${d.blurb}</span><br><span style="opacity:.6">${d.who >= 0 ? G.players[d.who].name + ' only' : 'Rafa or Frida'}</span>${G.missions.available(d) ? '<div class="go">TAP TO SET WAYPOINT</div>' : ''}</div>`).join('');
     v.querySelectorAll('.post').forEach(el => el.onclick = () => { const d = G.missions.defs.find(x => x.id === el.dataset.id); if (G.missions.available(d)) { G.waypoint = { ...d.start }; togglePhone(false); } });
@@ -320,6 +323,7 @@ G.damagePlayer = (amt, from) => {
   if (G.inCar()) { G.inCar().damage(amt * 3); amt *= 0.35; }
   if (ch.armor > 0) { const a = Math.min(ch.armor, amt * 0.7); ch.armor -= a; amt -= a; }
   if (G.diff === 'relaxed') amt *= 0.5;
+  G.progress?.onHurt(amt);
   ch.health -= amt; G.hurtT = 0.4;
   if (ch.health <= 0) wasted();
 };
@@ -786,7 +790,7 @@ function loop(now) {
   const inCine = G.director.update(rdt);
   const sHelp = (!inCine && !deadKind && !sw && G.social) ? G.social.update(dt) : null;
   const eHelp = (!inCine && !deadKind && !sw && G.empire) ? G.empire.update(dt) : null;
-  G.story?.update(rdt);
+  G.story?.update(rdt); G.progress?.update(rdt); if (!inCine) G.agents?.update(dt);
   const photo = !!G.activities.photo;
   if (G.keysOnce.has('KeyK') && !inCine && !deadKind && !sw) G.activities.togglePhoto();
   if (inCine) { /* cutscene owns the camera */ }
@@ -799,7 +803,7 @@ function loop(now) {
   else updateOnFoot(dt, rdt);
 
   // idle partner
-  const other = G.players[1 - G.cur]; if (!other.car && !G.social?.partnerActive()) other.ch.animate(dt, 0);
+  const other = G.players[1 - G.cur]; if (!other.car && !G.social?.partnerActive() && !G.agents?.ready) other.ch.animate(dt, 0); // otherwise the off-duty protagonist animates themselves
   for (const pl of G.players) if (pl.car) { pl.ch.pos.copy(pl.car.pos); }
 
   G.npcs.update(dt);

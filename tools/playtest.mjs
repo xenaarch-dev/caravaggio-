@@ -38,4 +38,8 @@ await hold('KeyW', 1500); await snap('after_W_2');
 await look(-1300); await snap('looked_left');
 await hold('KeyW', 1500); await snap('after_W_3');
 await hold('KeyW', 400); await page.keyboard.down('ShiftLeft'); await hold('KeyW', 2500); await page.keyboard.up('ShiftLeft'); await snap('sprint');
+// talk to a resident (local AI if Ollama is running)
+const talk = await ev(async () => { const A = G.agents; if (!A?.ready) return { err: 'agents not ready' }; await A.checkLLM(); const a = A.list.find(x => !x.inside) || A.list[0]; const pc = G.playerChar(); a.inside = false; a.ch.root.visible = true; a.path = []; a.ch.pos.set(pc.pos.x + 1.3, 0, pc.pos.z); G.social.open({ ch: a.ch, agent: a, job: 'agent' }); const t0 = performance.now(); const reply = await A.ask(a.ch, 'Hey! What are you up to today?'); G.social.reply(reply); G.social.render(); return { who: a.ch.persona.name, llm: A.llm.ok, model: A.llm.model, secs: +((performance.now() - t0) / 1000).toFixed(1), reply }; });
+log('talk', JSON.stringify(talk)); await new Promise(r => setTimeout(r, 600)); await snap('talk_resident');
+const res = await ev(() => G.agents.list.map(a => `${a.ch.persona.name}: ${a.inside ? 'inside, ' : ''}${G.agents.status(a.ch)}`)); log('residents', JSON.stringify(res));
 log('done'); await browser.close();

@@ -6,6 +6,15 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v9: residents with their own lives, levels, more Act 4
+
+- **AI residents**: ten named people with homes, jobs, needs and friendships run their days with utility AI. Press 7 while talking to type anything; with Ollama running locally they answer in character through your own GPU.
+- **Off-duty protagonist**: the character you aren't playing lives their own day.
+- **Levels, medals, achievements**: XP from everything, GOLD/SILVER/BRONZE mission ratings, 16 achievements in the Profile app.
+- **Act 4**: Quintero Motors and Charter Season join Grand Reopening and Uninvited.
+- **Fuel** lasts five times longer and an empty tank limps instead of stranding you.
+- **Docs**: ARCHITECTURE, TESTING, DEPLOY and an incident postmortem in `docs/`.
+
 ## What's new in v7: people, friends and the finale
 
 - **Everyone is somebody.** Every pedestrian, waiter and clerk has a name, one of eight personalities (friendly, kind, gossip, tough, grumpy, nervous, flirty, hustler), a mood and an opinion of you.

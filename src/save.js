@@ -31,6 +31,8 @@ export function sanitize(raw) {
   if (Array.isArray(raw.pets)) s.pets = raw.pets.slice(0, 6).map(p => ({ kind: str(p?.kind, 16), breed: str(p?.breed, 32), name: str(p?.name, 24), bond: num(p?.bond, 0, 100, 10) })).filter(p => p.kind && p.breed);
   if (raw.chapter2 && typeof raw.chapter2 === 'object') s.chapter2 = flatObj(raw.chapter2);
   if (raw.diff === 'relaxed' || raw.diff === 'normal') s.diff = raw.diff;
+  if (raw.progress && typeof raw.progress === 'object') { const q = raw.progress, md = {}, ac = {}; if (q.medals && typeof q.medals === 'object') for (const [k, v] of Object.entries(q.medals).slice(0, 80)) if (/^[a-z0-9]{1,24}$/.test(k)) md[k] = num(v, 0, 3, 0); if (q.ach && typeof q.ach === 'object') for (const [k, v] of Object.entries(q.ach).slice(0, 60)) if (/^[a-z0-9-]{1,24}$/.test(k)) ac[k] = num(v, 0, 1e13, 1);
+    s.progress = { xp: num(q.xp, 0, 1e8, 0), medals: md, ach: ac, bellyRubs: num(q.bellyRubs, 0, 1e6, 0), escapes3: num(q.escapes3, 0, 1e6, 0), topSpeed: num(q.topSpeed, 0, 200, 0), nightOwl: !!q.nightOwl }; }
   if (raw.chapter3 && typeof raw.chapter3 === 'object') s.chapter3 = flatObj(raw.chapter3);
   if (raw.empire && typeof raw.empire === 'object') { const e = raw.empire, ids = ['diner', 'garage', 'charters', 'club'], pick = (o, f) => { const r = {}; if (o && typeof o === 'object') for (const k of ids) if (k in o) r[k] = f(o[k]); return r; };
     s.empire = { unlocked: !!e.unlocked, rep: num(e.rep, 0, 100, 0), owned: pick(e.owned, v => !!v), stock: pick(e.stock, v => num(v, 0, 100, 0)), safe: pick(e.safe, v => num(v, 0, 1e6, 0)), up: pick(e.up, v => num(v, 0, 3, 0)),

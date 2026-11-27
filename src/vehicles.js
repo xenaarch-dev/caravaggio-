@@ -208,7 +208,7 @@ export class Vehicle {
     // v5: fuel, damage-dependent power, random stalls when the engine is wrecked
     const hf = clamp(this.health / 1000, 0, 1);
     if (this.stallT > 0) this.stallT -= dt; else if (hf < 0.3 && hf > 0 && this.mode === 'player' && Math.random() < dt * 0.05) { this.stallT = 1.1; }
-    const thr = dead || this.fuel <= 0 || this.stallT > 0 ? 0 : this.throttle;
+    const thr = dead || this.stallT > 0 ? 0 : this.fuel <= 0 ? this.throttle * 0.45 : this.throttle; // empty tank = limp home, never stranded
     const topF = hf < 0.6 ? 0.55 + 0.45 * hf / 0.6 : 1, top = m.top * topF;
     // engine
     if (thr > 0) vf += thr * m.accel * topF * (1 - clamp(vf / top, 0, 1) ** 2) * dt;
