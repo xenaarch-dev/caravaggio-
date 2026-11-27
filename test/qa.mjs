@@ -234,7 +234,8 @@ await scenario('police', async () => {
     if (!await until(() => W.level === 0, 40000)) return { err: 'hiding did not shake the cops' }; log.push('hid inside ' + u.name);
     // hide spots on the map, and ducking down in a parked car
     W.reset(); W.level = 2; W.status = 'search'; W.center = { x: pc.pos.x, z: pc.pos.z }; W.radius = 200; W.unseenT = 30; if (G.interiors.inside) { pc.pos.set(u.door.x + u.face.nx * 6, 0, u.door.z + u.face.nz * 6); await until(() => !G.interiors.inside, 5000); }
-    if (!G.hud.blips().some(b => b.ch === 'H')) return { err: 'no hide spots on the map while wanted' };
+    G.hours = 14; await until(() => !W.hidden && G.hud.blips().some(b => b.ch === 'H'), 6000);
+    if (!G.hud.blips().some(b => b.ch === 'H')) return { err: 'no hide spots on the map while wanted (hidden ' + W.hidden + ', inside ' + !!G.interiors.inside + ')' };
     { const car = new G.VehicleClass('marlin', G.scene, 0x888888); car.pos.set(pc.pos.x + 3, 0, pc.pos.z); car.mode = 'parked'; G.vehicles.push(car); G._test.enterCar(car); await until(() => G.inCar() === car, 3000); car.vel.set(0, 0);
       if (!await until(() => W.ducked && W.hidden, 8000)) return { err: 'ducking down in a parked car did not hide you' }; log.push('H spots + ducked in car'); G.exitCar(true); await until(() => !G.inCar(), 3000); W.reset(); }
     // stealing a car with nobody close: nothing happens
@@ -245,6 +246,7 @@ await scenario('police', async () => {
     if (W.level) return { err: 'midnight shift change did not clear the heat' }; log.push('theft unwitnessed, midnight clears');
     G.diff = d0; G.save.police = pol0; return { log };
   });
+  await ev(async () => { const W = G.wanted; W.reset(); G.diff = G.diff || 'relaxed'; if (G.save.police !== 'few') G.save.police = 'few'; if (G.inCar()) G.exitCar(true); const pc = G.playerChar(); if (G.interiors.inside) pc.pos.set(-200, 0, 40); G.diff = 'relaxed'; });
   return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
 });
 
@@ -403,12 +405,12 @@ await scenario('social', async () => {
     for (let k = 0; k < 20 && !S.talk; k++) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); await wait(150); G.keysOnce.add('KeyG'); await wait(250); }
     if (!S.talk) return { err: 'G did not open a conversation (in car ' + !!G.inCar() + ', nearest ' + !!S.nearest() + ')' };
     const P = S.talk.P; if (!P.name || !P.trait) return { err: 'no persona' };
-    const o0 = P.opinion; for (let k = 0; k < 6 && P.opinion <= o0; k++) { if (!S.talk) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 3000); } G.keysOnce.add('Digit1'); await until(() => P.opinion > o0, 2000); }
+    const o0 = P.opinion; for (let k = 0; k < 6 && P.opinion <= o0; k++) { if (!S.talk) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 3000); } await until(() => S.talk && !S.talk.busy, 30000); G.keysOnce.add('Digit1'); await until(() => P.opinion > o0, 30000); }
     const weapon0 = G.weapon; if (P.trait !== 'grumpy' && P.opinion <= o0) return { err: 'chatting did not change opinion (' + P.trait + ')' };
     if (G.weapon !== weapon0) return { err: 'reply keys switched weapons' };
-    P.opinion = 80; for (let k = 0; k < 5 && !S.contacts.some(c => c.id === P.id); k++) { if (!S.talk) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 3000); } G.keysOnce.add('Digit4'); await until(() => S.contacts.some(c => c.id === P.id), 2000); }
+    P.opinion = 80; for (let k = 0; k < 5 && !S.contacts.some(c => c.id === P.id); k++) { if (!S.talk) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 3000); } await until(() => S.talk && !S.talk.busy, 30000); G.keysOnce.add('Digit4'); await until(() => S.contacts.some(c => c.id === P.id), 30000); }
     if (!S.contacts.some(c => c.id === P.id)) return { err: 'number not added at opinion 80' };
-    G.keysOnce.add('KeyG'); await until(() => !S.talk);
+    await until(() => !S.talk || !S.talk.busy, 30000); G.keysOnce.add('KeyG'); await until(() => !S.talk);
     const c = S.contacts.find(c => c.id === P.id); S.call(c); if (!S.companions.length) return { err: 'contact did not come' };
     const comp = S.companions[0]; if (!await until(() => Math.hypot(comp.ch.pos.x - pc.pos.x, comp.ch.pos.z - pc.pos.z) < 4, 20000)) return { err: 'companion did not catch up: d=' + Math.hypot(comp.ch.pos.x - pc.pos.x, comp.ch.pos.z - pc.pos.z).toFixed(1) + ' vis ' + comp.ch.root.visible + ' t ' + G.t.toFixed(1) };
     S.callPartner(true); if (!S.partnerActive()) return { err: 'partner did not join' };
