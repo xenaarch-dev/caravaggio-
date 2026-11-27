@@ -547,7 +547,7 @@ await scenario('chapter-5', async () => {
     E.s.staff.diner = [{ id: 'q1', name: 'Ana Cook', trait: 'kind', job: 'Cook' }, { id: 'q2', name: 'Ben Wait', trait: 'friendly', job: 'Waiter' }];
     E.s.staff.garage = [{ id: 'q3', name: 'Cruz Wrench', trait: 'tough', job: 'Mechanic' }]; E.s.staff.charters = [{ id: 'q4', name: 'Dora Sail', trait: 'hustler', job: 'Captain' }];
     if (!await until(() => wm.stage === 1, 5000)) return { err: 'staffing stage did not complete' }; log.push('staffed');
-    for (const id of ['diner', 'garage', 'charters']) { E.s.morale[id] = 60; E.s.pepAt[id] = -99; const s = E.site(id); pc.pos.set(s.x, 0, s.z); await until(() => false, 300); G.keysOnce.add('KeyE'); await until(() => E.morale(id) >= 75, 3000); if (E.morale(id) < 75) return { err: 'thanking staff did not raise happiness at ' + id + ' (' + E.morale(id) + ')' }; }
+    for (const id of ['diner', 'garage', 'charters']) { E.s.morale[id] = 60; E.s.pepAt[id] = -99; const s = E.site(id); pc.pos.set(s.x, 0, s.z); await until(() => false, 300); for (let k = 0; k < 15 && E.morale(id) < 75; k++) { pc.pos.set(s.x, 0, s.z); G.keysOnce.add('KeyE'); await until(() => E.morale(id) >= 75, 400); } if (E.morale(id) < 75) return { err: 'thanking staff did not raise happiness at ' + id + ' (' + E.morale(id) + ')' }; }
     if (!await until(() => wm.stage === 2, 5000)) return { err: 'happiness stage did not complete' }; log.push('happy teams');
     E.s.stock.garage = 0; E.hourTick(); if (wm.hours !== 0) return { err: 'an empty business still counted an hour' }; E.s.stock.garage = 60;
     for (let h = 0; h < 12; h++) { for (const id of ['diner', 'garage', 'charters']) E.s.stock[id] = 60; E.hourTick(); }

@@ -6,6 +6,7 @@
 // answer in character; otherwise they reply from their situation.
 import * as THREE from 'three';
 import { navPath } from './npc.js';
+import { PED_KINDS } from './characters.js';
 import { tierOf } from './convo.js';
 import { rand, pick, wrapAngle, BEACH_X } from './config.js';
 
@@ -39,12 +40,14 @@ export class Agents {
   }
   // build the residents once the interiors (homes and workplaces) exist
   init() {
-    const G = this.G, I = G.interiors; if (!I || this.ready) return; this.ready = true;
+    const G = this.G, I = G.interiors; if (!I || this.ready) return;
+    const listed = (window.__PED_LIST || []).length; if (listed && PED_KINDS.length < Math.min(listed, 12) && G.t < 90) return; // wait for the ped models (slow machines load them late)
+    this.ready = true;
     const houses = I.units.filter(u => u.kind === 'house'), shops = I.units.filter(u => u.kind !== 'house');
     const peds = (window.__PED_LIST || []);
     CAST.forEach((c, k) => {
       const home = houses[(k * 37 + 11) % houses.length], work = shops[(k * 53 + 7) % shops.length];
-      const kinds = peds.filter(p => p.g === c.g).map(p => p.id); const kind = kinds.length ? kinds[(k * 3) % kinds.length] : (c.g === 'f' ? 'female' : 'male');
+      const kinds = peds.filter(p => p.g === c.g && PED_KINDS.includes(p.id)).map(p => p.id); const kind = kinds.length ? kinds[(k * 3) % kinds.length] : (c.g === 'f' ? 'female' : 'male');
       const pos = this.doorOut(home); const ch = G.spawnFriend(kind, 0xffffff, pos.x, pos.z);
       ch.persona = { id: 'agent' + k, name: c.name, trait: c.trait, job: 'agent', mood: 0.3, opinion: 45 + Math.random() * 15, female: c.g === 'f', met: false, bio: c.bio, work: c.job };
       const a = { ch, c, k, home, work, needs: { hunger: rand(0.2, 0.6), energy: rand(0.5, 0.9), social: rand(0.2, 0.7), fun: rand(0.2, 0.7) }, money: rand(100, 600), act: 'wander', path: [], target: null, inside: false, stayT: 0, friend: null, chatT: 0, startH: 8 + (k % 4), shiftLen: 7 + (k % 3) };

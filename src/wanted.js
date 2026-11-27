@@ -79,8 +79,9 @@ export class Wanted {
     const G = this.G, I = G.interiors; if (!I) return [];
     if (this._hsT && G.t - this._hsT < 1) return this._hs; this._hsT = G.t;
     const p = G.playerPos(), out = [];
-    for (const u of I.units) { if (u.kind === 'house' || !u.door) continue; const d = Math.hypot(u.door.x - p.x, u.door.z - p.z); if (d > 170 || (I.isOpen && !I.isOpen(u))) continue; out.push({ u, d }); }
-    out.sort((a, b) => a.d - b.d);
+    const homes = [];
+    for (const u of I.units) { if (!u.door) continue; const d = Math.hypot(u.door.x - p.x, u.door.z - p.z); if (d > 170) continue; if (u.kind === 'house') { homes.push({ u, d }); continue; } if (I.isOpen && !I.isOpen(u)) continue; out.push({ u, d }); }
+    out.sort((a, b) => a.d - b.d); if (out.length < 3) { homes.sort((a, b) => a.d - b.d); out.push(...homes.slice(0, 3 - out.length)); } // late at night: a porch and an unlocked back door will do
     return (this._hs = out.slice(0, 4).map(o => ({ x: o.u.door.x + o.u.face.nx * 1.5, z: o.u.door.z + o.u.face.nz * 1.5, ch: 'H', c: '#3ecf6a', edge: false })));
   }
   canSee(x, z, range) { const p = this.G.playerPos(); const d = Math.hypot(p.x - x, p.z - z); return d < range && this.G.world.col.los(x, z, p.x, p.z); }
