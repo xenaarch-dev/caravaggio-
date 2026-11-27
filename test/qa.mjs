@@ -101,6 +101,11 @@ await scenario('walk-and-sprint', async () => {
   return { info: 'moved ' + r.d.toFixed(1) + ' m' };
 });
 
+await scenario('vehicle-facing', async () => {
+  const r = await ev(() => { const bad = []; for (const id of ['sedan', 'police']) { const v = new G.VehicleClass(id === 'police' ? 'police' : 'marlin', G.scene, 0x3366cc); if (v.assetId !== id) v.applyAsset(id); if (v.assetId === id) { const body = v.visual.children.find(c => c.type !== 'Mesh' || c.children.length); if (!body || Math.abs(Math.abs(body.rotation.y) - Math.PI) > 0.01) bad.push(id); const fr = v.wheels.filter(w => w.front); if (v.wheels.length && (!fr.length || fr.some(w => w.g.position.z < 0))) bad.push(id + ' wheels'); } v.remove?.(); } return bad; });
+  return r.length ? { fail: 'backwards models: ' + r.join(', ') } : { info: 'sedan and police turned nose-first, front wheels steer' };
+});
+
 await scenario('drive', async () => {
   const ok = await ev(() => { const p = G.playerPos(); const v = G.vehicles.filter(v => v.mode !== 'ai' || true).sort((a, b) => a.pos.distanceTo(p) - b.pos.distanceTo(p))[0]; if (!v) return false; G._test.enterCar(v); return !!G.inCar(); });
   if (!ok) return { fail: 'could not enter a car' };
@@ -367,9 +372,10 @@ await scenario('chapter-4', async () => {
       for (let k = 0; k < 10 && !S.talk; k++) { ped.talkFreeze = 5; pc.pos.set(ped.ch.pos.x + 1.2, 0, ped.ch.pos.z); G.keysOnce.add('KeyG'); await until(() => !!S.talk, 1500); }
       if (!S.talk) return { err: 'could not talk to a recruit' };
       S.talk.P.opinion = 75; S.render(); // whoever answered, make them a friend
-      const before = (E.s.staff.diner || []).length; G.keysOnce.add('Digit6'); await until(() => (E.s.staff.diner || []).length > before, 3000);
+      await until(() => S.talk && !S.talk.busy, 20000); if (S.talk) { S.talk.P.opinion = 75; S.render(); }
+      const before = (E.s.staff.diner || []).length; G.keysOnce.add('Digit6'); await until(() => (E.s.staff.diner || []).length > before, 20000);
       if ((E.s.staff.diner || []).length <= before) return { err: 'job offer (6) did not hire' };
-      G.keysOnce.add('KeyG'); await until(() => !S.talk, 2000);
+      await until(() => !S.talk || !S.talk.busy, 20000); G.keysOnce.add('KeyG'); await until(() => !S.talk, 2000);
     }
     log.push('hired ' + E.s.staff.diner.map(p => p.job).join('+'));
     if (!await until(() => ro.stage === 1 && E.run)) return { err: 'supply run did not start' };
@@ -443,6 +449,54 @@ await scenario('chapter-5', async () => {
     M.done.delete('velvet'); pc.pos.set(vd.start.x, 0, vd.start.z); await until(() => !G.director.active, 20000); M.active = null; M.start(vd); await until(() => !!M.active); const cv2 = M.active; cv2.sabs[1].prog = 99.9; await until(() => !M.active, 3000);
     if (M.active || M.done.has('velvet')) return { err: 'finished sabotage did not fail the mission' }; M.done.add('velvet'); log.push('fail path ok');
     G.damagePlayer = dmg; return { log };
+  });
+  return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
+});
+
+// ---------------------------------------------------------------- voices: spoken conversations, friendship depth, hangouts, phone calls
+await scenario('voices-talk', async () => {
+  const r = await ev(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 30000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 120000) { if (f()) return true; if (G.director.active) G.keysOnce.add('Space'); await wait(50); } return false; } finally { G.noRender = false; } };
+    if (G.inCar()) G.exitCar(true); G.wanted.level = 0; await until(() => !G.director.active, 15000); const M = G.missions; M.active = null;
+    if (!G.dialogue || !G.convo || !G.daily) return { err: 'dialogue/convo/daily not wired' };
+    await until(() => G.agents.ready, 20000); const pc = G.playerChar(), A = G.agents.list[0], ch = A.ch, P = ch.persona;
+    const park = (a, x, z) => { a.inside = false; a.path = []; a.act = 'wander'; a.stayT = 999; a.ch.root.visible = true; a.ch.pos.set(x, 0, z); };
+    park(A, pc.pos.x + 1.6, pc.pos.z); P.met = false; P.opinion = 45; await until(() => false, 200);
+    const speakers = c => new Set(c.lines.map(l => l.ch === pc ? 'me' : l.ch === ch ? 'them' : l.cast || l.name || '?'));
+    G.keysOnce.add('KeyG'); if (!await until(() => G.social.talk && G.dialogue.cur, 3000)) return { err: 'G did not start a spoken conversation' };
+    const g = G.dialogue.cur; if (g.lines.length < 2 || speakers(g).size < 2) return { err: 'greeting was not a two-way exchange' }; log.push('greet ' + g.lines.length);
+    await until(() => !G.social.talk.busy, 20000); if (!/Chat|Catch up/.test(G.social.panel.textContent)) return { err: 'menu did not come back after greeting' };
+    const subs = document.getElementById('subs'); if (!subs) return { err: 'no subtitles element' };
+    G.keysOnce.add('Digit1'); await until(() => G.social.talk.busy, 2000); const n0 = G.dialogue.cur?.lines.length || 0; const subSeen = subs.textContent.length > 0;
+    await until(() => !G.social.talk.busy, 25000);
+    P.opinion = 92; P.met = true; G.social.remember(P, { k: 'said', text: 'I am getting the diner back' });
+    G.keysOnce.add('Digit1'); await until(() => G.social.talk.busy, 2000); const c4 = G.dialogue.cur, n4 = c4?.lines.length || 0;
+    if (!(n4 > n0 && n4 >= 6)) return { err: `close friends should talk longer (stranger ${n0}, close ${n4})` };
+    if (!subSeen) return { err: 'subtitles did not show' }; log.push(`chat stranger ${n0} vs close ${n4}`);
+    await until(() => !G.social.talk.busy, 60000);
+    if (!G.save.rel || !G.save.rel[P.id] || G.save.rel[P.id].mem.length < 1) return { err: 'relationship/memory not saved' };
+    // hangout in person
+    const busy8 = G.social.talk?.busy, cur8 = G.dialogue.cur?.lines.length; G.keysOnce.add('Digit8'); if (!await until(() => G.daily.hang, 15000)) return { err: 'hang out did not start (busy ' + busy8 + ', cur ' + cur8 + ', talk ' + !!G.social.talk + ', hours ' + G.hours.toFixed(1) + ', place ' + G.daily.pickPlace(P) + ', spot ' + JSON.stringify(G.daily.spotFor(G.daily.pickPlace(P))) + ')' };
+    const h = G.daily.hang; if (!h.comp || !A.hang) return { err: 'friend is not coming along' }; const o0 = P.opinion;
+    pc.pos.set(h.spot.x, 0, h.spot.z); ch.pos.set(h.spot.x + 1.5, 0, h.spot.z);
+    if (!await until(() => h.state === 'talk', 5000)) return { err: 'hangout talk did not begin at the spot' };
+    const hl = G.dialogue.cur?.lines.length || 0; if (hl < 8) return { err: 'hangout conversation too short: ' + hl };
+    if (!await until(() => !G.daily.hang, 60000)) return { err: 'hangout did not finish' };
+    if (P.opinion <= o0 || !(P.mem || []).some(m => m.k === 'hangout') || A.hang) return { err: 'hangout did not raise friendship / remember / release' }; log.push(`hangout ${hl} lines at ${h.spot.name}`);
+    // residents talk to each other near you
+    await until(() => !G.dialogue.cur, 10000);
+    const B = A.friend; park(A, pc.pos.x + 5, pc.pos.z + 3); park(B, pc.pos.x + 6, pc.pos.z + 3); A.act = 'social'; B.act = 'social'; const lead = A.k < B.k ? A : B; lead.chatT = 0;
+    if (!await until(() => G.dialogue.amb && G.dialogue.amb.lines.some(l => l.ch === A.ch) && G.dialogue.amb.lines.some(l => l.ch === B.ch), 6000)) return { err: 'friends did not talk to each other' };
+    log.push('residents chat ' + G.dialogue.amb.lines.length); A.stayT = 0; B.stayT = 0; A.act = 'wander'; B.act = 'wander';
+    // morning call from your partner
+    G.dialogue.cancelAll(); G.save.calledDay = -1; G.hours = 8.4; G.daily.lastHi = 7; G.daily.call = null; G.daily.update(0.016);
+    if (!G.daily.call) return { err: 'no morning call' }; G.keysOnce.add('KeyY'); await until(() => G.dialogue.cur, 3000);
+    const mc = G.dialogue.cur; if (!mc || !mc.opts.phone || mc.lines.length < 6 || !mc.lines.some(l => l.cast === G.players[1 - G.cur].name)) return { err: 'morning call was not a spoken phone call from the partner' };
+    log.push('morning call ' + mc.lines.length); await until(() => !G.dialogue.cur, 40000);
+    // a friend invites you out
+    G.hours = 12; park(A, pc.pos.x + 30, pc.pos.z); A.hang = false; G.daily.friendInvite(); if (!G.daily.call) return { err: 'no friend invite call (friends ' + G.daily.friends().length + ', A ' + A.act + ' tier ' + (P.opinion|0) + ')' }; G.keysOnce.add('KeyY');
+    if (!await until(() => G.daily.hang, 20000)) return { err: 'accepting the invite did not set up a hangout' }; const hi = G.daily.hang; if (hi.present) return { err: 'invite hangout should meet at the spot' };
+    log.push('invite: ' + hi.place + ' at ' + hi.spot.name); G.daily.end(); return { log };
   });
   return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
 });

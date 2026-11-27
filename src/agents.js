@@ -6,6 +6,7 @@
 // answer in character; otherwise they reply from their situation.
 import * as THREE from 'three';
 import { navPath } from './npc.js';
+import { tierOf } from './convo.js';
 import { rand, pick, wrapAngle, BEACH_X } from './config.js';
 
 const CAST = [
@@ -47,6 +48,7 @@ export class Agents {
       const pos = this.doorOut(home); const ch = G.spawnFriend(kind, 0xffffff, pos.x, pos.z);
       ch.persona = { id: 'agent' + k, name: c.name, trait: c.trait, job: 'agent', mood: 0.3, opinion: 45 + Math.random() * 15, female: c.g === 'f', met: false, bio: c.bio, work: c.job };
       const a = { ch, c, k, home, work, needs: { hunger: rand(0.2, 0.6), energy: rand(0.5, 0.9), social: rand(0.2, 0.7), fun: rand(0.2, 0.7) }, money: rand(100, 600), act: 'wander', path: [], target: null, inside: false, stayT: 0, friend: null, chatT: 0, startH: 8 + (k % 4), shiftLen: 7 + (k % 3) };
+      const saved = G.save.rel?.['agent' + k]; if (saved) Object.assign(ch.persona, { opinion: saved.o, met: saved.met, mem: saved.mem || [], seen: saved.seen || {} });
       this.list.push(a); this.decide(a, true);
     });
     // friendships: pairs who meet up
@@ -104,6 +106,7 @@ export class Agents {
     const pc = G.playerChar(); const talking = G.social?.talk?.ch;
     for (const a of this.list) {
       const ch = a.ch; if (ch.dead) { ch.updateDeath?.(dt); continue; }
+      if (a.hang) continue; // out with you: the hangout moves them
       const n = a.needs; n.hunger = Math.min(1, n.hunger + hDt * 0.06); n.energy = Math.max(0, n.energy - hDt * (a.inside && a.act === 'sleep' ? -0.15 : 0.04)); n.social = Math.min(1, n.social + hDt * 0.05); n.fun = Math.min(1, n.fun + hDt * 0.04);
       if (a.act === 'work' && a.inside) a.money += hDt * 25;
       const near = pc && Math.hypot(ch.pos.x - pc.pos.x, ch.pos.z - pc.pos.z) < 240;
@@ -124,6 +127,7 @@ export class Agents {
           const step = Math.min(d, sp * dt * (near ? 1 : 4)); // far from you they get there faster, nobody is watching
           ch.pos.x += dx / d * step; ch.pos.z += dz / d * step; ch.yaw += wrapAngle(Math.atan2(dx, dz) - ch.yaw) * Math.min(1, dt * 6);
           if (near) { G.world.col.circle(ch.pos, ch.r); ch.animate(dt, sp); ch.root.position.copy(ch.pos); ch.root.rotation.y = ch.yaw; }
+          if (near && pc && !G.inCar() && ch.persona?.met && ch.persona.opinion >= 55 && G.t > (a.greetAt || 0) && Math.hypot(ch.pos.x - pc.pos.x, ch.pos.z - pc.pos.z) < 4.5 && !G.social?.talk) { a.greetAt = G.t + 240; G.dialogue?.play(G.convo.passBy(ch), { prio: 'ambient', maxDist: 10 }); }
           else { ch.root.position.copy(ch.pos); }
           a.stuckT = d > (a.lastD || 0) - 0.01 ? (a.stuckT || 0) + dt : 0; a.lastD = d; if (a.stuckT > 4) { ch.pos.set(t.x, 0, t.z); a.stuckT = 0; }
         }
@@ -134,7 +138,7 @@ export class Agents {
       if (a.act === 'jog') { const sp = 3.2; ch.pos.z += sp * dt * a.jogDir; ch.yaw = a.jogDir > 0 ? 0 : Math.PI; if (Math.abs(ch.pos.z) > 600) a.jogDir *= -1; if (near) ch.animate(dt, sp); n.fun = Math.max(0, n.fun - dt * 0.004); }
       else if (a.act === 'social') {
         const f = a.friend; if (f && !f.inside && Math.hypot(f.ch.pos.x - ch.pos.x, f.ch.pos.z - ch.pos.z) < 3) { ch.yaw += wrapAngle(Math.atan2(f.ch.pos.x - ch.pos.x, f.ch.pos.z - ch.pos.z) - ch.yaw) * Math.min(1, dt * 4); n.social = Math.max(0, n.social - dt * 0.006);
-          a.chatT -= dt; if (a.chatT <= 0 && near && pc && Math.hypot(ch.pos.x - pc.pos.x, ch.pos.z - pc.pos.z) < 18) { a.chatT = rand(5, 9); G.voices?.say(ch, pick(['So then he says, "that\'s not my car!"', 'You will never guess who I saw at Hopper\'s.', 'Did you hear about the shootout at the Galleria?', 'I\'m thinking of quitting. For real this time.', 'That new diner on Coral Way? Best coffee in Solana.', 'My landlord raised the rent again.']), { maxDist: 16 }); } }
+          a.chatT -= dt; if (a.chatT <= 0 && near && (f.friend !== a || a.k < f.k) && pc && Math.hypot(ch.pos.x - pc.pos.x, ch.pos.z - pc.pos.z) < 18) { const D = G.dialogue; if (D && !D.cur && !G.director?.active) { if (D.amb) D.stop(D.amb); a.chatT = D.play(G.convo.between(a, f), { prio: 'ambient', maxDist: 18 }) ? rand(22, 38) : 2; } else a.chatT = 2; } }
         if (near) ch.animate(dt, 0);
       } else { n.fun = Math.max(0, n.fun - dt * 0.003); n.energy = Math.min(1, n.energy + dt * 0.001); if (near) ch.animate(dt, 0); }
       ch.root.position.copy(ch.pos); ch.root.rotation.y = ch.yaw;
@@ -160,6 +164,7 @@ export class Agents {
     const isFrida = /frida/i.test(other.name);
     const opts = h >= 23 || h < 7 ? [safe] : isFrida ? [diner && this.doorOut(diner), { x: BEACH_X + 12, z: rand(-300, 300) }, safe] : [garage && { x: garage.pos.x, z: garage.pos.z + 4 }, G.world.marina && { x: G.world.marina.x, z: G.world.marina.z - 8 }, safe];
     const dest = pick(opts.filter(Boolean)) || safe; if (!dest) return;
+    o.where = dest === safe ? 'home' : dest === opts[0] ? (isFrida ? 'diner' : 'garage') : (isFrida ? 'beach' : 'marina');
     o.act = dest === safe ? 'home' : 'out'; o.path = this.route(ch.pos, dest);
   }
   status(ch) { const a = this.list.find(x => x.ch === ch); return a ? (a.path.length ? (a.act === 'sleep' || a.act === 'home' ? 'heading home' : a.act === 'work' ? `on the way to work (${a.c.job})` : `on the way: ${ACT_LABEL[a.act]}`) : ACT_LABEL[a.act]) : null; }
@@ -171,6 +176,24 @@ export class Agents {
     try { const r = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(1500) }); const j = await r.json(); const names = (j.models || []).map(m => m.name); this.llm.model = names.find(n => /llama3|qwen|mistral|gemma|phi/i.test(n)) || names[0] || null; this.llm.ok = !!this.llm.model; }
     catch (e) { this.llm.ok = false; }
     this.llm.checking = false;
+  }
+  // a whole spoken exchange written by the local AI: knows who they are, what they're doing, how close you are, what you said before
+  async dialog(ch, kind = 'chat', n = 6) {
+    const G = this.G, P = ch.persona || {}, a = this.agentOf(ch), me = G.player().name, act = a ? ACT_LABEL[a.act] : 'out and about';
+    if (!this.llm.ok) return null;
+    const close = ['a stranger', 'an acquaintance', 'someone they like', 'a friend', 'a close friend'][tierOf(P)];
+    const mem = (P.mem || []).map(m => m.k === 'said' ? `${me} once told them "${m.text}"` : m.k === 'hangout' ? `they hung out at ${m.place}` : m.k).join('; ');
+    const sys = `Write a short spoken conversation for a crime game set in Solana City, a sunny Florida-style city. Characters: ${P.name} (${P.trait}, works as ${P.work || 'a local'}, ${P.bio || ''}; right now ${act}) and ${me} (${me === 'Frida' ? 'Frida Ortega, who runs her family diner, Hopper\'s, and plans the jobs' : 'Rafa Quintero, driver and mechanic who runs the Docks Garage'}). ${me} is ${close} to ${P.name.split(' ')[0]}. What ${me} is dealing with: ${G.convo?.myDay() || ''}. ${mem ? 'Shared history: ' + mem + '.' : ''} Write exactly ${n} lines, alternating, starting with ${me}. Each line: NAME: text. Natural, warm, specific, under 20 words per line. No stage directions, no emojis.`;
+    try {
+      const r = await fetch('http://127.0.0.1:11434/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(9000), body: JSON.stringify({ model: this.llm.model, stream: false, options: { temperature: 0.85, num_predict: 60 * n }, messages: [{ role: 'system', content: sys }, { role: 'user', content: kind === 'hangout' ? 'They are hanging out together, catching up properly.' : 'They bump into each other and chat.' }] }) });
+      const j = await r.json(), first = P.name.split(' ')[0].toLowerCase(), out = [];
+      for (const raw of String(j.message?.content || '').split('\n')) {
+        const m = raw.replace(/[*_#<>]/g, '').match(/^\s*([A-Za-zÀ-ÿ' ]{2,30}):\s*(.+)$/); if (!m) continue;
+        const who = m[1].trim().toLowerCase(), text = m[2].replace(/\([^)]*\)/g, '').trim().slice(0, 220); if (!text) continue;
+        if (who.startsWith(me.toLowerCase())) out.push({ ch: G.playerChar(), text }); else if (who.includes(first) || who.includes(P.name.toLowerCase())) out.push({ ch, text });
+      }
+      return out.length >= 2 ? out.slice(0, n + 2) : null;
+    } catch (e) { return null; }
   }
   async ask(ch, text) {
     const G = this.G, P = ch.persona || {}, a = this.agentOf(ch), act = a ? ACT_LABEL[a.act] : 'out and about';

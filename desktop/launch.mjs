@@ -25,7 +25,8 @@ server.listen(PORT, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${PORT}/index.html`;
   console.log(`CARAVAGGIO is running at ${url}\nClose the game window, then this window, to quit.`);
   const browsers = process.platform === 'win32'
-    ? [process.env['ProgramFiles'] + '\\Google\\Chrome\\Application\\chrome.exe', process.env['ProgramFiles(x86)'] + '\\Google\\Chrome\\Application\\chrome.exe', process.env['LOCALAPPDATA'] + '\\Google\\Chrome\\Application\\chrome.exe', process.env['ProgramFiles(x86)'] + '\\Microsoft\\Edge\\Application\\msedge.exe', process.env['ProgramFiles'] + '\\Microsoft\\Edge\\Application\\msedge.exe']
+    // Edge first on Windows: it ships dozens of natural neural voices, so every character in the city sounds like a person (set CARAVAGGIO_BROWSER=chrome to override)
+    ? (process.env.CARAVAGGIO_BROWSER === 'chrome' ? [] : [process.env['ProgramFiles(x86)'] + '\\Microsoft\\Edge\\Application\\msedge.exe', process.env['ProgramFiles'] + '\\Microsoft\\Edge\\Application\\msedge.exe']).concat([process.env['ProgramFiles'] + '\\Google\\Chrome\\Application\\chrome.exe', process.env['ProgramFiles(x86)'] + '\\Google\\Chrome\\Application\\chrome.exe', process.env['LOCALAPPDATA'] + '\\Google\\Chrome\\Application\\chrome.exe', process.env['ProgramFiles(x86)'] + '\\Microsoft\\Edge\\Application\\msedge.exe'])
     : process.platform === 'darwin' ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'] : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/microsoft-edge'];
   const exe = browsers.find(b => b && fs.existsSync(b));
   const profile = path.join(HERE, '..', '.profile'); // its own profile: no extensions, saves kept with the game

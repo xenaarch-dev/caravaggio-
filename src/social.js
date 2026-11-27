@@ -5,6 +5,7 @@
 // favours, and they'll come and back you up.
 import * as THREE from 'three';
 import { pick, rand, clamp } from './config.js';
+import { tierOf, TIER } from './convo.js';
 
 const FIRST_F = ['Lucía', 'Camila', 'Valentina', 'Maya', 'Inés', 'Gabriela', 'Nia', 'Priya', 'Sofía', 'Daniela', 'Zoe', 'Aaliyah', 'Marisa', 'Elena', 'Renata', 'Jade', 'Paloma', 'Keisha', 'Nadia', 'Rosa'];
 const FIRST_M = ['Mateo', 'Diego', 'Andrés', 'Marcus', 'Javier', 'Kenji', 'Omar', 'Luis', 'Tomás', 'Dante', 'Rafael', 'Malik', 'Iván', 'Samuel', 'Bruno', 'Elijah', 'Héctor', 'Leo', 'Nico', 'Theo'];
@@ -40,7 +41,7 @@ export class Social {
     this.G = G; this.talk = null; this.passCd = 0; this.companions = []; this.discountUntil = 0; this.nextId = 1;
     G.save.contacts = Array.isArray(G.save.contacts) ? G.save.contacts : [];
     this.panel = document.createElement('div'); this.panel.id = 'talkPanel';
-    this.panel.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);min-width:340px;max-width:460px;background:rgba(12,14,20,.86);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 16px;color:#f4efe6;font:500 14px/1.45 Inter,Arial,sans-serif;display:none;z-index:40;backdrop-filter:blur(6px)';
+    this.panel.style.cssText = 'position:fixed;right:22px;bottom:150px;min-width:300px;max-width:380px;background:rgba(12,14,20,.86);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 16px;color:#f4efe6;font:500 14px/1.45 Inter,Arial,sans-serif;display:none;z-index:40;backdrop-filter:blur(6px)';
     document.body.appendChild(this.panel);
   }
   get contacts() { return this.G.save.contacts; }
@@ -52,7 +53,7 @@ export class Social {
     return (ch.persona = { id: 'p' + (this.nextId++) + '_' + Math.floor(Math.random() * 1e5), name: pick(female ? FIRST_F : FIRST_M) + ' ' + pick(LAST), trait, job, mood: rand(-0.3, 0.6), opinion: TRAIT_START[trait] + rand(-6, 6), female, met: false });
   }
   opinionWord(o) { return o >= 85 ? 'Close friend' : o >= 70 ? 'Friend' : o >= 55 ? 'Likes you' : o >= 40 ? 'Neutral' : o >= 25 ? 'Wary' : 'Hates you'; }
-  change(ch, d) { const P = this.persona(ch); P.opinion = clamp(P.opinion + d, 0, 100); const c = this.contacts.find(x => x.id === P.id); if (c) { c.opinion = Math.round(P.opinion); this.G.persist?.(); } return P.opinion; }
+  change(ch, d) { const P = this.persona(ch); P.opinion = clamp(P.opinion + d, 0, 100); this.persistRel(P); return P.opinion; }
   // ---------------------------------------------------------------- who can I talk to
   candidates() { const G = this.G; const out = []; for (const p of G.npcs.peds) if (!p.ch.dead && p.ai.mode !== 'sunbathe') out.push({ ch: p.ch, ped: p, job: 'pedestrian' }); for (const a of G.interiors?.targets() || []) if (!a.ch.dead) out.push({ ch: a.ch, actor: a, job: a.role }); for (const c of this.companions) out.push({ ch: c.ch, comp: c, job: 'friend' }); for (const a of G.agents?.list || []) if (!a.inside && !a.ch.dead && a.ch.root.visible) out.push({ ch: a.ch, agent: a, job: 'agent' }); return out; }
   nearest(r = 2.6) { const G = this.G, pc = G.playerChar(); if (!pc || G.inCar()) return null; let best = null, bd = r; for (const c of this.candidates()) { const d = Math.hypot(c.ch.pos.x - pc.pos.x, c.ch.pos.z - pc.pos.z); if (d < bd) { bd = d; best = c; } } return best; }
@@ -71,27 +72,43 @@ export class Social {
     return `<b>${P.met ? P.name : 'Someone'}</b> <span style="opacity:.7">${P.met ? TRAIT_LABEL[P.trait] + ' · ' + this.opinionWord(P.opinion) : ''}</span><br>Press <b>G</b> to talk.`;
   }
   open(n) {
-    const G = this.G, P = this.persona(n.ch, n.job); G.talking = true; this.talk = { ...n, P, t: 0 };
+    const G = this.G, P = this.persona(n.ch, n.job); G.talking = true; this.talk = { ...n, P, t: 0, busy: true };
     n.ch.yaw = Math.atan2(G.playerChar().pos.x - n.ch.pos.x, G.playerChar().pos.z - n.ch.pos.z);
     if (n.ped) { n.ped.talkFreeze = 8; }
-    const first = !P.met; P.met = true;
-    this.reply(first ? pickT('hello', P.trait) + (Math.random() < 0.6 ? ` I'm ${P.name.split(' ')[0]}.` : '') : pickT('hello', P.trait));
-    this.render();
+    const lines = G.convo.greet(n.ch); P.met = true; this.persistRel(P);
+    this.render(); this.say(lines, () => this.change(n.ch, 1));
   }
-  close() { this.G.talking = false; this.talk = null; this.panel.style.display = 'none'; }
-  reply(line) { const T = this.talk; if (!T) return; T.last = line; this.G.voices?.say(T.ch, line, { urgent: true, maxDist: 10 }); }
-  you(line) { const G = this.G; G.voices?.say(G.playerChar(), line, { urgent: true }); }
+  close() { const G = this.G; G.talking = false; if (this.talk && G.dialogue?.cur?.opts?.talk) G.dialogue.finish(G.dialogue.cur, true); this.talk = null; this.panel.style.display = 'none'; }
+  // play a spoken exchange; the menu comes back when it's over
+  say(lines, after) {
+    const G = this.G, T = this.talk; if (!T) return; T.busy = true; this.render();
+    G.dialogue.play(lines, { interrupt: true, talk: true, onDone: () => { if (this.talk !== T) return; T.busy = false; try { after?.(); } catch (e) { console.warn(e); } this.render(); } });
+  }
+  reply(line) { const T = this.talk; if (!T) return; this.say([{ ch: T.ch, text: line }]); }
+  you(line) { const G = this.G; G.dialogue.play([{ ch: G.playerChar(), text: line }], { interrupt: !this.talk }); }
+  remember(P, m) { P.mem = (P.mem || []).concat([{ ...m, day: this.G.save.day || 0 }]).slice(-4); this.persistRel(P); }
+  persistRel(P) {
+    if (!P || !P.id) return; const G = this.G, c = this.contacts.find(x => x.id === P.id);
+    if (c) { c.opinion = Math.round(P.opinion); c.mem = P.mem; }
+    if (/^agent/.test(P.id)) { G.save.rel = G.save.rel || {}; G.save.rel[P.id] = { o: Math.round(P.opinion), met: !!P.met, mem: P.mem || [], seen: P.seen || {} }; }
+    G.persist?.();
+  }
   render() {
-    const T = this.talk; if (!T) return; const P = T.P, isFriend = this.contacts.some(c => c.id === P.id), comp = this.companions.find(c => c.ch === T.ch);
-    const hearts = '♥'.repeat(Math.round(P.opinion / 20)) + '♡'.repeat(5 - Math.round(P.opinion / 20));
-    const opts = comp ? [['1', 'How are you holding up?'], ['2', 'Thanks for having my back.'], ['3', 'You can head home now.']]
-      : [['1', 'Chat'], ['2', 'Compliment'], ['3', P.opinion >= 60 ? 'Ask for a favour' : 'Ask for a favour (needs Likes you)'], ['4', isFriend ? 'Already in your phone ✓' : P.opinion >= 70 ? 'Ask for their number' : 'Ask for their number (needs Friend)'], ['5', 'Be rude']];
-    const job = this.G.empire?.active() && this.G.empire.openJob(), isStaff = this.G.empire && Object.values(this.G.empire.s.staff || {}).some(l => l.some(x => x.id === P.id));
-    if (!comp) opts.push(['7', this.G.agents?.llm.ok ? 'Say anything (type, local AI)' : 'Say anything (type)']);
-    if (!comp && job && !isStaff) opts.push(['6', P.opinion >= 55 ? `Offer a job at ${job.name}` : `Offer a job at ${job.name} (needs Likes you)`]);
+    const T = this.talk; if (!T) return; const G = this.G, P = T.P, isFriend = this.contacts.some(c => c.id === P.id), comp = this.companions.find(c => c.ch === T.ch && !c.hang);
+    const hearts = '♥'.repeat(Math.round(P.opinion / 20)) + '♡'.repeat(5 - Math.round(P.opinion / 20)), tier = tierOf(P);
+    let body;
+    if (T.busy) body = '<div style="opacity:.6;font-size:13px">talking… <span style="opacity:.7">(Enter skips a line)</span></div>';
+    else {
+      const opts = comp ? [['1', 'How are you holding up?'], ['2', 'Thanks for having my back.'], ['3', 'You can head home now.']]
+        : [['1', tier >= 3 ? 'Catch up' : 'Chat'], ['2', 'Compliment'], ['3', P.opinion >= 60 ? 'Ask for a favour' : 'Ask for a favour (needs Likes you)'], ['4', isFriend ? 'Already in your phone ✓' : P.opinion >= 70 ? 'Ask for their number' : 'Ask for their number (needs Friend)'], ['5', 'Be rude']];
+      const job = G.empire?.active() && G.empire.openJob(), isStaff = G.empire && Object.values(G.empire.s.staff || {}).some(l => l.some(x => x.id === P.id));
+      if (!comp) opts.push(['7', G.agents?.llm.ok ? 'Say anything (type, local AI)' : 'Say anything (type)']);
+      if (!comp && job && !isStaff) opts.push(['6', P.opinion >= 55 ? `Offer a job at ${job.name}` : `Offer a job at ${job.name} (needs Likes you)`]);
+      if (!comp) opts.push(['8', tier >= 3 ? 'Want to hang out?' : 'Hang out (needs Friend)']);
+      body = opts.map(o => `<div><b style="color:#ffc145">${o[0]}</b> ${o[1]}</div>`).join('') + `<div style="opacity:.5;font-size:12px;margin-top:8px">G or walk away to leave</div>`;
+    }
     this.panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><b style="font-size:16px">${P.name}</b><span style="color:#ff4f8b;letter-spacing:2px">${hearts}</span></div>
-      <div style="opacity:.65;font-size:12px;margin-bottom:6px">${TRAIT_LABEL[P.trait]} · ${P.work ? P.work[0].toUpperCase() + P.work.slice(1) : JOB_LABEL[P.job] || 'Local'} · ${this.opinionWord(P.opinion)}${T.agent ? ' · ' + (this.G.agents.status(T.ch) || '') : ''}</div>
-      <div style="margin:6px 0 10px;font-style:italic">“${T.last || ''}”</div>` + opts.map(o => `<div><b style="color:#ffc145">${o[0]}</b> ${o[1]}</div>`).join('') + `<div style="opacity:.5;font-size:12px;margin-top:8px">G or walk away to leave</div>`;
+      <div style="opacity:.65;font-size:12px;margin-bottom:8px">${TRAIT_LABEL[P.trait]} · ${P.work ? P.work[0].toUpperCase() + P.work.slice(1) : JOB_LABEL[P.job] || 'Local'} · ${TIER[tier]}${T.agent ? ' · ' + (G.agents.status(T.ch) || '') : ''}</div>` + body;
     this.panel.style.display = 'block';
   }
   updateTalk(dt, K) {
@@ -99,24 +116,39 @@ export class Social {
     if (G.typing) return null;
     if (T.ch.dead || Math.hypot(T.ch.pos.x - pc.pos.x, T.ch.pos.z - pc.pos.z) > 3.6 || G.inCar() || K.has('KeyG') || K.has('Escape')) { this.close(); return null; }
     T.ch.yaw = Math.atan2(pc.pos.x - T.ch.pos.x, pc.pos.z - T.ch.pos.z); if (T.ped) T.ped.talkFreeze = 2;
-    const P = T.P, comp = this.companions.find(c => c.ch === T.ch);
-    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
+    pc.yaw += (((Math.atan2(T.ch.pos.x - pc.pos.x, T.ch.pos.z - pc.pos.z) - pc.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5); // face each other
+    if (T.busy) return null;
+    const P = T.P, comp = this.companions.find(c => c.ch === T.ch && !c.hang), me = { ch: pc }, them = { ch: T.ch }, tier = tierOf(P);
+    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
+    const ex = (a, b, after) => this.say([{ ...me, text: a }, { ...them, text: b }], after);
     if (comp) {
-      if (pressed === 1) { this.you('How are you holding up?'); this.reply(pick(['Still breathing. You?', 'Better with you around.', 'I could use a coffee after this.'])); }
-      if (pressed === 2) { this.you('Thanks for having my back.'); this.change(T.ch, 3); this.reply(pick(['Always.', 'You would do the same for me.'])); }
-      if (pressed === 3) { this.you('You can head home now.'); this.reply(pickT('bye')); this.dismiss(comp); this.close(); return null; }
-      this.render(); return null;
+      if (pressed === 1) ex('How are you holding up?', pick(['Still breathing. You?', 'Better with you around.', 'I could use a coffee after this.']));
+      if (pressed === 2) ex('Thanks for having my back.', pick(['Always.', 'You would do the same for me.']), () => this.change(T.ch, 3));
+      if (pressed === 3) { const c = comp; ex('You can head home now.', pickT('bye'), () => { this.dismiss(c); this.close(); }); }
+      return null;
     }
-    if (pressed === 1) { this.you(pick(['How is your day going?', 'What is new with you?', 'So, what is your story?'])); const d = { friendly: 4, grumpy: 1, nervous: 2, tough: 2, gossip: 4, flirty: 3, hustler: 2, kind: 4 }[P.trait] + (P.mood > 0 ? 1 : 0); this.change(T.ch, d); this.reply(pickT('chat', P.trait)); if (P.trait === 'gossip' && Math.random() < 0.5) this.tip(T.ch); }
-    else if (pressed === 2) { this.you(pick(['I like your style.', 'You have a great smile.', 'This street is lucky to have you.'])); const d = { friendly: 5, grumpy: -1, nervous: 3, tough: 2, gossip: 4, flirty: 8, hustler: 2, kind: 5 }[P.trait]; this.change(T.ch, d); this.reply(pickT('compliment', P.trait)); }
-    else if (pressed === 3) { this.you('Could you do me a favour?'); if (P.opinion >= 60) { this.reply(pickT('yes')); this.favour(T); } else { this.change(T.ch, -2); this.reply(pickT('no')); } }
-    else if (pressed === 4) { if (this.contacts.some(c => c.id === P.id)) this.reply('You already have it, silly.'); else if (P.opinion >= 70) { this.you('Can I get your number?'); this.reply(pickT('number')); this.addContact(T.ch); } else { this.you('Can I get your number?'); this.change(T.ch, -1); this.reply(pickT('noNumber')); } }
+    if (pressed === 1) {
+      const d = { friendly: 4, grumpy: 1, nervous: 2, tough: 2, gossip: 4, flirty: 3, hustler: 2, kind: 4 }[P.trait] + (P.mood > 0 ? 1 : 0);
+      const scripted = () => G.convo.chat(T.ch), after = () => { this.change(T.ch, d); this.persistRel(P); if (P.trait === 'gossip' && Math.random() < 0.4) this.tip(T.ch); };
+      if (T.agent && tier >= 2 && G.agents?.llm.ok) { T.busy = true; this.render(); G.agents.dialog(T.ch, 'chat', 4 + tier).then(lines => { if (this.talk === T) this.say(lines && lines.length ? lines : scripted(), after); }); }
+      else this.say(scripted(), after);
+    }
+    else if (pressed === 2) { const d = { friendly: 5, grumpy: -1, nervous: 3, tough: 2, gossip: 4, flirty: 8, hustler: 2, kind: 5 }[P.trait]; this.say(G.convo.compliment(T.ch), () => this.change(T.ch, d)); }
+    else if (pressed === 3) { if (P.opinion >= 60) ex('Could you do me a favour?', pickT('yes'), () => { this.favour(T); this.remember(P, { k: 'favour' }); }); else ex('Could you do me a favour?', pickT('no'), () => this.change(T.ch, -2)); }
+    else if (pressed === 4) { if (this.contacts.some(c => c.id === P.id)) ex('Did I give you my number?', 'You already have mine, silly.'); else if (P.opinion >= 70) ex('Can I get your number?', pickT('number'), () => this.addContact(T.ch)); else ex('Can I get your number?', pickT('noNumber'), () => this.change(T.ch, -1)); }
     else if (pressed === 7) { this.typeBox(T); return null; }
-    else if (pressed === 6) { const E = this.G.empire, job = E?.active() && E.openJob(); if (job) { this.you(`How would you like a job at ${job.name}?`); if (P.opinion >= 55) { if (E.hire(T.ch, P, job.id)) { P.job = 'staff'; this.change(T.ch, 6); this.reply(pick(['Are you serious? Yes! When do I start?', 'Finally, a boss I actually like.', 'I won\'t let you down.'])); } } else { this.change(T.ch, -1); this.reply(pick(['I barely know you.', 'Let\'s get to know each other first.'])); } } }
-    else if (pressed === 5) { this.you(pick(['Get out of my way.', 'Nobody asked you.', 'You are embarrassing yourself.'])); this.change(T.ch, -22); this.reply(pickT('rude', P.trait)); const ped = T.ped; this.close(); if (ped) this.provoked(ped); return null; }
-    this.render(); return null;
+    else if (pressed === 6) { const E = G.empire, job = E?.active() && E.openJob(); if (job) { if (P.opinion >= 55) ex(`How would you like a job at ${job.name}?`, pick(['Are you serious? Yes! When do I start?', 'Finally, a boss I actually like.', 'I won\'t let you down.']), () => { if (E.hire(T.ch, P, job.id)) { P.job = 'staff'; this.change(T.ch, 6); this.remember(P, { k: 'job' }); } }); else ex(`How would you like a job at ${job.name}?`, pick(['I barely know you.', 'Let\'s get to know each other first.']), () => this.change(T.ch, -1)); } }
+    else if (pressed === 8) {
+      if (tier < 3) ex('Want to hang out sometime?', pick(['Maybe when we know each other better.', 'Ha. Slow down, we just met.']));
+      else if (G.missions.active) ex('Want to hang out?', 'You look busy. Finish whatever that is first.');
+      else if (G.daily?.hang) ex('Want to hang out?', 'Aren\'t you already meeting someone?');
+      else if (T.agent && T.agent.act === 'work' && T.agent.inside === false && G.agents.status(T.ch)?.startsWith('on the way to work')) ex('Want to hang out?', 'I\'m on my way to work. Call me after my shift?');
+      else { const place = G.daily.pickPlace(P), word = { coffee: 'grab a coffee', beach: 'go down to the beach', drinks: 'get a drink' }[place]; ex(`Want to ${word}?`, pick(['I would love that. Lead the way.', 'Yes! I need a break.', 'Thought you\'d never ask.']), () => { const n = T; this.close(); G.daily.startHangout({ ch: n.ch, agent: n.agent, P, present: true, place }); }); }
+    }
+    else if (pressed === 5) { const ped = T.ped; this.say([{ ...me, text: pick(['Get out of my way.', 'Nobody asked you.', 'You are embarrassing yourself.']) }, { ...them, text: pickT('rude', P.trait) }], () => { this.change(T.ch, -22); this.close(); if (ped) this.provoked(ped); }); }
+    return null;
   }
-  // free text: you type, they answer (local AI if available)
+  // free text: you type, you say it out loud, they answer out loud (local AI if available)
   typeBox(T) {
     const G = this.G; if (this.panel.querySelector('input')) return; G.typing = true;
     const box = document.createElement('div'); box.style.cssText = 'margin-top:10px;display:flex;gap:6px';
@@ -125,11 +157,14 @@ export class Social {
     const done = () => { G.typing = false; box.remove(); G.lockPointer?.(); };
     inp.addEventListener('keydown', async e => {
       e.stopPropagation();
-      if (e.key === 'Escape') { done(); return; }
+      if (e.key === 'Escape') { done(); this.render(); return; }
       if (e.key !== 'Enter' || !inp.value.trim()) return;
-      const text = inp.value.trim(); inp.value = ''; inp.disabled = true; this.you(text); T.last = '…'; this.render(); this.panel.appendChild(box);
-      const reply = await G.agents.ask(T.ch, text); if (this.talk !== T) { done(); return; }
-      this.change(T.ch, 1); this.reply(reply); this.render(); this.panel.appendChild(box); inp.disabled = false; inp.focus();
+      const text = inp.value.trim(); inp.value = ''; done();
+      T.busy = true; this.render();
+      G.dialogue.play([{ ch: G.playerChar(), text }], { interrupt: true, talk: true });
+      const reply = await G.agents.ask(T.ch, text); if (this.talk !== T) return;
+      this.remember(T.P, { k: 'said', text: text.slice(0, 60) });
+      this.say([{ ch: T.ch, text: reply }], () => { this.change(T.ch, 1); setTimeout(() => { if (this.talk === T && !T.busy) this.typeBox(T); }, 50); });
     });
     inp.addEventListener('keyup', e => e.stopPropagation());
   }
@@ -148,7 +183,7 @@ export class Social {
   }
   addContact(ch) {
     const P = this.persona(ch); if (this.contacts.some(c => c.id === P.id)) return;
-    this.contacts.push({ id: P.id, name: P.name, trait: P.trait, job: P.job, kind: ch.kind || 'male', tint: ch.mats?.[0]?.color ? ch.mats[0].color.getHex() : 0xffffff, opinion: Math.round(P.opinion) });
+    this.contacts.push({ id: P.id, name: P.name, trait: P.trait, female: !!P.female, job: P.job, kind: ch.kind || 'male', tint: ch.mats?.[0]?.color ? ch.mats[0].color.getHex() : 0xffffff, opinion: Math.round(P.opinion) });
     this.G.progress?.addXP(100); this.G.persist?.(); this.G.hud.big('NEW CONTACT', `${P.name} · ${TRAIT_LABEL[P.trait]} · open your phone to call`, '#ff4f8b', 4);
   }
   // ---------------------------------------------------------------- reactions to trouble (called by NPCs.scare)
@@ -190,10 +225,10 @@ export class Social {
     if ((contact.opinion || 0) < 60) { G.hud.note(`${contact.name} doesn't pick up.`); return; }
     const p = G.playerPos(); let sx = p.x + 3, sz = p.z + 3; for (let k = 0; k < 12; k++) { const a = Math.random() * 6.28, r = 18 + Math.random() * 8, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (G.world.col.los(p.x, p.z, x, z)) { sx = x; sz = z; break; } }
     const ch = G.spawnFriend(contact.kind || 'male', contact.tint || 0xffffff, sx, sz);
-    ch.persona = { id: contact.id, name: contact.name, trait: contact.trait, job: 'friend', mood: 0.5, opinion: contact.opinion, met: true };
+    ch.persona = { id: contact.id, name: contact.name, trait: contact.trait, female: contact.female, job: 'friend', mood: 0.5, opinion: contact.opinion, met: true, mem: contact.mem || [] };
     try { ch.attachWeapon('pistol'); } catch (e) { } ch.health = 160;
     const c = { ch, contact, shootT: 1, arrived: false, name: contact.name.split(' ')[0] }; this.companions.push(c);
-    const line = pick(SAY.backup); G.voices?.speak?.(line, G.voices.profile(ch), 0.8); G.hud.note(`${contact.name}: "${line}"`);
+    const line = pick(SAY.backup); G.dialogue.play([{ ch: G.playerChar(), text: `${c.name}, I need you.` }, { ch, name: c.name, text: line }], { phone: true });
   }
   // the other protagonist walks with you (the real character, so switching with C still works)
   callPartner(force = false) {
@@ -210,7 +245,7 @@ export class Social {
   partnerActive() { return this.companions.some(c => c.partner && !c.copy); }
   dismiss(c) {
     const i = this.companions.indexOf(c); if (i >= 0) this.companions.splice(i, 1);
-    if (c.partner && !c.copy) { c.ch.aimDir = null; c.ch.root.visible = true; c.ch.attachWeapon(null); return; }
+    if ((c.partner && !c.copy) || c.keep) { c.ch.aimDir = null; c.ch.root.visible = true; if (c.partner) c.ch.attachWeapon(null); return; }
     setTimeout(() => c.ch.remove(), 200);
   }
   updateCompanion(c, dt) {
@@ -224,7 +259,7 @@ export class Social {
     // fight: shoot the nearest hostile
     let tgt = null, td = 32; for (const g of G.npcs.gang) { if (g.ch.dead || !g.alert) continue; const d = Math.hypot(g.ch.pos.x - ch.pos.x, g.ch.pos.z - ch.pos.z); if (d < td) { td = d; tgt = g; } }
     for (const p of G.npcs.peds) if (p.ai.mode === 'confront' && !p.ch.dead) { const d = Math.hypot(p.ch.pos.x - ch.pos.x, p.ch.pos.z - ch.pos.z); if (d < 10 && d < td) { td = d; tgt = p; } }
-    c.shootT -= dt;
+    c.shootT -= dt; if (c.hang) tgt = null;
     if (tgt) {
       ch.yaw = Math.atan2(tgt.ch.pos.x - ch.pos.x, tgt.ch.pos.z - ch.pos.z); ch.aimDir = new THREE.Vector3(Math.sin(ch.yaw), 0, Math.cos(ch.yaw));
       if (tgt.ai?.mode === 'confront') { if (td < 1.6 && c.shootT <= 0) { c.shootT = 0.9; G.audio.punch(); tgt.ch.health -= 40; tgt.ai.mode = 'wander'; tgt.fleeT = 6; tgt.threat = { x: ch.pos.x, z: ch.pos.z }; } else if (td >= 1.6) { const s = Math.min(td - 1.2, 3.8 * dt); ch.pos.x += Math.sin(ch.yaw) * s; ch.pos.z += Math.cos(ch.yaw) * s; } }

@@ -34,8 +34,8 @@ export class Director {
     const a = this.active, L = a.lines[a.i]; if (!L) return;
     const who = CAST[L[0]] || { name: L[0], color: '#fff' };
     $('sub').innerHTML = `<b style="color:${who.color}">${who.name}</b><span>${L[1]}</span>`;
-    this.G.voices?.narrate(L[0], L[1]);
-    a.dur = Math.max(2.6, L[1].length * 0.062);
+    const idx = a.i; a.ended = false;
+    a.voiced = !!this.G.voices?.narrate(L[0], L[1], () => { if (this.active === a && a.i === idx) a.ended = true; });
     a.dur = Math.max(2.6, L[1].length * 0.055);
   }
   update(rdt) {
@@ -51,7 +51,8 @@ export class Director {
     G.camera.lookAt(a.focus); G.camera.fov = 45; G.camera.updateProjectionMatrix();
     a.lineT = (a.lineT || 0) + rdt;
     const skip = G.keysOnce.has('Space') || G.keysOnce.has('Enter') || G.mouse.lOnce;
-    if (a.lineT > a.dur || skip) { a.lineT = 0; a.i++; if (a.i >= a.lines.length || G.keysOnce.has('Escape')) return this.end(), true; this.showLine(); }
+    const ready = a.voiced ? (a.ended && a.lineT > 0.45) || a.lineT > a.dur * 2.2 + 2 : a.lineT > a.dur;
+    if (ready || skip) { if (skip) try { G.voices?.synth?.cancel(); } catch (e) { } a.lineT = 0; a.i++; if (a.i >= a.lines.length || G.keysOnce.has('Escape')) return this.end(), true; this.showLine(); }
     return true;
   }
   end() {

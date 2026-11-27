@@ -7,5 +7,7 @@ html = html.replace('<h1>Story so far</h1>', '<h2>Story</h2>')
 block = f'<div id="handbook"><div class="in"><button class="x" id="hbClose">CLOSE</button><h1>Handbook</h1>{html}</div></div>'
 p = 'public/index.html'; s = open(p).read()
 s = re.sub(r'<div id="handbook">.*?</div></div>\n', '', s, flags=re.S)
-s = s.replace('<script src="game.js"></script>', block + '\n<script src="game.js"></script>')
+import hashlib
+v = hashlib.md5(open('public/game.js','rb').read()).hexdigest()[:10]  # cache-buster: a browser never runs an old game.js after an update
+s = re.sub(r'<script src="game\.js(\?v=[^"]*)?"></script>', lambda m: block + '\n<script src="game.js?v=' + v + '"></script>', s)
 open(p, 'w').write(s); print(len(html))

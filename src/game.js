@@ -36,6 +36,9 @@ import { Social, TRAIT_LABEL } from './social.js';
 import { Empire } from './empire.js';
 import { Progress } from './progress.js';
 import { Agents } from './agents.js';
+import { Dialogue } from './dialogue.js';
+import { Convo } from './convo.js';
+import { Daily } from './daily.js';
 import { StoryTracker, MAIN_STORY, CHAPTERS } from './chapter3.js';
 
 const $ = id => document.getElementById(id);
@@ -195,9 +198,9 @@ function init() {
   G.missions = new Missions(G); G.feed = new Feed(G);
   G.weather = new Weather(scene); G.director = new Director(G); G.tutorial = new Tutorial(G);
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
-  G.voices = new Voices(G);
+  G.voices = new Voices(G); G.dialogue = new Dialogue(G); G.convo = new Convo(G);
   G.interiors = new Interiors(G);
-  G.social = new Social(G); G.story = new StoryTracker(G); G.empire = new Empire(G); G.progress = new Progress(G); G.agents = new Agents(G);
+  G.social = new Social(G); G.story = new StoryTracker(G); G.empire = new Empire(G); G.progress = new Progress(G); G.agents = new Agents(G); G.daily = new Daily(G);
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
@@ -685,7 +688,7 @@ function updateSwitch(dt) {
   const a = sw.from, top1 = new THREE.Vector3(a.x, 260, a.z), top2 = new THREE.Vector3(tp.x, 260, tp.z);
   const ease = x => x * x * (3 - 2 * x);
   if (sw.t < T1) camera.position.lerpVectors(a, top1, ease(sw.t / T1));
-  else if (sw.t < T1 + T2) { camera.position.lerpVectors(top1, top2, ease((sw.t - T1) / T2)); if (!sw.mid) { sw.mid = true; G.cur = sw.to; G.hud.area(districtName(tp.x, tp.z)); } }
+  else if (sw.t < T1 + T2) { camera.position.lerpVectors(top1, top2, ease((sw.t - T1) / T2)); if (!sw.mid) { sw.mid = true; G.cur = sw.to; G.hud.area(districtName(tp.x, tp.z)); setTimeout(() => { if (!G.dialogue?.busy()) G.daily?.switchLine(); }, 1600); } }
   else { const k = ease(Math.min(1, (sw.t - T1 - T2) / T3)); const end = new THREE.Vector3(tp.x - Math.sin(G.camYaw) * 4, tp.y + 2.2, tp.z - Math.cos(G.camYaw) * 4); camera.position.lerpVectors(top2, end, k); if (k >= 1) { sw = null; G.playerChar().attachWeapon(G.weapon); return; } }
   camera.lookAt(sw.t < T1 ? new THREE.Vector3(a.x, 0, a.z) : sw.t < T1 + T2 ? camera.position.clone().setY(0) : new THREE.Vector3(tp.x, 1.2, tp.z));
   if (sw.t < T1 + T2 && sw.t > T1 * 0.6) camera.lookAt(camera.position.x, 0, camera.position.z + 0.01);
@@ -791,6 +794,7 @@ function loop(now) {
   const sHelp = (!inCine && !deadKind && !sw && G.social) ? G.social.update(dt) : null;
   const eHelp = (!inCine && !deadKind && !sw && G.empire) ? G.empire.update(dt) : null;
   G.story?.update(rdt); G.progress?.update(rdt); if (!inCine) G.agents?.update(dt);
+  G.dialogue?.update(rdt); if (!inCine) G.daily?.update(dt);
   const photo = !!G.activities.photo;
   if (G.keysOnce.has('KeyK') && !inCine && !deadKind && !sw) G.activities.togglePhoto();
   if (inCine) { /* cutscene owns the camera */ }

@@ -404,6 +404,15 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <p>Friends appear in the phone's <strong>Contacts</strong> app. Tap one to call them for backup; your partner (Frida or Rafa) is always listed. Up to two people can be with you. They follow, hide when you drive and shoot hostiles.</p>
 <h2>Chapter 3: Low Tide (v7)</h2>
 <p>Unlocks after Opening Night. Meet the crew at Casa Frida, take a boat to Star Cay, move while Static jams the radios for two minutes, hold <strong>E</strong> at the boathouse safe while your crew covers you, then lose the police. The last mission, <strong>Coral Way</strong>, ends the story at the diner.</p>
+<h2>Voices and conversations (v11)</h2>
+<p>Everyone speaks out loud now, with subtitles along the bottom of the screen and no text floating over heads.
+- <strong>Talking (G)</strong>: you and the other person both speak, taking turns, and their head and hands move while they talk. The menu comes back when the exchange is over. <strong>Enter</strong> skips a line.
+- <strong>The better you know someone, the longer you talk.</strong> A stranger gives you a line or two. An acquaintance tells you what they do. A friend asks about your day (the diner, the garage, whatever trouble you're in right now) and shares what's bothering them or what they hope for. Close friends bring up things you told them before and tell you how much you mean to them. Relationship levels: Stranger, Acquaintance, Likes you, Friend, Close friend.
+- <strong>They remember.</strong> Favours, jobs you gave them, hangouts and what you typed to them (key 7) are remembered between sessions and come back in later chats.
+- <strong>Hang out (G, then 8, once you're Friends)</strong>: they'll suggest coffee, the beach or drinks depending on the time of day. They walk with you (or ride along if you drive). When you get there you sit down and talk properly. A hangout gives a big friendship boost and refills your health.
+- <strong>Phone calls</strong>: every morning the partner you're not playing calls you about the day: the next story job, a business that's low on supplies, money waiting in the safes, a friend who asked about you. Friends also call to invite you out. Press <strong>Y</strong> to answer, <strong>N</strong> to ignore.
+- <strong>The city talks</strong>: residents who are friends stop and chat when they meet, and you can listen in if you're close. Friends who walk past you say hi by name. Switch character with <strong>C</strong> and the one you pick up tells you what they were just doing.
+- <strong>Best voices</strong>: the desktop launcher now opens the game in Microsoft Edge if you have it, because Edge has dozens of natural neural voices (Chrome has only a few robotic ones). Frida, Rafa and the story cast always get the same voice; everyone else gets their own voice and pitch from their name, so the same person always sounds the same. If the local AI (Ollama) is running, conversations with residents and hangouts are written live from who they are and what you've been through.</p>
 <h2>Residents with their own lives (v9)</h2>
 <p>Ten named residents live in Solana City: a nurse, a barista, a mechanic, a surf instructor, a bouncer and more. Each has a home, a job, needs (hunger, energy, friends, fun) and money, and decides what to do next by what they need most: they go to work, grab food, meet their friend at the beach, jog, shop and sleep at night. Walk up and press <strong>G</strong> to see what they're doing right now.</p>
 <p><strong>Talk freely (7).</strong> While talking to anyone, press <strong>7</strong> and type. If Ollama is running on your computer (it is on yours, with llama3.2:3b), the game asks your local AI to answer in character, knowing their name, job, mood and what they're doing. Without it they still answer from their situation. Only works when you play from your computer (the desktop launcher), never sent online.</p>
@@ -424,7 +433,14 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 - <strong>Raids</strong>: once a safe holds more than $3,000, Los Tiburones may hit that business. Go and stop them, or they empty the safe.
 - <strong>Quintero Motors</strong> (Rafa): fill three customer orders, a cab, an SUV and a pickup, delivered undamaged, and the garage is yours.
 - <strong>Charter Season</strong> (Rafa): run two tourists by boat from the marina to the Star Cay pier in three minutes while Tiburon gunmen wait on the pier.
-- <strong>For sale</strong>: Club Velvet ($90,000) in the Empire app; the garage and charters can also be bought outright.</p>
+- <strong>Staff happiness</strong>: every team has a happiness level (shown at the door and in the Empire app). Full shelves raise it a little every hour, empty shelves drop it fast. Press <strong>E</strong> at a business door to collect the safe and <strong>thank the staff</strong> (+20, once every 12 in-game hours), or pay a <strong>staff bonus</strong> in the Empire app (+15). Happier staff earn more.
+- <strong>Word of Mouth</strong> (Frida): the end of Act 4. Staff all three businesses, get every team to 75% happiness, then keep all three stocked for 12 in-game hours. Sleeping at a safehouse skips time; an empty business pauses the count.
+- <strong>For sale</strong>: Club Velvet ($90,000) in the Empire app, or win it in Act 5; the garage and charters can also be bought outright.</p>
+<h2>Act 5: Kingpin (v10)</h2>
+<ul>
+<li><strong>Club Velvet</strong> (either character, your partner joins): Celeste Vane's nightclub on Ocean Drive, opening night. Three Tiburon saboteurs are on the block (red markers): one at the power box, one at a fake delivery van, one at the sign. Each one's progress shows on screen; if any reaches 100% the night is ruined. Walk up and press <strong>E</strong> to grab them. Get within about 9 m and they run along the sidewalk; chase them until they run out of breath. Once you've grabbed one, your partner takes another. When the block is clear, go inside for opening night. The club becomes yours, with a bouncer and a DJ already hired, a purple dance floor and its own neon sign.</li>
+<li>More of Act 5 comes in the next update: somebody close to you is talking to Dax.</li>
+</ul>
 <h2>Play on your computer</h2>
 <p>Double-click <strong>Play CARAVAGGIO.bat</strong> in the CARAVAGGIO folder. It starts a small local server and opens the game in its own full-screen window on your graphics card, with no tabs or extensions. Needs Node.js and Chrome or Edge.</p>
 <h2>Difficulty</h2>
@@ -599,7 +615,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </tr>
 <tr>
 <td>Empire</td>
-<td>Your businesses (Act 4): stock, safe, staff, upgrades. Buy new businesses, start a supply run, or pay for delivery.</td>
+<td>Your businesses (Act 4): stock, staff happiness, safe, staff, upgrades. Buy new businesses, start a supply run, pay for delivery, or pay a staff bonus.</td>
 </tr>
 <tr>
 <td>Radio</td>
@@ -625,6 +641,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <li><strong>Isla Dorado</strong>: end of Chapter 1, after Golden Hour and Mutual Interest.</li>
 <li><strong>Coffee at Hopper's</strong>, <strong>Paper Trail</strong>, <strong>Opening Night</strong>: Chapter 2.</li>
 <li><strong>Low Tide</strong> and <strong>Coral Way</strong>: Chapter 3 and the ending.</li>
+<li><strong>Grand Reopening</strong>, <strong>Uninvited</strong>, <strong>Quintero Motors</strong>, <strong>Charter Season</strong>, <strong>Word of Mouth</strong>: Act 4.</li>
+<li><strong>Club Velvet</strong>: Act 5 opener.</li>
 </ol>
 <h2>Side stories</h2>
 <p>Three questlines run alongside the main story. Their givers show on the map with their own letter or icon.
@@ -726,6 +744,6 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </ol>
 <h2>Life in Solana</h2>
 <p>Between jobs, Frida and Rafa live in the city: they adopt a stray dog or cat, eat at the cafés and restaurants, work Glimpse Eats delivery shifts, buy new looks at Galleria Solana, train at Muscle Beach, fish off the pier, take photos for Glimpse followers and hunt down 24 lost canvases.</p></div></div>
-<script src="game.js"></script>
+<script src="game.js?v=c3581f1f08"></script>
 </body>
 </html>

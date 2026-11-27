@@ -105,6 +105,17 @@ Friends appear in the phone's **Contacts** app. Tap one to call them for backup;
 
 Unlocks after Opening Night. Meet the crew at Casa Frida, take a boat to Star Cay, move while Static jams the radios for two minutes, hold **E** at the boathouse safe while your crew covers you, then lose the police. The last mission, **Coral Way**, ends the story at the diner.
 
+## Voices and conversations (v11)
+
+Everyone speaks out loud now, with subtitles along the bottom of the screen and no text floating over heads.
+- **Talking (G)**: you and the other person both speak, taking turns, and their head and hands move while they talk. The menu comes back when the exchange is over. **Enter** skips a line.
+- **The better you know someone, the longer you talk.** A stranger gives you a line or two. An acquaintance tells you what they do. A friend asks about your day (the diner, the garage, whatever trouble you're in right now) and shares what's bothering them or what they hope for. Close friends bring up things you told them before and tell you how much you mean to them. Relationship levels: Stranger, Acquaintance, Likes you, Friend, Close friend.
+- **They remember.** Favours, jobs you gave them, hangouts and what you typed to them (key 7) are remembered between sessions and come back in later chats.
+- **Hang out (G, then 8, once you're Friends)**: they'll suggest coffee, the beach or drinks depending on the time of day. They walk with you (or ride along if you drive). When you get there you sit down and talk properly. A hangout gives a big friendship boost and refills your health.
+- **Phone calls**: every morning the partner you're not playing calls you about the day: the next story job, a business that's low on supplies, money waiting in the safes, a friend who asked about you. Friends also call to invite you out. Press **Y** to answer, **N** to ignore.
+- **The city talks**: residents who are friends stop and chat when they meet, and you can listen in if you're close. Friends who walk past you say hi by name. Switch character with **C** and the one you pick up tells you what they were just doing.
+- **Best voices**: the desktop launcher now opens the game in Microsoft Edge if you have it, because Edge has dozens of natural neural voices (Chrome has only a few robotic ones). Frida, Rafa and the story cast always get the same voice; everyone else gets their own voice and pitch from their name, so the same person always sounds the same. If the local AI (Ollama) is running, conversations with residents and hangouts are written live from who they are and what you've been through.
+
 ## Residents with their own lives (v9)
 
 Ten named residents live in Solana City: a nurse, a barista, a mechanic, a surf instructor, a bouncer and more. Each has a home, a job, needs (hunger, energy, friends, fun) and money, and decides what to do next by what they need most: they go to work, grab food, meet their friend at the beach, jog, shop and sleep at night. Walk up and press **G** to see what they're doing right now.

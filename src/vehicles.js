@@ -26,6 +26,8 @@ export const MODELS = {
 MODELS.bus = { name: 'Transit Coach', maker: 'Solana Transit', L: 11.5, W: 2.6, wheelR: 0.5, accel: 4, top: 26, grip: 4.5, mass: 4, value: 0, security: 3, body: [[0, .5], [0, 3], [11.5, 3], [11.5, .5]], cab: [[10.6, 2.9], [11.4, 2.9], [11.4, 1.4], [10.6, 1.4]], roof: [0.2, 11.2, 3] };
 MODELS.truck = { name: 'Service Truck', maker: 'Gruber', L: 7, W: 2.4, wheelR: 0.48, accel: 5, top: 30, grip: 5, mass: 3, value: 9000, security: 2, body: [[0, .5], [0, 2.6], [5.2, 2.6], [5.4, 2.2], [7, 1.6], [7, .5]], cab: [[5.3, 2.5], [5.5, 2.1], [6.8, 1.6], [5.3, 1.6]], roof: [0.1, 5.2, 2.6] };
 // Real vehicle models (Blender-prepped Sketchfab/Khronos assets) per gameplay class
+// models whose nose points down -Z in the source file (checked by photographing every model from behind)
+const FLIPPED = new Set(['sedan', 'police']);
 export const ASSET_FOR = { marlin: ['sedan', 'wagon', 'hatch', 'compact', 'coupe'], caiman: ['suv', 'offroad'], pelican: ['pickup'], taxi: ['taxi'], police: ['police'], mako: ['goblin', 'concept1', 'hero'], bus: ['citybus', 'schoolbus'], truck: ['garbage', 'postvan', 'towtruck', 'ambulance', 'firetruck'] };
 export const CAR_ASSETS = {};
 export const REFLECT = { tex: null };
@@ -257,6 +259,7 @@ export class Vehicle {
     this.visual.clear(); for (const w of this.wheels) this.group.remove(w.g); this.wheels = [];
     const body = A.parts.body ? A.parts.body.clone(true) : A.root.clone(true);
     body.position.set(0, 0, 0);
+    const flip = FLIPPED.has(meta.id); if (flip) body.rotation.y = Math.PI; // these models were authored facing backwards: turn them round so the nose leads
     // per-instance paint (clone paint materials so each car can have its own colour)
     const col = this.paintColor;
     body.traverse(o => { if (!o.isMesh) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -265,8 +268,8 @@ export class Vehicle {
     if (!this.paint || !this.paint.userData?.paint) this.paint = new THREE.MeshPhysicalMaterial({ color: col ?? 0xffffff });
     this.visual.add(body);
     for (const [k, w0] of Object.entries(A.parts.wheels)) {
-      const g = new THREE.Group(), spin = new THREE.Group(), w = w0.clone(true); w.position.set(0, 0, 0);
-      spin.add(w); g.add(spin); g.position.copy(w0.position); this.group.add(g); this.wheels.push({ g, spin, front: k[0] === 'F' });
+      const g = new THREE.Group(), spin = new THREE.Group(), w = w0.clone(true); w.position.set(0, 0, 0); if (flip) w.rotation.y += Math.PI;
+      spin.add(w); g.add(spin); g.position.copy(w0.position); if (flip) { g.position.x *= -1; g.position.z *= -1; } this.group.add(g); this.wheels.push({ g, spin, front: flip ? k[0] !== 'F' : k[0] === 'F' });
     }
     // lights hugging the real bodywork
     const L = meta.L, W = meta.W, H = meta.H, ly = Math.min(0.85, Math.max(0.55, H * 0.42));

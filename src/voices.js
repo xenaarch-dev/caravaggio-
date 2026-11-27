@@ -1,8 +1,8 @@
 // Voices: people actually speak. Uses the browser's speech engine (Edge and Chrome on Windows ship natural
 // sounding neural voices), gives every character a stable voice, pitch and pace, fades with distance, shows a
 // speech bubble as a subtitle, and never talks over itself. Story scenes are voiced per cast member.
-const FEMALE = /(female|woman|zira|aria|jenny|michelle|sonia|libby|natasha|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|elvira|dalia|paloma|helena|sabina|ana\b|emma|ava|salli|joanna|kendra|kimberly|ivy|clara|sara|nancy|amber|ashley|cora|elizabeth|jane|michelle|monica|catalina|camila|lupe)/i;
-const MALE = /(male|man\b|david|mark|guy|ryan|thomas|daniel|alex|fred|george|james|eric|christopher|roger|davis|tony|brian|jason|andrew|brandon|steffan|jorge|alvaro|pablo|raul|enrique|matthew|joey|justin|kevin|liam)/i;
+const FEMALE = /(female|woman|zira|aria|jenny|michelle|sonia|libby|maisie|natasha|samantha|victoria|karen|moira|tessa|fiona|susan|hazel|heera|linda|catherine|elvira|dalia|paloma|helena|sabina|emma|ava\b|salli|joanna|kendra|kimberly|ivy|clara|sara|nancy|amber|ashley|cora|elizabeth|jane|monica|catalina|camila|lupe|molly|neerja|leah|luna|emily|hollie|abbi|bella|olivia|elsie|yan|google us english)/i;
+const MALE = /(\bmale|\bman\b|david|mark|guy|ryan|thomas|daniel|alex|fred|george|james|eric|christopher|roger|davis|tony|brian|jason|andrew|brandon|steffan|jorge|alvaro|pablo|raul|enrique|matthew|joey|justin|kevin|liam|william|mitchell|connor|prabhat|ravi|richard|sean|wayne|luke|sam\b|chilemba|abeo|elliot|noah|ethan|oliver|alfie)/i;
 // tags out, repeatedly, then any stray angle brackets: safe plain text for speech
 export function plainText(s) { s = String(s ?? ''); let prev; do { prev = s; s = s.replace(/<[^<>]*>/g, ''); } while (s !== prev); return s.replace(/[<>]/g, ''); }
 const pickR = (a, r) => a[Math.floor(r * a.length) % a.length];
@@ -50,13 +50,22 @@ export const LINES = {
   hurt: ['Ow! What is wrong with you?', 'Hey! Back off!'],
   resident: ['Hey! Who let you in? Get out of my house!', 'Oye! This is a private home. Out!', 'I am calling the cops if you do not leave. Now.'],
 };
-const CAST_VOICE = { teo: { f: false, pitch: 0.92, rate: 1.0 }, marisol: { f: true, pitch: 0.9, rate: 0.92 }, brandt: { f: true, pitch: 0.98, rate: 1.06 }, artemisia: { f: true, pitch: 0.94, rate: 0.9 }, radio: { f: false, pitch: 1.0, rate: 1.2 }, frida: { f: true, pitch: 1.08, rate: 1.04 }, rafa: { f: false, pitch: 0.86, rate: 0.98 }, digit7: { f: true, pitch: 1.2, rate: 1.1 }, static: { f: false, pitch: 0.95, rate: 1.12 }, mama: { f: true, pitch: 0.95, rate: 0.92 }, duarte: { f: false, pitch: 0.78, rate: 0.9 }, ines: { f: true, pitch: 1.0, rate: 1.0 }, dispatch: { f: true, pitch: 1.0, rate: 1.15 } };
+const CAST_VOICE = { teo: { f: false, pitch: 0.92, rate: 1.0, prefer: ['Roger', 'Christopher', 'Mark'] }, marisol: { f: true, pitch: 0.9, rate: 0.92, prefer: ['Michelle', 'Aria'] }, brandt: { f: true, pitch: 0.98, rate: 1.06, prefer: ['Aria', 'Jenny', 'Zira'] }, artemisia: { f: true, pitch: 0.94, rate: 0.9 }, radio: { f: false, pitch: 1.0, rate: 1.2 }, frida: { f: true, pitch: 1.08, rate: 1.04, prefer: ['Ava Online', 'Emma Online', 'Jenny', 'Google US English', 'Zira'] }, rafa: { f: false, pitch: 0.86, rate: 0.98, prefer: ['Andrew Online', 'Brian Online', 'Guy', 'Google UK English Male', 'David'] }, digit7: { f: true, pitch: 1.2, rate: 1.1 }, static: { f: false, pitch: 0.95, rate: 1.12, prefer: ['Eric', 'Steffan', 'Mark'] }, mama: { f: true, pitch: 0.95, rate: 0.92, prefer: ['Michelle', 'Aria'] }, duarte: { f: false, pitch: 0.78, rate: 0.9, prefer: ['Roger', 'Christopher'] }, ines: { f: true, pitch: 1.0, rate: 1.0, prefer: ['Emma Online', 'Aria'] }, dispatch: { f: true, pitch: 1.0, rate: 1.15 }, dax: { f: false, pitch: 0.8, rate: 0.94, prefer: ['Christopher', 'Guy', 'David'] }, celeste: { f: true, pitch: 0.9, rate: 0.93, prefer: ['Libby', 'Sonia', 'Google UK English Female'] } };
 
 export class Voices {
   constructor(G) {
     this.G = G; this.synth = typeof window !== 'undefined' ? window.speechSynthesis : null; this.voices = []; this.busyUntil = 0; this.queue = [];
     this.enabled = G.save.voices !== false;
-    if (this.synth) { const load = () => { const all = this.synth.getVoices(); const en = all.filter(v => /^en/i.test(v.lang)); const natural = en.filter(v => /natural|neural|online|google/i.test(v.name)); this.voices = { f: (natural.length ? natural : en).filter(v => FEMALE.test(v.name)), m: (natural.length ? natural : en).filter(v => MALE.test(v.name)), any: natural.length ? natural : en, es: all.filter(v => /^es/i.test(v.lang)) }; }; load(); this.synth.onvoiceschanged = load; }
+    if (this.synth) {
+      const load = () => {
+        const all = this.synth.getVoices(), en = all.filter(v => /^en/i.test(v.lang) && !/\bana\b|junior|child|whisper|bubbles|bells|zarvox|trinoids|novelty/i.test(v.name));
+        const natural = en.filter(v => /natural|neural|online|google|premium|enhanced/i.test(v.name)), pool = natural.length >= 6 ? natural : en;
+        const usFirst = l => { const us = l.filter(v => /en-US/i.test(v.lang)); return us.length >= 4 ? us : us.length >= 2 ? us.concat(l.filter(v => !/en-US/i.test(v.lang)).slice(0, 2)) : l; }; // Solana is Florida: American voices first
+        const f = pool.filter(v => FEMALE.test(v.name)), m = pool.filter(v => MALE.test(v.name) && !FEMALE.test(v.name));
+        this.voices = { f: usFirst(f), m: usFirst(m), any: pool, all: en, es: all.filter(v => /^es/i.test(v.lang)), natural: natural.length >= 6 };
+      };
+      load(); this.synth.onvoiceschanged = load;
+    }
   }
   toggle() { this.enabled = !this.enabled; this.G.save.voices = this.enabled; this.G.persist?.(); if (!this.enabled) this.synth?.cancel(); return this.enabled; }
   profile(ch) {
@@ -64,10 +73,41 @@ export class Voices {
     const r = Math.random(), female = /female|woman|michelle|girl/i.test(ch.kind || '') || (!/male|man|soldier|xbot/i.test(ch.kind || '') && r < 0.5);
     return (ch._voice = { f: female, pitch: (female ? 1.05 : 0.88) + (Math.random() - 0.5) * 0.25, rate: 0.94 + Math.random() * 0.16, seed: Math.random() });
   }
-  pickVoice(p) { const V = this.voices; if (!V || !V.any) return null; const list = (p.f ? V.f : V.m); return pickR(list && list.length ? list : V.any, p.seed); }
+  // the same person always sounds the same: voice, pitch and pace come from their name
+  profileOf(ch) {
+    const G = this.G, pl = G.players?.find(p => p.ch === ch); if (pl) return this.castProfile(pl.name);
+    const P = ch.persona, key = P ? (P.name || P.id) : null; if (!key) return this.profile(ch);
+    if (ch._voice && ch._voiceKey === key) return ch._voice;
+    const f = typeof P.female === 'boolean' ? P.female : this.profile(ch).f, nat = this.voices?.natural, spread = nat ? 0.1 : 0.24;
+    ch._voiceKey = key; return (ch._voice = { f, pitch: (f ? 1.03 : 0.92) + (hash(key + 'p') - 0.5) * spread, rate: 0.96 + hash(key + 'r') * 0.12, seed: hash(key) });
+  }
+  castProfile(name) { const key = String(name || '').toLowerCase(); const c = CAST_VOICE[key] || { f: hash(key) < 0.5, pitch: 0.92 + hash(key + 'p') * 0.2, rate: 1 }; const nat = this.voices?.natural; return { ...c, pitch: nat && c.prefer ? 1 + (c.pitch - 1) * 0.3 : c.pitch, rate: nat && c.prefer ? 1 + (c.rate - 1) * 0.5 : c.rate, seed: hash(key + 'v') }; }
+  speakLine(text, p, vol = 1, onEnd) {
+    if (!this.enabled || !this.synth || !this.voices?.any?.length) return false;
+    try {
+      this.synth.cancel(); const u = new SpeechSynthesisUtterance(text); const v = this.pickVoice(p); if (v) { u.voice = v; u.lang = v.lang; }
+      u.pitch = Math.max(0.1, Math.min(2, p.pitch)); u.rate = p.rate; u.volume = Math.min(1, vol) * (this.G.audio?.voiceVol ?? 0.95);
+      let tries = 0;
+      u.onend = () => onEnd?.();
+      u.onerror = e => { // online neural voices sometimes fail on the first request: retry, then fall back to a local voice
+        if (e?.error === 'synthesis-failed' && tries < 2) { tries++; const r = new SpeechSynthesisUtterance(text); r.pitch = u.pitch; r.rate = u.rate; r.volume = u.volume; const loc = tries > 1 ? (this.voices.all || []).find(x => !/online|natural|google/i.test(x.name) && (p.f ? FEMALE : MALE).test(x.name)) : v; if (loc) { r.voice = loc; r.lang = loc.lang; } r.onend = u.onend; r.onerror = u.onerror; setTimeout(() => this.synth.speak(r), 60); return; }
+        onEnd?.();
+      };
+      this.synth.speak(u); return true;
+    } catch (e) { return false; }
+  }
+  pickVoice(p) {
+    const V = this.voices; if (!V || !V.any) return null;
+    if (p.prefer) for (const want of p.prefer) { const v = V.any.find(x => x.name.includes(want)) || (V.all || []).find(x => x.name.includes(want)); if (v) return v; }
+    // everyone else: never borrow Frida's or Rafa's voice
+    if (!V.reserved) V.reserved = ['frida', 'rafa'].map(k => { const c = CAST_VOICE[k]; for (const w of c.prefer || []) { const v = V.any.find(x => x.name.includes(w)); if (v) return w.split(' ')[0]; } return null; }).filter(Boolean); // first names, so 'Ava Multilingual' is reserved too
+    let list = (p.f ? V.f : V.m); list = list && list.length ? list : V.any; const free = list.filter(v => !V.reserved.some(w => v.name.includes(w)));
+    return pickR(free.length ? free : list, p.seed);
+  }
   // a character says something: bubble always, voice if close and the line isn't drowned by another
   say(ch, text, o = {}) {
     if (!ch || !text) return;
+    if (this.G.dialogue) { this.G.dialogue.line(ch, text, o); return; }
     const G = this.G, cam = G.camera.position, d = Math.hypot(ch.pos.x - cam.x, ch.pos.z - cam.z), max = o.maxDist || 14;
     if (d > max * 1.6) return;
     G.hud.bubble?.(ch, text);
@@ -86,11 +126,11 @@ export class Voices {
     } catch (e) { }
   }
   // story scenes: the cast speaks their lines
-  narrate(speaker, text) {
-    if (!this.enabled || !this.synth) return;
-    const key = String(speaker || '').toLowerCase(); const c = CAST_VOICE[key] || { f: hash(key) < 0.5, pitch: 0.9 + hash(key + 'p') * 0.3, rate: 1 };
-    this.synth.cancel(); this.speak(plainText(text), { ...c, seed: hash(key) }, 1);
+  narrate(speaker, text, onEnd) {
+    if (!this.enabled || !this.synth) return false;
+    return this.speakLine(plainText(text), this.castProfile(speaker), 1, onEnd);
   }
+
   line(bank, kind, r = Math.random()) { const b = LINES[bank]; if (!b) return ''; const l = Array.isArray(b) ? b : (b[kind] || b.shop || b.eatery || []); return pickR(l, r); }
   // conveniences for the interior simulation
   staff(u, bank) { const a = u.life?.actors.find(x => x.role === 'staff' && !x.ch.dead); if (a) this.say(a.ch, this.line(bank, groupOf(u)), { queue: true }); }

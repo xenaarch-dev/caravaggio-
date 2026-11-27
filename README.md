@@ -6,6 +6,14 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v11: everyone talks
+
+- Spoken conversations: turn-taking dialogue engine (`src/dialogue.js`) that waits for each voice line, with film-style subtitles and talking head/hand animation. No more floating text over heads.
+- Conversation writer (`src/convo.js`): length and depth scale with the relationship (Stranger to Close friend); topics follow what the person is doing right now, their job, the latest story events, your own day, and things you told them before (saved).
+- Daily life (`src/daily.js`): a morning phone call from your partner about the day, friends who call to invite you out, hangouts (coffee, beach, drinks) with a long talk at the end, and a line from whoever you switch to.
+- Residents chat with each other out loud, and friends greet you by name in the street. With Ollama running, chats and hangouts are written live by the local model.
+- Voice casting: fixed natural voices for Frida, Rafa and the story cast, stable per-person voices for everyone else; the desktop launcher prefers Edge for its neural voices.
+
 ## What's new in v10: Word of Mouth and Act 5 begins
 
 - **Word of Mouth** closes Act 4: staff all three businesses, lift every team's happiness to 75%, keep them all stocked for 12 in-game hours.

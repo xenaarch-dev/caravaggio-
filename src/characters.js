@@ -226,6 +226,12 @@ export class Character {
     else { this.mixer.update(dt + (this._lodDt || 0)); this._lodDt = 0; }
     this.root.rotation.y = this.yaw;
     if (this.lean > 0.01) { for (const [n, k] of [['Spine', 0.45], ['Spine1', 0.4], ['Spine2', 0.3], ['Neck', 0.25]]) { const b = this.bones[n]; if (b) b.rotateX(this.lean * k); } } // bend down (petting)
+    if (this.talkT > 0) { // talking: the head moves with the words, a little shoulder and hand
+      this.talkT -= dt; const t = (this._tp = (this._tp || 0) + dt), b = this.bones;
+      if (b.Neck) { b.Neck.rotateX(Math.sin(t * 7.1) * 0.05 + Math.sin(t * 2.3) * 0.03); b.Neck.rotateY(Math.sin(t * 1.7) * 0.08); }
+      if (b.Head) b.Head.rotateX(Math.sin(t * 11.3) * 0.03);
+      if (b.RightForeArm && !this.aimDir && this.speedAnim < 0.5) b.RightForeArm.rotateX(-0.25 - Math.max(0, Math.sin(t * 2.6)) * 0.35);
+    }
     if (this.aimDir) this.applyAim(this.aimDir);
   }
   // point right arm chain along world direction

@@ -5,6 +5,7 @@ const MAX_BYTES = 200000;
 
 const num = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, v)) : d;
 const str = (v, max = 48) => typeof v === 'string' ? v.replace(/[<>&"'`]/g, '').slice(0, max) : null;
+const mem = v => Array.isArray(v) ? v.slice(-4).map(m => ({ k: str(m?.k, 12), text: str(m?.text, 60) || undefined, place: str(m?.place, 40) || undefined, day: num(m?.day, 0, 1e6, 0) })).filter(m => m.k && /^[a-z]+$/.test(m.k)) : [];
 const strList = (v, n = 300) => Array.isArray(v) ? v.map(x => str(x, 64)).filter(Boolean).slice(0, n) : [];
 const flatObj = (v, keys = 40) => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -37,7 +38,9 @@ export function sanitize(raw) {
   if (raw.empire && typeof raw.empire === 'object') { const e = raw.empire, ids = ['diner', 'garage', 'charters', 'club'], pick = (o, f) => { const r = {}; if (o && typeof o === 'object') for (const k of ids) if (k in o) r[k] = f(o[k]); return r; };
     s.empire = { unlocked: !!e.unlocked, rep: num(e.rep, 0, 100, 0), owned: pick(e.owned, v => !!v), stock: pick(e.stock, v => num(v, 0, 100, 0)), safe: pick(e.safe, v => num(v, 0, 1e6, 0)), up: pick(e.up, v => num(v, 0, 3, 0)),
       staff: pick(e.staff, v => (Array.isArray(v) ? v.slice(0, 3).map(p => ({ id: str(p?.id, 32), name: str(p?.name, 40), trait: str(p?.trait, 12), job: str(p?.job, 16) })).filter(p => p.id && p.name) : [])) , morale: pick(e.morale, v => num(v, 0, 100, 60)), pepAt: pick(e.pepAt, v => num(v, -99, 1e7, -99)), hrs: num(e.hrs, 0, 1e7, 0) }; }
-  if (Array.isArray(raw.contacts)) s.contacts = raw.contacts.slice(0, 40).map(c => ({ id: str(c?.id, 32), name: str(c?.name, 40), trait: str(c?.trait, 12), job: str(c?.job, 16), kind: str(c?.kind, 16), tint: num(c?.tint, 0, 0xffffff, 0xffffff), opinion: num(c?.opinion, 0, 100, 50) })).filter(c => c.id && c.name && /^[a-z]+$/.test(c.trait || '') && /^[a-zA-Z]+$/.test(c.kind || ''));
+  if (Array.isArray(raw.contacts)) s.contacts = raw.contacts.slice(0, 40).map(c => ({ id: str(c?.id, 32), name: str(c?.name, 40), trait: str(c?.trait, 12), job: str(c?.job, 16), kind: str(c?.kind, 16), tint: num(c?.tint, 0, 0xffffff, 0xffffff), opinion: num(c?.opinion, 0, 100, 50), female: c?.female === true, mem: mem(c?.mem) })).filter(c => c.id && c.name && /^[a-z]+$/.test(c.trait || '') && /^[a-zA-Z0-9_]+$/.test(c.kind || ''));
+  if (raw.rel && typeof raw.rel === 'object') { s.rel = {}; for (const [k, v] of Object.entries(raw.rel).slice(0, 40)) if (/^agent\d{1,2}$/.test(k) && v && typeof v === 'object') { const seen = {}; if (v.seen && typeof v.seen === 'object') for (const [sk, sv] of Object.entries(v.seen).slice(0, 12)) if (/^[a-z]{2,12}$/.test(sk)) seen[sk] = num(sv, 0, 999, 0); s.rel[k] = { o: num(v.o, 0, 100, 50), met: v.met === true, mem: mem(v.mem), seen }; } }
+  s.day = num(raw.day, 0, 1e6, 0); s.calledDay = num(raw.calledDay, -1, 1e6, -1);
   return s;
 }
 
