@@ -24,6 +24,7 @@ const PORT = server.address().port;
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new',
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--window-size=1280,720', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage(); await page.setViewport({ width: 1280, height: 720 });
+if (process.env.QA_THROTTLE) await page.emulateCPUThrottling(Number(process.env.QA_THROTTLE)); // simulate a slow CI machine
 const errors = [];
 page.on('console', m => { if (m.type() === 'error' && !/ERR_CONNECTION_REFUSED/.test(m.text())) errors.push('console: ' + m.text().slice(0, 300)); });
 page.on('pageerror', e => errors.push('pageerror: ' + (e.stack || e.message).slice(0, 600)));
@@ -104,11 +105,12 @@ await scenario('walk-and-sprint', async () => {
 await scenario('swim', async () => {
   const r = await ev(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)); if (G.inCar()) G.exitCar(true); await wait(300); const pc = G.playerChar(), W = G.wanted;
-    pc.pos.set(960, 0, -200); G.camYaw = Math.PI / 2; await wait(600); if (!pc.swimming) return { err: 'not swimming in the sea at x=960' };
-    G.noRender = true; const x0 = pc.pos.clone(), t0 = G.t; G.keys.add('KeyW'); G.keys.add('ShiftLeft'); await wait(1500); G.keys.delete('ShiftLeft'); const fast = Math.hypot(pc.pos.x - x0.x, pc.pos.z - x0.z) / Math.max(0.1, G.t - t0);
-    const y0 = pc.pos.y; G.keys.add('KeyQ'); await wait(1500); const dived = pc.diving, y1 = pc.pos.y, br = pc.breath; G.keys.delete('KeyQ'); G.keys.delete('KeyW'); await wait(800); G.noRender = false;
+    const gwait = async sec => { const t0 = G.t; while (G.t - t0 < sec) await wait(30); };
+    pc.pos.set(960, 0, -200); G.camYaw = Math.PI / 2; for (let k = 0; k < 100 && !pc.swimming; k++) { pc.pos.set(960, 0, -200); await gwait(0.1); } if (!pc.swimming) return { err: 'not swimming in the sea at x=960' };
+    G.noRender = true; const x0 = pc.pos.clone(), t0 = G.t; G.keys.add('KeyW'); G.keys.add('ShiftLeft'); await gwait(1.5); G.keys.delete('ShiftLeft'); const fast = Math.hypot(pc.pos.x - x0.x, pc.pos.z - x0.z) / Math.max(0.1, G.t - t0);
+    G.keys.delete('KeyW'); const y0 = pc.pos.y; G.keys.add('KeyQ'); await gwait(1.5); const dived = pc.diving, y1 = pc.pos.y, br = pc.breath; G.keys.delete('KeyQ'); await gwait(0.6); G.noRender = false;
     if (fast < 6) return { err: 'sprint swim too slow: ' + fast.toFixed(1) + ' m/s' }; if (!dived || y1 > y0 - 0.8 || br >= 30) return { err: `dive did not work (diving ${dived}, y ${y0.toFixed(2)} -> ${y1.toFixed(2)}, breath ${br})` };
-    pc.pos.set(-200, 0, 40); await wait(400); return { info: `crawl ${fast.toFixed(1)} m/s, dove ${(y0 - y1).toFixed(1)} m, breath ${br.toFixed(1)}s` };
+    pc.pos.set(-200, 0, 40); await gwait(0.4); return { info: `crawl ${fast.toFixed(1)} m/s, dove ${(y0 - y1).toFixed(1)} m, breath ${br.toFixed(1)}s` };
   });
   return r.err ? { fail: r.err } : { info: r.info };
 });
@@ -121,7 +123,7 @@ await scenario('hands', async () => {
     const bar = document.getElementById('hotbar'); if (!bar || bar.children.length !== 10) return { err: 'hotbar does not have 10 slots' }; if (!/\$/.test(bar.children[8].textContent) || !/bank/.test(bar.children[9].textContent)) return { err: 'slots 9/10 do not show cash and bank' };
     await until(() => H.world.length >= 3, 15000); if (H.world.length < 3) return { err: 'no items lying around (' + H.world.length + ')' }; log.push(H.world.length + ' items nearby');
     // pick up a can, drink it
-    H.drop('can', pc.pos); await until(() => false, 200); G.keysOnce.add('KeyE'); await until(() => H.holding() === 'can', 2000); if (H.holding() !== 'can') return { err: 'E did not pick up the can' };
+    H.drop('can', pc.pos); for (let k = 0; k < 20 && H.holding() !== 'can'; k++) { G.keysOnce.add('KeyE'); await until(() => H.holding() === 'can', 300); } if (H.holding() !== 'can') return { err: 'E did not pick up the can' };
     pc.health = 50; G.mouse.rOnce = true; await until(() => !H.holding(), 2000); if (pc.health < 60) return { err: 'drinking did not heal' }; log.push('picked up and drank a soda');
     // throw a ball: it flies and lands somewhere else
     H.add('ball'); const p0 = pc.pos.clone(); G.mouse.lOnce = true; await until(() => H.flying.length > 0, 1000); if (!H.flying.length) return { err: 'left click did not throw' };
@@ -161,13 +163,14 @@ await scenario('gamepad', async () => {
     const orig = navigator.getGamepads; navigator.getGamepads = () => [pad];
     try {
       const pc = G.playerChar(); const p0 = pc.pos.clone(); const cam = new pc.pos.constructor(); G._camObj.getWorldDirection(cam); cam.y = 0; cam.normalize();
-      pad.axes[1] = -1; G.noRender = true; const t0 = G.t; while (G.t - t0 < 1.2) await wait(30); pad.axes[1] = 0; G.noRender = false; await wait(200);
+      const gwait = async sec => { const t1 = G.t; while (G.t - t1 < sec) await wait(20); };
+      pad.axes[1] = -1; G.noRender = true; await gwait(1.2); pad.axes[1] = 0; G.noRender = false; await gwait(0.2);
       const d = pc.pos.clone().sub(p0); d.y = 0; const fwd = d.length() > 0.5 ? (d.x * cam.x + d.z * cam.z) / d.length() : 0;
       if (d.length() < 2 || fwd < 0.8) return { err: `left stick did not walk forward (moved ${d.length().toFixed(1)} m, fwd ${fwd.toFixed(2)})` };
-      pad.buttons[9] = { pressed: true, value: 1 }; await wait(120); pad.buttons[9] = btn(); await wait(80); if (G.state !== 'pause') return { err: 'Menu button did not pause' };
-      pad.buttons[9] = { pressed: true, value: 1 }; await wait(120); pad.buttons[9] = btn(); await wait(80); if (G.state !== 'play') return { err: 'Menu button did not resume' };
+      pad.buttons[9] = { pressed: true, value: 1 }; await gwait(0.15); pad.buttons[9] = btn(); await gwait(0.15); if (G.state !== 'pause') return { err: 'Menu button did not pause' };
+      pad.buttons[9] = { pressed: true, value: 1 }; await gwait(0.15); pad.buttons[9] = btn(); await gwait(0.15); if (G.state !== 'play') return { err: 'Menu button did not resume' };
       return { info: `stick walked ${d.length().toFixed(1)} m forward, Menu pauses and resumes` };
-    } finally { navigator.getGamepads = orig; G.pad.release(); }
+    } finally { navigator.getGamepads = orig; G.pad.release(); if (G.state === 'pause') G._pause(false); }
   });
   return r.err ? { fail: r.err } : { info: r.info };
 });
