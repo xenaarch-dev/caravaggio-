@@ -373,8 +373,8 @@ await scenario('chapter-4', async () => {
     }
     log.push('hired ' + E.s.staff.diner.map(p => p.job).join('+'));
     if (!await until(() => ro.stage === 1 && E.run)) return { err: 'supply run did not start' };
-    const m = E.market(), v = G.vehicles.filter(v => v.mode !== 'ai')[0] || G.vehicles[0]; v.pos.set(m.x, 0, m.z); v.speed = 0; G._test.enterCar(v);
-    if (!await until(() => E.run && E.run.stage === 1, 15000)) return { err: 'crates did not load (stage ' + (E.run && E.run.stage) + ')' };
+    const m = E.market(), v = new G.VehicleClass('pelican', G.scene, 0xffffff); v.pos.set(m.x, 0, m.z); v.mode = 'parked'; G.vehicles.push(v); G._test.enterCar(v); await until(() => G.inCar() === v, 3000); v.pos.set(m.x, 0, m.z); v.speed = 0;
+    if (!await until(() => { if (G.inCar() === v) { v.speed = 0; if (Math.hypot(v.pos.x - m.x, v.pos.z - m.z) > 4) v.pos.set(m.x, 0, m.z); } return E.run && E.run.stage === 1; }, 15000)) return { err: 'crates did not load (stage ' + (E.run && E.run.stage) + ', in car ' + (G.inCar() === v) + ', d ' + Math.hypot(v.pos.x - m.x, v.pos.z - m.z).toFixed(1) + ')' };
     const site = E.site('diner'); v.pos.set(site.x, 0, site.z); v.speed = 0;
     if (!await until(() => ro.stage === 2, 15000)) return { err: 'crates not delivered' }; G.exitCar(true); log.push('supply run');
     const u = ro.u; pc.pos.set(u.door.x + u.face.nx * 3, 0, u.door.z + u.face.nz * 3); await until(() => u.I && G.interiors.open.includes(u)); pc.pos.set(u.I.service.x - u.I.inward.x * 2, 0, u.I.service.z - u.I.inward.z * 2);
