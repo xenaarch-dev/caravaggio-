@@ -36,7 +36,7 @@ export function sanitize(raw) {
   if (raw.chapter3 && typeof raw.chapter3 === 'object') s.chapter3 = flatObj(raw.chapter3);
   if (raw.empire && typeof raw.empire === 'object') { const e = raw.empire, ids = ['diner', 'garage', 'charters', 'club'], pick = (o, f) => { const r = {}; if (o && typeof o === 'object') for (const k of ids) if (k in o) r[k] = f(o[k]); return r; };
     s.empire = { unlocked: !!e.unlocked, rep: num(e.rep, 0, 100, 0), owned: pick(e.owned, v => !!v), stock: pick(e.stock, v => num(v, 0, 100, 0)), safe: pick(e.safe, v => num(v, 0, 1e6, 0)), up: pick(e.up, v => num(v, 0, 3, 0)),
-      staff: pick(e.staff, v => (Array.isArray(v) ? v.slice(0, 3).map(p => ({ id: str(p?.id, 32), name: str(p?.name, 40), trait: str(p?.trait, 12), job: str(p?.job, 16) })).filter(p => p.id && p.name) : [])) }; }
+      staff: pick(e.staff, v => (Array.isArray(v) ? v.slice(0, 3).map(p => ({ id: str(p?.id, 32), name: str(p?.name, 40), trait: str(p?.trait, 12), job: str(p?.job, 16) })).filter(p => p.id && p.name) : [])) , morale: pick(e.morale, v => num(v, 0, 100, 60)), pepAt: pick(e.pepAt, v => num(v, -99, 1e7, -99)), hrs: num(e.hrs, 0, 1e7, 0) }; }
   if (Array.isArray(raw.contacts)) s.contacts = raw.contacts.slice(0, 40).map(c => ({ id: str(c?.id, 32), name: str(c?.name, 40), trait: str(c?.trait, 12), job: str(c?.job, 16), kind: str(c?.kind, 16), tint: num(c?.tint, 0, 0xffffff, 0xffffff), opinion: num(c?.opinion, 0, 100, 50) })).filter(c => c.id && c.name && /^[a-z]+$/.test(c.trait || '') && /^[a-zA-Z]+$/.test(c.kind || ''));
   return s;
 }

@@ -700,6 +700,13 @@ GEN.bar = ctx => {
   I.lightI = clamp(W * D * 0.35, 15, 60); I.lightC = 0xff9a5a;
 };
 
+// Club Velvet: the bar layout plus a lit dance floor and purple wash
+GEN.club = ctx => {
+  GEN.bar(ctx); const { kit, W, D, I } = ctx, half = W / 2 - 2.7, cols = [0xc04bff, 0xff2a8a, 0x29e7ff, 0x6a2aff];
+  if (half > 0.6) for (let x = -half + 0.45, i = 0; x <= half - 0.4; x += 0.9, i++) for (let z = 2.2, j = 0; z < D - 2.2; z += 0.9, j++) kit.box('emit', x, 0.025, z, 0.84, 0.012, 0.84, cols[(i + j * 3) % cols.length]);
+  I.lightC = 0xb35cff;
+};
+
 // ---- services: laundromat, salon, barber, tattoo, yoga
 GEN.laundry = ctx => {
   const { kit, rng, W, D, H, I, u } = ctx;

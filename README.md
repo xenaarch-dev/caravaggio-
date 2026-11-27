@@ -6,6 +6,13 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v10: Word of Mouth and Act 5 begins
+
+- **Word of Mouth** closes Act 4: staff all three businesses, lift every team's happiness to 75%, keep them all stocked for 12 in-game hours.
+- **Staff happiness**: a new stat per business. Stocked shelves raise it, empty shelves crush it, thanking staff at the door (E) or paying a bonus lifts it, and it scales income.
+- **Club Velvet** opens Act 5: opening night on Ocean Drive, three Tiburon saboteurs with live progress bars, foot chases, your partner takes one, and the club becomes yours with its own neon sign and a lit dance floor inside.
+- QA: new `chapter-5` scenario plays both missions end to end, plus the fail path.
+
 ## What's new in v9: residents with their own lives, levels, more Act 4
 
 - **AI residents**: ten named people with homes, jobs, needs and friendships run their days with utility AI. Press 7 while talking to type anything; with Ollama running locally they answer in character through your own GPU.

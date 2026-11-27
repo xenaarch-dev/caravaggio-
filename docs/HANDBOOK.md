@@ -132,7 +132,14 @@ After the ending (Coral Way) the diner is yours and the empire game starts.
 - **Raids**: once a safe holds more than $3,000, Los Tiburones may hit that business. Go and stop them, or they empty the safe.
 - **Quintero Motors** (Rafa): fill three customer orders, a cab, an SUV and a pickup, delivered undamaged, and the garage is yours.
 - **Charter Season** (Rafa): run two tourists by boat from the marina to the Star Cay pier in three minutes while Tiburon gunmen wait on the pier.
-- **For sale**: Club Velvet ($90,000) in the Empire app; the garage and charters can also be bought outright.
+- **Staff happiness**: every team has a happiness level (shown at the door and in the Empire app). Full shelves raise it a little every hour, empty shelves drop it fast. Press **E** at a business door to collect the safe and **thank the staff** (+20, once every 12 in-game hours), or pay a **staff bonus** in the Empire app (+15). Happier staff earn more.
+- **Word of Mouth** (Frida): the end of Act 4. Staff all three businesses, get every team to 75% happiness, then keep all three stocked for 12 in-game hours. Sleeping at a safehouse skips time; an empty business pauses the count.
+- **For sale**: Club Velvet ($90,000) in the Empire app, or win it in Act 5; the garage and charters can also be bought outright.
+
+## Act 5: Kingpin (v10)
+
+- **Club Velvet** (either character, your partner joins): Celeste Vane's nightclub on Ocean Drive, opening night. Three Tiburon saboteurs are on the block (red markers): one at the power box, one at a fake delivery van, one at the sign. Each one's progress shows on screen; if any reaches 100% the night is ruined. Walk up and press **E** to grab them. Get within about 9 m and they run along the sidewalk; chase them until they run out of breath. Once you've grabbed one, your partner takes another. When the block is clear, go inside for opening night. The club becomes yours, with a bouncer and a DJ already hired, a purple dance floor and its own neon sign.
+- More of Act 5 comes in the next update: somebody close to you is talking to Dax.
 
 ## Play on your computer
 
@@ -214,7 +221,7 @@ Adopted pets follow you on foot, ride along in your car (hidden while you drive)
 | Jobs | Story missions, their status and waypoints. |
 | Contacts | Friends you've made. Tap one, or your partner, to call them for backup. |
 | Story | Every main story mission by chapter, with the next one marked. Tap an open one for a waypoint. |
-| Empire | Your businesses (Act 4): stock, safe, staff, upgrades. Buy new businesses, start a supply run, or pay for delivery. |
+| Empire | Your businesses (Act 4): stock, staff happiness, safe, staff, upgrades. Buy new businesses, start a supply run, pay for delivery, or pay a staff bonus. |
 | Radio | Stations: SUNWAVE 98.7 (synthwave) and LA PALMA 104.1 (reggaeton). |
 
 ## World and weather
@@ -233,6 +240,8 @@ Adopted pets follow you on foot, ride along in your car (hidden while you drive)
 6. **Isla Dorado**: end of Chapter 1, after Golden Hour and Mutual Interest.
 7. **Coffee at Hopper's**, **Paper Trail**, **Opening Night**: Chapter 2.
 8. **Low Tide** and **Coral Way**: Chapter 3 and the ending.
+9. **Grand Reopening**, **Uninvited**, **Quintero Motors**, **Charter Season**, **Word of Mouth**: Act 4.
+10. **Club Velvet**: Act 5 opener.
 
 ## Side stories
 Three questlines run alongside the main story. Their givers show on the map with their own letter or icon.

@@ -52,6 +52,22 @@ export function chapter4Defs(G) {
         ['RAFA', 'Wouldn\'t dream of changing it.'],
         ['FRIDA', 'A diner, a garage and boats. Dax is going to hate us.'],
       ] },
+    { id: 'wordofmouth', title: 'Word of Mouth', who: 1, ch: '$', start, needs: ['charters'], blurb: 'Three businesses, one reputation. Staff them, keep the people happy, keep the shelves full.', par: 900,
+      intro: [
+        ['FRIDA', 'A diner, a garage and a charter boat. On paper we are a company.'],
+        ['TEO', 'On paper. In this city a business lives or dies on what people say about it.'],
+        ['FRIDA', 'Then we give them something good to say. Full staff, happy staff, no empty shelves.'],
+        ['RAFA', 'For a whole day? The Tiburones will try something.'],
+        ['FRIDA', 'Let them try. I want every review in Solana to say our name.'],
+      ],
+      outro: [
+        ['FRIDA', 'Four point nine stars on Glimpse. Somebody called Mama\'s pancakes "a religious experience."'],
+        ['RAFA', 'Somebody else called me "the handsome mechanic."'],
+        ['FRIDA', 'That was you, Rafa. From your own account.'],
+        ['CELESTE', 'Frida Ortega? Celeste Vane. I own Club Velvet on Ocean Drive. For now.'],
+        ['CELESTE', 'Dax Moreau wants my club. I would rather give half of it to the people who keep embarrassing him.'],
+        ['CELESTE', 'Opening night is tomorrow. Get me through it and we are partners.'],
+      ] },
   ];
 }
 
@@ -148,3 +164,46 @@ export class CharterSeason {
   cleanup() { const G = this.G; for (const g of this.guards) { const i = G.npcs.gang.indexOf(g); if (i >= 0) G.npcs.gang.splice(i, 1); setTimeout(() => g.ch.remove(), 4000); } this.guards = []; }
 }
 function guardShoot(G, guards, dt) { for (const g of guards) { if (g.ch.dead) { g.ch.updateDeath?.(dt); continue; } if (g.ch.health <= 0) { g.ch.die?.(); continue; } const p = G.playerPos(); g.ch.yaw = Math.atan2(p.x - g.ch.pos.x, p.z - g.ch.pos.z); g.shootT -= dt; const d = Math.hypot(p.x - g.ch.pos.x, p.z - g.ch.pos.z); if (g.shootT <= 0 && d < 90) { g.shootT = 1 + Math.random(); G.audio.gunshot(d); if (Math.random() < 0.18) G.damagePlayer(4, g.ch.pos); } g.ch.animate(dt, 0); } }
+
+// ---------------------------------------------------------------- Word of Mouth: staff every business, keep them happy, keep them open for 12 hours
+const WOM = ['diner', 'garage', 'charters'];
+export class WordOfMouth {
+  constructor(G, M, def) {
+    this.G = G; this.M = M; this.def = def; this.stage = 0; this.hours = 0; this.warned = {};
+    const E = G.empire; E.s.unlocked = true; for (const id of WOM) { E.s.owned[id] = true; if (E.s.stock[id] == null) E.s.stock[id] = 40; }
+    E.onHour = () => this.onHour();
+  }
+  E() { return this.G.empire; }
+  onHour() {
+    if (this.stage !== 2) return; const E = this.E(), empty = WOM.filter(id => (E.s.stock[id] || 0) <= 0);
+    if (!empty.length) { this.hours++; if (this.hours % 3 === 0 && this.hours < 12) this.G.hud.note(`${this.hours}/12 hours with every business open.`); }
+    else for (const id of empty) if (!this.warned[id + this.hours]) { this.warned[id + this.hours] = 1; this.G.hud.note(`${E.def(id).name} is out of ${E.def(id).supply.toLowerCase()}. The streak is paused until you restock it.`); }
+  }
+  blips() {
+    const E = this.E(), out = [];
+    for (const id of WOM) {
+      const s = E.site(id); if (!s) continue;
+      const need = this.stage === 0 ? (E.s.staff[id] || []).length < E.def(id).jobs.length : this.stage === 1 ? E.morale(id) < 75 : (E.s.stock[id] || 0) < 25;
+      if (need) out.push({ x: s.x, z: s.z, ch: '$', c: '#ffc145', mission: true, edge: true });
+    }
+    return out;
+  }
+  update(dt) {
+    const G = this.G, E = this.E(), row = (id, v, ok) => `<span style="color:${ok ? '#3ecf6a' : '#ffc145'}">${ok ? '✓' : '●'}</span> ${E.def(id).name}: ${v}`;
+    if (this.stage === 0) {
+      const lines = WOM.map(id => { const n = (E.s.staff[id] || []).length, need = E.def(id).jobs.length; return row(id, `${n}/${need} ${E.def(id).jobs.join(' + ').toLowerCase()}`, n >= need); });
+      G.hud.objective(`<b>Staff every business</b><br>${lines.join('<br>')}<br><span style="opacity:.75">Make friends with <b>G</b>, then press <b>6</b> to offer the open job.</span>`);
+      if (WOM.every(id => (E.s.staff[id] || []).length >= E.def(id).jobs.length)) { this.stage = 1; G.hud.note('Everyone has a team. Now keep them happy.'); }
+    } else if (this.stage === 1) {
+      const lines = WOM.map(id => row(id, `happiness ${Math.round(E.morale(id))}%`, E.morale(id) >= 75));
+      G.hud.objective(`<b>Get every team's happiness to 75%</b><br>${lines.join('<br>')}<br><span style="opacity:.75">Visit each one and press <b>E</b> at the door to thank the staff, or pay a staff bonus in the phone's Empire app.</span>`);
+      if (WOM.every(id => E.morale(id) >= 75)) { this.stage = 2; this.hours = 0; for (const id of WOM) E.s.stock[id] = Math.max(E.s.stock[id] || 0, 25); G.hud.big('WORD OF MOUTH', 'Keep all three open for 12 hours', '#ffc145', 3.5); }
+    } else if (this.stage === 2) {
+      const lines = WOM.map(id => row(id, `stock ${Math.round(E.s.stock[id] || 0)}%`, (E.s.stock[id] || 0) > 0));
+      G.hud.objective(`<b>Keep all three open: ${this.hours}/12 hours</b> · now ${G.clockStr()}<br>${lines.join('<br>')}<br><span style="opacity:.75">Restock with supply runs or deliveries (Empire app). Sleeping at a safehouse skips time.</span>`);
+      if (this.hours >= 12) { E.s.rep = Math.min(100, Math.max(E.s.rep, 40) + 10); for (const id of WOM) E.addMorale(id, 10); E.onHour = null; this.M.pass(7000, `Reputation ${Math.round(E.s.rep)}/100`); }
+    }
+    return null;
+  }
+  cleanup() { if (this.G.empire.onHour) this.G.empire.onHour = null; }
+}

@@ -409,6 +409,44 @@ await scenario('chapter-4', async () => {
   return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
 });
 
+// ---------------------------------------------------------------- chapter 5: Word of Mouth (Act 4 finale) and Club Velvet (Act 5 opener)
+await scenario('chapter-5', async () => {
+  const r = await ev(async () => {
+    const M = G.missions, E = G.empire, wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 40000) => { G.noRender = true; const g0 = G.t, t = performance.now(); try { while (G.t - g0 < ms / 1000 && performance.now() - t < 150000) { if (f()) return true; if (G.director.active) G.keysOnce.add('Space'); await wait(60); } return false; } finally { G.noRender = false; } };
+    G.wanted.level = 0; if (G.inCar()) G.exitCar(true); await until(() => !G.director.active, 20000);
+    ['prologue', 'hot', 'late', 'golden', 'static', 'van', 'dorado', 'coralway', 'receipts', 'galleria', 'lowtide', 'homecoming', 'reopening', 'uninvited', 'motors', 'charters'].forEach(id => M.done.add(id)); M.update(0.016);
+    const def = id => M.defs.find(d => d.id === id); if (!def('wordofmouth') || !def('velvet')) return { err: 'act 4/5 missions not registered' };
+    E.s.unlocked = true; ['diner', 'garage', 'charters'].forEach(id => { E.s.owned[id] = true; E.s.stock[id] = 60; });
+    const dmg = G.damagePlayer; G.damagePlayer = () => {}; const pc = G.playerChar(); pc.health = 100;
+    M.active = null; M.start(def('wordofmouth')); await until(() => !!M.active); const wm = M.active; if (!wm) return { err: 'word of mouth did not start' };
+    E.s.staff.diner = [{ id: 'q1', name: 'Ana Cook', trait: 'kind', job: 'Cook' }, { id: 'q2', name: 'Ben Wait', trait: 'friendly', job: 'Waiter' }];
+    E.s.staff.garage = [{ id: 'q3', name: 'Cruz Wrench', trait: 'tough', job: 'Mechanic' }]; E.s.staff.charters = [{ id: 'q4', name: 'Dora Sail', trait: 'hustler', job: 'Captain' }];
+    if (!await until(() => wm.stage === 1, 5000)) return { err: 'staffing stage did not complete' }; log.push('staffed');
+    for (const id of ['diner', 'garage', 'charters']) { E.s.morale[id] = 60; E.s.pepAt[id] = -99; const s = E.site(id); pc.pos.set(s.x, 0, s.z); await until(() => false, 300); G.keysOnce.add('KeyE'); await until(() => E.morale(id) >= 75, 3000); if (E.morale(id) < 75) return { err: 'thanking staff did not raise happiness at ' + id + ' (' + E.morale(id) + ')' }; }
+    if (!await until(() => wm.stage === 2, 5000)) return { err: 'happiness stage did not complete' }; log.push('happy teams');
+    E.s.stock.garage = 0; E.hourTick(); if (wm.hours !== 0) return { err: 'an empty business still counted an hour' }; E.s.stock.garage = 60;
+    for (let h = 0; h < 12; h++) { for (const id of ['diner', 'garage', 'charters']) E.s.stock[id] = 60; E.hourTick(); }
+    if (!await until(() => M.done.has('wordofmouth'), 5000)) return { err: 'word of mouth did not pass (' + wm.hours + 'h)' }; if (E.s.rep < 40) return { err: 'reputation not raised' }; log.push('word of mouth, rep ' + Math.round(E.s.rep));
+    await until(() => !G.director.active, 20000);
+    // Club Velvet
+    const vd = def('velvet'); pc.pos.set(vd.start.x, 0, vd.start.z); M.active = null; M.start(vd); await until(() => !!M.active); const cv = M.active; if (!cv) return { err: 'velvet did not start' };
+    if (cv.sabs.length !== 3) return { err: 'expected 3 saboteurs, got ' + cv.sabs.length };
+    const s0 = cv.sabs[0]; pc.pos.set(s0.ch.pos.x + 1, 0, s0.ch.pos.z); await until(() => s0.state !== 'work', 2000); if (s0.state !== 'flee') return { err: 'saboteur did not run when spotted (' + s0.state + ')' };
+    const p0 = { x: s0.ch.pos.x, z: s0.ch.pos.z }; await until(() => false, 1000); if (Math.hypot(s0.ch.pos.x - p0.x, s0.ch.pos.z - p0.z) < 2) return { err: 'fleeing saboteur did not move' };
+    for (const s of cv.sabs) { for (let k = 0; k < 20 && s.state !== 'caught'; k++) { pc.pos.set(s.ch.pos.x + 1.2, 0, s.ch.pos.z); G.keysOnce.add('KeyE'); await until(() => s.state === 'caught', 400); } if (s.state !== 'caught') return { err: 'could not grab the ' + s.task + ' saboteur' }; }
+    if (!await until(() => cv.stage === 1, 3000)) return { err: 'all clear did not trigger' }; if (!E.owned('club')) return { err: 'club not owned after all clear' }; log.push('saboteurs stopped');
+    const u = cv.u; pc.pos.set(u.door.x + u.face.nx * 3, 0, u.door.z + u.face.nz * 3);
+    if (!await until(() => u.I && G.interiors.open.includes(u), 15000)) return { err: 'club interior did not load' }; if (u.kind !== 'club') return { err: 'club unit not rebranded (' + u.kind + ')' };
+    pc.pos.set(u.I.service.x - u.I.inward.x * 2, 0, u.I.service.z - u.I.inward.z * 2);
+    if (!await until(() => M.done.has('velvet'), 20000)) return { err: 'velvet did not pass (inside ' + (G.interiors.inside === u) + ')' }; log.push('club velvet open');
+    // a saboteur that finishes fails the mission
+    M.done.delete('velvet'); pc.pos.set(vd.start.x, 0, vd.start.z); await until(() => !G.director.active, 20000); M.active = null; M.start(vd); await until(() => !!M.active); const cv2 = M.active; cv2.sabs[1].prog = 99.9; await until(() => !M.active, 3000);
+    if (M.active || M.done.has('velvet')) return { err: 'finished sabotage did not fail the mission' }; M.done.add('velvet'); log.push('fail path ok');
+    G.damagePlayer = dmg; return { log };
+  });
+  return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
+});
+
 // ---------------------------------------------------------------- agents: residents live their own lives
 await scenario('agents', async () => {
   const r = await ev(async () => {
