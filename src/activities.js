@@ -120,7 +120,9 @@ export class Activities {
   }
   buy() {
     const G = this.G, c = this.cost(); if (c > 0 && !this.pay(c)) return;
-    G.save.outfits = G.save.outfits || []; G.save.outfits[G.cur] = { ...this.draft }; G.persist(); G.audio.cash();
+    G.save.outfits = G.save.outfits || []; G.save.outfits[G.cur] = { ...this.draft };
+    const cl = (G.save.closet = G.save.closet || [[], []]); cl[G.cur] = cl[G.cur] || []; const key = JSON.stringify(this.draft); if (!cl[G.cur].some(o => JSON.stringify(o) === key)) { cl[G.cur].push({ ...this.draft }); if (cl[G.cur].length > 10) cl[G.cur].shift(); } // your closet keeps every look you buy
+    G.persist(); G.audio.cash();
     if (c > 0) { G.wanted.desc.clothes = false; if (G.wanted.level && G.wanted.status !== 'seen') { G.wanted.level--; if (!G.wanted.level) G.wanted.reset(); G.hud.note('New look. Witnesses will not recognise you.'); } else G.hud.note('Looking good.'); }
     this.closeWardrobe(false);
   }
@@ -186,11 +188,13 @@ export class Activities {
       return null;
     }
     if (!onFoot) return null;
+    // your closet: at a safehouse, O changes into any outfit you've bought, free
+    { const u = G.interiors?.inside; if (u && u.kind === 'safe') { const cl = (G.save.closet || [])[G.cur] || []; if (K.has('KeyO') && cl.length) { this.closetI = ((this.closetI ?? -1) + 1) % cl.length; G.save.outfits = G.save.outfits || []; G.save.outfits[G.cur] = { ...cl[this.closetI] }; this.applyOutfit(G.cur); G.persist(); G.hud.note(`Changed into outfit ${this.closetI + 1} of ${cl.length}.`); } if (!this._closetHint || G.t - this._closetHint > 1) { this._closetHint = G.t; } this.closetHelp = cl.length ? `Press <b>O</b> to change clothes (${cl.length} outfit${cl.length > 1 ? 's' : ''} in your closet)` : 'Your closet is empty. Buy clothes at a boutique or the Galleria mall and they\'ll hang here.'; } else this.closetHelp = null; }
     // place interactions
     for (const pl of this.places) {
       if (Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) > (pl.small ? 2.2 : 1.8)) continue;
       if (pl.type === 'eat') {
-        const bar = pl.kind === 'bar';
+        const bar = pl.kind === 'bar'; this.atCounter = G.t;
         { const c = G.life?.closedMsg(bar ? 'bar' : (/Diner/.test(pl.name) ? 'diner' : 'cafe'), pl.name); if (c) return c; }
         if (K.has('Digit4')) { if (this.pay(bar ? 9 : 5)) { G.life?.eat(0.008); G.playerChar().health = Math.min(100, G.playerChar().health + 15); G.focus = 100; G.audio.cash(); G.hud.note(bar ? 'Piña colada. Focus refilled.' : 'Cortadito. Focus refilled.'); } }
         if (K.has('Digit5')) { if (this.pay(24)) { G.life?.eat(0.05); G.hud.fade(true); setTimeout(() => { G.playerChar().health = 100; G.hours = (G.hours + 0.75) % 24; G.hud.fade(false); G.hud.note(`A long meal at ${pl.name}. Fully healed.`); }, 600); } }
@@ -203,7 +207,7 @@ export class Activities {
       if (pl.type === 'gym') { if (K.has('KeyE')) this.gym = { t: 12, reps: 0, last: null }; return `<b>Muscle Beach</b> · Strength ${Math.round(this.stats.strength)}/100<br>Press <b>E</b> to work out. Strength boosts sprint speed and punches.`; }
       if (pl.type === 'fish') { if (K.has('KeyE')) { this.fish = { phase: 'wait', t: rand(2.5, 7) }; G.audio.tone('sine', 400, 200, 0.2, 0.1); } return `<b>Fishing Pier</b> · ${this.stats.fish} caught<br>Press <b>E</b> to cast. When it bites, press <b>E</b> again fast.`; }
     }
-    return null;
+    return this.closetHelp || null;
   }
   newDelivery(d) {
     const G = this.G, p = G.playerPos();

@@ -101,6 +101,77 @@ await scenario('walk-and-sprint', async () => {
   return { info: 'moved ' + r.d.toFixed(1) + ' m' };
 });
 
+await scenario('swim', async () => {
+  const r = await ev(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)); if (G.inCar()) G.exitCar(true); await wait(300); const pc = G.playerChar(), W = G.wanted;
+    pc.pos.set(960, 0, -200); G.camYaw = Math.PI / 2; await wait(600); if (!pc.swimming) return { err: 'not swimming in the sea at x=960' };
+    G.noRender = true; const x0 = pc.pos.clone(), t0 = G.t; G.keys.add('KeyW'); G.keys.add('ShiftLeft'); await wait(1500); G.keys.delete('ShiftLeft'); const fast = Math.hypot(pc.pos.x - x0.x, pc.pos.z - x0.z) / Math.max(0.1, G.t - t0);
+    const y0 = pc.pos.y; G.keys.add('KeyQ'); await wait(1500); const dived = pc.diving, y1 = pc.pos.y, br = pc.breath; G.keys.delete('KeyQ'); G.keys.delete('KeyW'); await wait(800); G.noRender = false;
+    if (fast < 6) return { err: 'sprint swim too slow: ' + fast.toFixed(1) + ' m/s' }; if (!dived || y1 > y0 - 0.8 || br >= 30) return { err: `dive did not work (diving ${dived}, y ${y0.toFixed(2)} -> ${y1.toFixed(2)}, breath ${br})` };
+    pc.pos.set(-200, 0, 40); await wait(400); return { info: `crawl ${fast.toFixed(1)} m/s, dove ${(y0 - y1).toFixed(1)} m, breath ${br.toFixed(1)}s` };
+  });
+  return r.err ? { fail: r.err } : { info: r.info };
+});
+
+await scenario('hands', async () => {
+  const r = await ev(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), H = G.hands, log = []; const until = async (f, ms = 8000) => { G.noRender = true; const g0 = G.t; try { while (G.t - g0 < ms / 1000) { if (f()) return true; await wait(40); } return false; } finally { G.noRender = false; } };
+    if (!H) return { err: 'no hands system' }; if (G.inCar()) G.exitCar(true); await until(() => !G.inCar(), 2000); while (G.director.active) { G.keysOnce.add('Space'); await wait(80); }
+    const pc = G.playerChar(); H.slots = [null, null, null, null, null]; H.sel = null;
+    const bar = document.getElementById('hotbar'); if (!bar || bar.children.length !== 10) return { err: 'hotbar does not have 10 slots' }; if (!/\$/.test(bar.children[8].textContent) || !/bank/.test(bar.children[9].textContent)) return { err: 'slots 9/10 do not show cash and bank' };
+    await until(() => H.world.length >= 3, 15000); if (H.world.length < 3) return { err: 'no items lying around (' + H.world.length + ')' }; log.push(H.world.length + ' items nearby');
+    // pick up a can, drink it
+    H.drop('can', pc.pos); await until(() => false, 200); G.keysOnce.add('KeyE'); await until(() => H.holding() === 'can', 2000); if (H.holding() !== 'can') return { err: 'E did not pick up the can' };
+    pc.health = 50; G.mouse.rOnce = true; await until(() => !H.holding(), 2000); if (pc.health < 60) return { err: 'drinking did not heal' }; log.push('picked up and drank a soda');
+    // throw a ball: it flies and lands somewhere else
+    H.add('ball'); const p0 = pc.pos.clone(); G.mouse.lOnce = true; await until(() => H.flying.length > 0, 1000); if (!H.flying.length) return { err: 'left click did not throw' };
+    await until(() => H.flying.length === 0, 8000); const ball = H.world[H.world.length - 1]; const dist = Math.hypot(ball.m.position.x - p0.x, ball.m.position.z - p0.z); if (dist < 3) return { err: 'ball did not travel (' + dist.toFixed(1) + ' m)' }; log.push('threw a ball ' + dist.toFixed(0) + ' m');
+    // a bottle smashes
+    H.add('bottle'); G.mouse.lOnce = true; await until(() => H.flying.length > 0, 1000); const before = H.world.filter(w => w.kind === 'bottle' && w.dropped).length; await until(() => H.flying.length === 0, 8000); if (H.world.filter(w => w.kind === 'bottle' && w.dropped).length !== before) return { err: 'bottle did not smash' }; log.push('bottle smashed');
+    // drop with Z, slot keys, gift
+    H.add('brick'); G.keysOnce.add('KeyZ'); await until(() => !H.holding(), 1500); if (H.holding()) return { err: 'Z did not drop' };
+    H.add('flowers'); H.deselect(); G.keysOnce.add('Digit' + (H.slots.indexOf('flowers') + 4)); await until(() => H.holding() === 'flowers', 1500); if (H.holding() !== 'flowers') return { err: 'number key did not select the item' };
+    const P = { id: 'x', name: 'Test', trait: 'kind', opinion: 50 }; const g = H.giveTo(P); if (!g || g.value < 10 || H.holding()) return { err: 'gift failed' }; log.push('drop, select, gift');
+    return { log };
+  });
+  return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
+});
+
+await scenario('shops', async () => {
+  const r = await ev(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), log = []; const until = async (f, ms = 15000) => { G.noRender = true; const g0 = G.t; try { while (G.t - g0 < ms / 1000) { if (f()) return true; await wait(40); } return false; } finally { G.noRender = false; } };
+    if (G.inCar()) G.exitCar(true); const u = G.gunShop; if (!u || u.kind !== 'guns') return { err: 'no gun shop' }; log.push('gun shop: ' + u.name);
+    const pc = G.playerChar(); pc.pos.set(u.door.x + u.face.nx * 2, 0, u.door.z + u.face.nz * 2); if (!await until(() => u.I && G.interiors.open.includes(u))) return { err: 'gun shop interior did not load' };
+    pc.pos.set(u.I.service.x - u.I.inward.x * 1.0, 0, u.I.service.z - u.I.inward.z * 1.0); await until(() => G.interiors.inside === u, 4000);
+    G.cash = Math.max(G.cash, 5000); const a0 = G.ammo.pistol || 0; G.hands.slots = ['ball', null, null, null, null]; G.hands.sel = null;
+    await until(() => false, 300); G.keysOnce.add('Digit4'); await until(() => (G.ammo.pistol || 0) > a0, 3000);
+    if ((G.ammo.pistol || 0) <= a0) return { err: 'buying pistol ammo at the counter failed' }; if (G.hands.sel != null) return { err: 'counter key also selected a hand slot' }; log.push('bought ammo, slot untouched');
+    if (G.quests.lines.length < 5) return { err: 'side quest lines: ' + G.quests.lines.length }; log.push(G.quests.lines.length + ' side quest lines');
+    // closet: buying an outfit keeps it
+    const A = G.activities; A.orig = A.current(); A.draft = { ...A.orig, tint: 0x335577 }; A.wardrobe = true; A.buy(); if (!((G.save.closet || [])[G.cur] || []).length) return { err: 'bought outfit not kept in closet' }; log.push('closet keeps outfits');
+    pc.pos.set(u.door.x + u.face.nx * 6, 0, u.door.z + u.face.nz * 6); return { log };
+  });
+  return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
+});
+
+await scenario('gamepad', async () => {
+  const r = await ev(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)); if (G.inCar()) G.exitCar(true); await wait(300); while (G.director.active) { G.keysOnce.add('Space'); await wait(80); }
+    const btn = () => ({ pressed: false, value: 0 }); const pad = { connected: true, id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn) };
+    const orig = navigator.getGamepads; navigator.getGamepads = () => [pad];
+    try {
+      const pc = G.playerChar(); const p0 = pc.pos.clone(); const cam = new pc.pos.constructor(); G._camObj.getWorldDirection(cam); cam.y = 0; cam.normalize();
+      pad.axes[1] = -1; G.noRender = true; const t0 = G.t; while (G.t - t0 < 1.2) await wait(30); pad.axes[1] = 0; G.noRender = false; await wait(200);
+      const d = pc.pos.clone().sub(p0); d.y = 0; const fwd = d.length() > 0.5 ? (d.x * cam.x + d.z * cam.z) / d.length() : 0;
+      if (d.length() < 2 || fwd < 0.8) return { err: `left stick did not walk forward (moved ${d.length().toFixed(1)} m, fwd ${fwd.toFixed(2)})` };
+      pad.buttons[9] = { pressed: true, value: 1 }; await wait(120); pad.buttons[9] = btn(); await wait(80); if (G.state !== 'pause') return { err: 'Menu button did not pause' };
+      pad.buttons[9] = { pressed: true, value: 1 }; await wait(120); pad.buttons[9] = btn(); await wait(80); if (G.state !== 'play') return { err: 'Menu button did not resume' };
+      return { info: `stick walked ${d.length().toFixed(1)} m forward, Menu pauses and resumes` };
+    } finally { navigator.getGamepads = orig; G.pad.release(); }
+  });
+  return r.err ? { fail: r.err } : { info: r.info };
+});
+
 await scenario('vehicle-facing', async () => {
   const r = await ev(() => { const bad = []; for (const id of ['sedan', 'police']) { const v = new G.VehicleClass(id === 'police' ? 'police' : 'marlin', G.scene, 0x3366cc); if (v.assetId !== id) v.applyAsset(id); if (v.assetId === id) { const body = v.visual.children.find(c => c.type !== 'Mesh' || c.children.length); if (!body || Math.abs(Math.abs(body.rotation.y) - Math.PI) > 0.01) bad.push(id); const fr = v.wheels.filter(w => w.front); if (v.wheels.length && (!fr.length || fr.some(w => w.g.position.z < 0))) bad.push(id + ' wheels'); } v.remove?.(); } return bad; });
   return r.length ? { fail: 'backwards models: ' + r.join(', ') } : { info: 'sedan and police turned nose-first, front wheels steer' };
@@ -129,6 +200,51 @@ await scenario('combat-street', async () => {
 });
 
 // ---------------------------------------------------------------- interiors
+await scenario('police', async () => {
+  const r = await ev(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), W = G.wanted, log = []; const until = async (f, ms = 20000) => { G.noRender = true; const g0 = G.t; try { while (G.t - g0 < ms / 1000) { if (f()) return true; await wait(50); } return false; } finally { G.noRender = false; } };
+    if (G.inCar()) G.exitCar(true); W.reset(); const d0 = G.diff, p = G.playerPos();
+    // escalation is paced and capped
+    const pol0 = G.save.police; G.save.police = 'normal';
+    G.diff = 'normal'; for (let k = 0; k < 8; k++) W.crime('copAssault', p, { forceReport: true, weapon: true });
+    if (W.level > 3) return { err: 'eight crimes in a row jumped straight to ' + W.level + ' stars' }; log.push('8 crimes at once -> ' + W.level + '*');
+    for (let k = 0; k < 10; k++) { W.lastEsc = -99; W.crime('copAssault', p, { forceReport: true }); } if (W.level > 5) return { err: 'normal mode went past 5 stars' };
+    G.diff = 'relaxed'; W.update(0.016); if (W.level > 3) return { err: 'easy mode allows ' + W.level + ' stars' }; log.push('caps 5 / easy 3');
+    // police presence: FEW caps low and climbs slowly; OFF keeps them at the station
+    G.save.police = 'few'; G.diff = 'normal'; W.reset(); for (let k = 0; k < 10; k++) W.crime('copAssault', p, { forceReport: true, weapon: true });
+    if (W.level > 2) return { err: 'FEW police: ten crimes in a row gave ' + W.level + ' stars' };
+    W.lastRaise = -99; for (let k = 0; k < 10; k++) { W.lastRaise = -99; W.crime('copAssault', p, { forceReport: true }); } if (W.level > 3) return { err: 'FEW police went past 3 stars' };
+    G.save.police = 'off'; W.reset(); W.crime('copAssault', p, { forceReport: true }); if (W.level) return { err: 'POLICE OFF still raised stars' }; log.push('few caps 3, off stays home');
+    G.save.police = 'few'; G.diff = 'relaxed';
+    // few, slow cops that stay out of the sea
+    W.level = 3; W.status = 'seen'; await until(() => false, 20000);
+    const cars = G.npcs.policeCars.filter(v => v.health > 0).length; if (cars > 2) return { err: 'easy mode at 3 stars sent ' + cars + ' cars' };
+    const fast = G.npcs.policeCars.filter(v => v.speed > 14).length; if (fast) return { err: 'police car over the easy speed limit' }; log.push(`easy 3*: ${cars} cars, max ${Math.max(0, ...G.npcs.policeCars.map(v => v.speed)).toFixed(1)} m/s`);
+    const v = G.npcs.policeCars[0] || G.npcs.spawnPoliceCar(p);
+    if (v) { const pc = G.playerChar(); pc.pos.set(900, 0, -100); v.pos.set(770, 0, -100); v.heading = Math.PI / 2; v.ai.path = []; await until(() => false, 8000); if (v.health > 0 && !v.sunk && G.world && (window.__isWater ? window.__isWater(v.pos.x, v.pos.z) : false)) return { err: 'police car drove into the sea (x ' + v.pos.x.toFixed(0) + ')' }; log.push('stops at the shore x=' + v.pos.x.toFixed(0)); pc.pos.set(p.x, 0, p.z); }
+    // hiding in a building clears the heat
+    W.reset(); G.diff = 'normal'; W.level = 2; W.status = 'search'; W.center = { x: p.x, z: p.z }; W.radius = 200; W.unseenT = 30;
+    for (const c of G.npcs.cops) c.ch.remove(); G.npcs.cops.length = 0; for (const c of G.npcs.policeCars) c.health = 0;
+    const u = G.interiors.units.find(u => u.kind === 'store' || u.kind === 'eatery'); const pc = G.playerChar(); pc.pos.set(u.door.x + u.face.nx * 2, 0, u.door.z + u.face.nz * 2);
+    await until(() => u.I && G.interiors.open.includes(u), 8000); pc.pos.set(u.I.service.x - u.I.inward.x * 2, 0, u.I.service.z - u.I.inward.z * 2);
+    if (!await until(() => W.hidden, 4000)) return { err: 'hiding inside did not register' };
+    if (!await until(() => W.level === 0, 40000)) return { err: 'hiding did not shake the cops' }; log.push('hid inside ' + u.name);
+    // hide spots on the map, and ducking down in a parked car
+    W.reset(); W.level = 2; W.status = 'search'; W.center = { x: pc.pos.x, z: pc.pos.z }; W.radius = 200; W.unseenT = 30; if (G.interiors.inside) { pc.pos.set(u.door.x + u.face.nx * 6, 0, u.door.z + u.face.nz * 6); await until(() => !G.interiors.inside, 5000); }
+    if (!G.hud.blips().some(b => b.ch === 'H')) return { err: 'no hide spots on the map while wanted' };
+    { const car = new G.VehicleClass('marlin', G.scene, 0x888888); car.pos.set(pc.pos.x + 3, 0, pc.pos.z); car.mode = 'parked'; G.vehicles.push(car); G._test.enterCar(car); await until(() => G.inCar() === car, 3000); car.vel.set(0, 0);
+      if (!await until(() => W.ducked && W.hidden, 8000)) return { err: 'ducking down in a parked car did not hide you' }; log.push('H spots + ducked in car'); G.exitCar(true); await until(() => !G.inCar(), 3000); W.reset(); }
+    // stealing a car with nobody close: nothing happens
+    for (const q of G.npcs.peds) if (Math.hypot(q.ch.pos.x - pc.pos.x, q.ch.pos.z - pc.pos.z) < 20) q.ch.pos.x += 40;
+    W.crime('theft', pc.pos); if (W.level) return { err: 'unwitnessed car theft brought cops' };
+    // midnight clears search heat
+    W.level = 2; W.status = 'search'; G.hours = 23.9; G.daily.lastH = 23.9; await until(() => G.hours < 1 && G.hours > 0.01, 20000); G.daily.update(0.01);
+    if (W.level) return { err: 'midnight shift change did not clear the heat' }; log.push('theft unwitnessed, midnight clears');
+    G.diff = d0; G.save.police = pol0; return { log };
+  });
+  return r.err ? { fail: r.err } : { info: r.log.join(' > ') };
+});
+
 await scenario('interiors-build-all-kinds', async () => {
   const r = await ev((quick) => {
     const I = G.interiors, out = { built: 0, bad: [] }; const kinds = {};

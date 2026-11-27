@@ -173,13 +173,14 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div><span style="color:#ff7a1a">■</span> Spray Bros &nbsp; <span style="color:#ff4f8b">♦</span> Thread Haus</div><div><span style="color:#ffcf5a">⌂</span> Safehouse &nbsp; <span style="color:#3dff9e">■</span> Docks Garage</div><div><span style="color:#ff6b6b">◎</span> Search area &nbsp; <span style="color:#b48cff">★</span> Glimpse event</div></div>
   <div class="hint">Click to set a waypoint · scroll to zoom · drag to pan · M to close</div></div>
 <div id="pause"><div class="card"><h2>PAUSED</h2><div style="opacity:.75">Solana City, state of Palmira</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 8px"><button class="primary" id="resume">RESUME</button><button id="quitbtn" style="background:#e5484d;color:#fff">SAVE &amp; QUIT</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="ghost" id="gfx">GRAPHICS: HIGH</button><button class="ghost" id="voicebtn">VOICES: ON</button><button class="ghost" id="diffbtn">DIFFICULTY: RELAXED</button><button class="ghost" id="handbookBtn">HANDBOOK</button><button class="ghost" id="skiptut">SKIP TUTORIAL</button><button class="ghost" id="reset">NEW GAME</button></div></div><button class="ghost" id="policebtn">POLICE: FEW</button><button class="ghost" id="padbtn" style="display:none">CONTROLLER</button></div>
+  <div id="pstats" style="opacity:.85;font-size:13px;margin-bottom:16px"></div>
   <div class="grid">
    <div><kbd>WASD</kbd>Move / drive</div><div><kbd>Mouse</kbd>Look</div><div><kbd>Shift</kbd>Sprint</div><div><kbd>Space</kbd>Jump / handbrake</div>
    <div><kbd>F</kbd>Enter, exit, carjack</div><div><kbd>E</kbd>Interact, horn</div><div><kbd>LMB</kbd>Shoot / punch</div><div><kbd>RMB</kbd>Aim</div>
    <div><kbd>Tab</kbd>Weapon wheel (or 1-3)</div><div><kbd>V</kbd>Focus (slow-mo)</div><div><kbd>C</kbd>Switch Rafa / Frida</div><div><kbd>H</kbd>Mask on/off</div>
-   <div><kbd>R</kbd>Radio station</div><div><kbd>K</kbd>Photo mode</div><div><kbd>E</kbd>Pet animals</div><div><kbd>T</kbd>Throw ball (fetch)</div><div><kbd>Y</kbd>Adopt / leave pet home</div><div><kbd>P</kbd>Phone</div><div><kbd>M</kbd>Map</div><div><kbd>G</kbd>Talk to anyone</div><div><kbd>1-5</kbd>Pick a reply</div><div><kbd>Esc</kbd>Pause</div></div>
-  <div id="pstats" style="opacity:.85;font-size:13px;margin-bottom:16px"></div>
-  <button class="primary" id="resume">RESUME</button><button class="ghost" id="gfx">GRAPHICS: HIGH</button><button class="ghost" id="voicebtn">VOICES: ON</button><button class="ghost" id="diffbtn">DIFFICULTY: RELAXED</button><button class="ghost" id="handbookBtn">HANDBOOK</button><button class="ghost" id="skiptut">SKIP TUTORIAL</button><button class="ghost" id="reset">NEW GAME</button></div></div>
+   <div><kbd>R</kbd>Radio station</div><div><kbd>K</kbd>Photo mode</div><div><kbd>E</kbd>Pet animals</div><div><kbd>T</kbd>Throw ball (fetch)</div><div><kbd>Y</kbd>Adopt / leave pet home</div><div><kbd>P</kbd>Phone</div><div><kbd>M</kbd>Map</div><div><kbd>G</kbd>Talk to anyone</div><div><kbd>1-8</kbd>Talk options</div><div><kbd>Y / N</kbd>Answer / ignore call</div><div><kbd>Enter</kbd>Skip a line</div><div><kbd>Esc</kbd>Pause</div></div>
 <div id="title"><div class="logo">CARAVAGGIO</div><div class="sub">Solana City</div>
   <p>Frida Ortega and Rafa Quintero want one thing: to buy back the Coral Way diner that Marisol Duarte stole with laundered money. Steal, rob, race and outrun the heat from Ocean Drive to the Palmira Keys.</p>
   <div id="loadbar"><i></i></div>
@@ -206,7 +207,19 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </tr>
 <tr>
 <td>Shift</td>
-<td>Sprint / swim faster</td>
+<td>Sprint (much faster now) / fast crawl in water</td>
+</tr>
+<tr>
+<td>Q</td>
+<td>Dive under water while swimming (watch the breath bar). Cops can't see you down there</td>
+</tr>
+<tr>
+<td>4 to 8</td>
+<td>Hand slots: items you've picked up. LMB throws, RMB eats or drinks, Z drops</td>
+</tr>
+<tr>
+<td>Z</td>
+<td>Drop the item in your hand</td>
 </tr>
 <tr>
 <td>Space</td>
@@ -218,7 +231,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </tr>
 <tr>
 <td>E</td>
-<td>Interact (shops, robberies, safehouses, missions). Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window</td>
+<td>Interact (shops, robberies, safehouses, missions). Also picks up items lying on the street when nothing else is nearby. Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window</td>
 </tr>
 <tr>
 <td>G</td>
@@ -286,7 +299,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </tr>
 <tr>
 <td>Esc</td>
-<td>Pause menu, which has the controls, this handbook and graphics settings</td>
+<td>Pause menu: RESUME and SAVE &amp; QUIT at the top, then graphics, voices, difficulty, POLICE (Few / Normal / Off) and the handbook</td>
+</tr>
+<tr>
+<td>O</td>
+<td>At a safehouse: change into any outfit you've bought</td>
 </tr>
 </tbody>
 </table>
@@ -408,6 +425,24 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <p>Friends appear in the phone's <strong>Contacts</strong> app. Tap one to call them for backup; your partner (Frida or Rafa) is always listed. Up to two people can be with you. They follow, hide when you drive and shoot hostiles.</p>
 <h2>Chapter 3: Low Tide (v7)</h2>
 <p>Unlocks after Opening Night. Meet the crew at Casa Frida, take a boat to Star Cay, move while Static jams the radios for two minutes, hold <strong>E</strong> at the boathouse safe while your crew covers you, then lose the police. The last mission, <strong>Coral Way</strong>, ends the story at the diner.</p>
+<h2>What's new in v12</h2>
+<ul>
+<li><strong>Pause menu</strong>: RESUME and SAVE &amp; QUIT are now the first two buttons.</li>
+<li><strong>Faster on foot</strong>: walking is brisker and Shift+W is a real sprint.</li>
+<li><strong>Quieter</strong>: rain, thunder and footsteps turned down.</li>
+<li><strong>Golden Hour has no time limit</strong>: hit every checkpoint at your own pace; faster finishes pay more. On Relaxed, Low Tide's radio jam lasts 4 minutes, Charter Season gives you 6 and side-quest timers are off.</li>
+<li><strong>Police: FEW is the default.</strong> Fewer and slower cars, stars climb slowly (Relaxed caps at 2, Normal at 3), car theft is rarely reported, and they give up faster. Change it in the pause menu: NORMAL is the old behaviour, OFF keeps Solana PD at the station every session. Cop cars that end up in the sea sink and disappear.</li>
+<li><strong>Losing the cops</strong>: a banner tells you exactly what to do. The search zone pulses red on the map; get outside it. Green <strong>H</strong> marks the nearest buildings to hide in (you shut the door behind you). Or park somewhere quiet and sit still for 3 seconds to duck down in your seat. Diving underwater (Q) also hides you.</li>
+<li><strong>Swimming</strong>: a faster crawl that glides between strokes, Shift for a sprint swim, Q to dive.</li>
+<li><strong>Hands (slots 1 to 10)</strong>: 1 fists, 2 pistol, 3 SMG, 4 to 8 things you're carrying, 9 your cash, 10 your bank balance. Bottles, bricks, footballs, traffic cones, sodas, burgers, flowers and boxes lie around the streets: E picks them up, LMB throws (bottles smash, balls bounce), RMB eats or drinks, Z drops, and while talking (G) press 9 to give someone a gift.</li>
+<li><strong>Solana Arms</strong> (red ⌖ on the map, Downtown): pistol and SMG ammo, body armour, and an SMG holster so you can carry it on foot.</li>
+<li><strong>Closet</strong>: every outfit you buy at a boutique or the Galleria is kept. At any safehouse press O to change between them for free. Florists also sell a bouquet you can carry and give.</li>
+<li><strong>Side quests</strong>: Mama's Errands (Frida's mother) and Nico's Night Races (checkpoint street races, no timers).</li>
+<li><strong>Busier streets</strong>: within about 30 m of a business, people sit at outdoor café tables, customers walk in and out with bags, window shoppers browse, staff sweep the step.</li>
+<li><strong>People sound less repetitive</strong>: three times as many lines, comments on the weather, the hour and how you look (bleeding, holding flowers, sirens), and no line repeats until about 40 others have been said.</li>
+<li><strong>Xbox controller</strong>: plug in or pair any standard controller. Left stick move, right stick camera, RT shoot/accelerate, LT aim/brake, A jump/handbrake, B dive, X interact, Y enter/exit car, LB weapon wheel, RB talk, LS click sprint, RS click switch character, D-pad up phone, down mask, left/right cycle hand slots, View map, Menu pause. While talking: D-pad up chat, right compliment, down hang out, left give gift. Phone calls: A answers, B ignores.</li>
+<li><strong>A real coastline</strong>: the east beach curves in bays and sandy points, and Solana is now a peninsula with north and south shores.</li>
+</ul>
 <h2>Voices and conversations (v11)</h2>
 <p>Everyone speaks out loud now, with subtitles along the bottom of the screen and no text floating over heads.
 - <strong>Talking (G)</strong>: you and the other person both speak, taking turns, and their head and hands move while they talk. The menu comes back when the exchange is over. <strong>Enter</strong> skips a line.
@@ -748,6 +783,6 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </ol>
 <h2>Life in Solana</h2>
 <p>Between jobs, Frida and Rafa live in the city: they adopt a stray dog or cat, eat at the cafés and restaurants, work Glimpse Eats delivery shifts, buy new looks at Galleria Solana, train at Muscle Beach, fish off the pier, take photos for Glimpse followers and hunt down 24 lost canvases.</p></div></div>
-<script src="game.js?v=f216f51fce"></script>
+<script src="game.js?v=802a023a49"></script>
 </body>
 </html>

@@ -8,10 +8,13 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 |---|---|
 | W A S D | Move or drive. On foot: W walks where the camera looks, S steps backwards while still facing forward, A and D go left and right. Leave the mouse alone while walking and the camera settles in behind you |
 | Mouse | Look (click the game to capture the mouse) |
-| Shift | Sprint / swim faster |
+| Shift | Sprint (much faster now) / fast crawl in water |
+| Q | Dive under water while swimming (watch the breath bar). Cops can't see you down there |
+| 4 to 8 | Hand slots: items you've picked up. LMB throws, RMB eats or drinks, Z drops |
+| Z | Drop the item in your hand |
 | Space | Jump on foot, handbrake in a car |
 | F | Enter, exit or carjack a vehicle. In the lockpick minigame, press F in the green zone |
-| E | Interact (shops, robberies, safehouses, missions). Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window |
+| E | Interact (shops, robberies, safehouses, missions). Also picks up items lying on the street when nothing else is nearby. Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window |
 | G | Talk to the person in front of you. You both speak out loud. While talking, 1 to 5 pick what to say, 6 offers a job (Act 4), 7 lets you type anything, 8 asks a friend to hang out. Enter skips a line |
 | Left mouse | Shoot or punch |
 | Right mouse | Aim over the shoulder |
@@ -28,7 +31,8 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 | P | Phone |
 | Y / N | Answer or ignore an incoming call |
 | M | Map: click to set a waypoint, scroll to zoom, drag to pan |
-| Esc | Pause menu, which has the controls, this handbook and graphics settings |
+| Esc | Pause menu: RESUME and SAVE & QUIT at the top, then graphics, voices, difficulty, POLICE (Few / Normal / Off) and the handbook |
+| O | At a safehouse: change into any outfit you've bought |
 
 ## HUD
 - **Top left:** character, health (green), armor (blue) and Focus (gold).
@@ -105,6 +109,24 @@ Friends appear in the phone's **Contacts** app. Tap one to call them for backup;
 ## Chapter 3: Low Tide (v7)
 
 Unlocks after Opening Night. Meet the crew at Casa Frida, take a boat to Star Cay, move while Static jams the radios for two minutes, hold **E** at the boathouse safe while your crew covers you, then lose the police. The last mission, **Coral Way**, ends the story at the diner.
+
+## What's new in v12
+
+- **Pause menu**: RESUME and SAVE & QUIT are now the first two buttons.
+- **Faster on foot**: walking is brisker and Shift+W is a real sprint.
+- **Quieter**: rain, thunder and footsteps turned down.
+- **Golden Hour has no time limit**: hit every checkpoint at your own pace; faster finishes pay more. On Relaxed, Low Tide's radio jam lasts 4 minutes, Charter Season gives you 6 and side-quest timers are off.
+- **Police: FEW is the default.** Fewer and slower cars, stars climb slowly (Relaxed caps at 2, Normal at 3), car theft is rarely reported, and they give up faster. Change it in the pause menu: NORMAL is the old behaviour, OFF keeps Solana PD at the station every session. Cop cars that end up in the sea sink and disappear.
+- **Losing the cops**: a banner tells you exactly what to do. The search zone pulses red on the map; get outside it. Green **H** marks the nearest buildings to hide in (you shut the door behind you). Or park somewhere quiet and sit still for 3 seconds to duck down in your seat. Diving underwater (Q) also hides you.
+- **Swimming**: a faster crawl that glides between strokes, Shift for a sprint swim, Q to dive.
+- **Hands (slots 1 to 10)**: 1 fists, 2 pistol, 3 SMG, 4 to 8 things you're carrying, 9 your cash, 10 your bank balance. Bottles, bricks, footballs, traffic cones, sodas, burgers, flowers and boxes lie around the streets: E picks them up, LMB throws (bottles smash, balls bounce), RMB eats or drinks, Z drops, and while talking (G) press 9 to give someone a gift.
+- **Solana Arms** (red ⌖ on the map, Downtown): pistol and SMG ammo, body armour, and an SMG holster so you can carry it on foot.
+- **Closet**: every outfit you buy at a boutique or the Galleria is kept. At any safehouse press O to change between them for free. Florists also sell a bouquet you can carry and give.
+- **Side quests**: Mama's Errands (Frida's mother) and Nico's Night Races (checkpoint street races, no timers).
+- **Busier streets**: within about 30 m of a business, people sit at outdoor café tables, customers walk in and out with bags, window shoppers browse, staff sweep the step.
+- **People sound less repetitive**: three times as many lines, comments on the weather, the hour and how you look (bleeding, holding flowers, sirens), and no line repeats until about 40 others have been said.
+- **Xbox controller**: plug in or pair any standard controller. Left stick move, right stick camera, RT shoot/accelerate, LT aim/brake, A jump/handbrake, B dive, X interact, Y enter/exit car, LB weapon wheel, RB talk, LS click sprint, RS click switch character, D-pad up phone, down mask, left/right cycle hand slots, View map, Menu pause. While talking: D-pad up chat, right compliment, down hang out, left give gift. Phone calls: A answers, B ignores.
+- **A real coastline**: the east beach curves in bays and sandy points, and Solana is now a peninsula with north and south shores.
 
 ## Voices and conversations (v11)
 

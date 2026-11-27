@@ -44,7 +44,20 @@ const NEWS = [
 ];
 
 export class Convo {
-  constructor(G) { this.G = G; }
+  constructor(G) { this.G = G; this.recent = []; }
+  fresh(arr) { const pool = arr.filter(x => !this.recent.includes(x)), v = pick(pool.length ? pool : arr); this.recent.push(v); if (this.recent.length > 40) this.recent.shift(); return v; }
+  // what anyone might say about the moment: the weather, the hour, how you look, the sirens
+  moment(ch) {
+    const G = this.G, h = G.hours, pc = G.playerChar(), w = G.weather?.state, held = G.hands?.holding(), out = [];
+    if (pc.health < 45) out.push('Oh my god, you are bleeding. Are you okay?', 'You look like you lost a fight with a truck.');
+    if (G.wanted?.level) out.push('Are those sirens for you? Don\'t answer that.', 'Why do I hear helicopters every time you show up?');
+    if (held === 'flowers') out.push('Ooh, flowers. Who is the lucky one?'); else if (held === 'bottle') out.push('Little early for that, no?'); else if (held === 'ball') out.push('You playing later? I used to be good, you know.');
+    if (w === 'rain' || w === 'storm') out.push('This rain, honestly. My shoes are ruined.', 'Rain again. The whole city smells like wet asphalt.');
+    else if (h > 11 && h < 16) out.push('It is so hot today. I can feel my brain melting.', 'Hot one. Even the pigeons are in the shade.');
+    if (h >= 22 || h < 5) out.push('What are you doing out this late?', 'Night owl, huh? Me too, apparently.'); else if (h < 9) out.push('Too early. I need coffee before I can be a person.');
+    if (G.inCar()) out.push('Nice car. Is it yours?');
+    return out.length && Math.random() < 0.55 ? this.fresh(out) : null;
+  }
   me() { const G = this.G; return { ch: G.playerChar(), name: G.player().name }; }
   ctx(ch) {
     const G = this.G, P = ch.persona || {}, a = G.agents?.agentOf(ch);
@@ -55,7 +68,8 @@ export class Convo {
     const c = this.ctx(ch), me = c.me, t = c.tier, P = c.P, T = c.them;
     const mine = [['Hi there.', 'Hey, how is it going?', 'Excuse me, hi.'], [`Hey, it's ${T}, right?`, `Oh, hey ${T}.`], [`Hey ${T}!`, `${T}, good to see you.`], [`${T}! How've you been?`, P.female ? 'There she is!' : 'There he is!', `Hey you!`], [`${T}! I missed you.`, `My favourite person in this city.`]][t];
     const theirs = t === 0 ? HELLO0[P.trait] || HELLO0.friendly : [[`Oh, hey again!`, `You again! In a good way.`], [`Hey, ${me.name}!`, `${me.name}! What's up?`], [`${me.name}! I was just thinking about you.`, `Look who it is! Come here.`], [`${me.name}! Okay, now my day is good.`, `There you are. I have so much to tell you.`]][t - 1];
-    const lines = [{ ...me, text: pick(mine) }, { ch, text: pick(theirs) + (t === 0 && !P.met ? ` I'm ${T}.` : '') }];
+    const mo = this.moment(ch);
+    const lines = [{ ...me, text: this.fresh(mine) }, { ch, text: (mo && t <= 2 ? mo + ' ' : '') + this.fresh(theirs) + (t === 0 && !P.met ? ` I'm ${T}.` : '') }];
     if (t === 0 && !P.met) lines.push({ ...me, text: `I'm ${me.name}. Nice to meet you.` });
     return lines;
   }
@@ -76,7 +90,7 @@ export class Convo {
     if (k === 'activity') {
       const q = pick(['What are you up to?', 'Where are you off to?', 'Busy day?']);
       const ans = c.act ? ACT_TALK[c.act] : null;
-      const a2 = ans ? pick(ans).replace('{job}', P.work || 'work') : pick(STREET[P.trait] || STREET.friendly);
+      const a2 = ans ? this.fresh(ans).replace('{job}', P.work || 'work') : this.fresh(STREET[P.trait] || STREET.friendly);
       return c.tier >= 2 ? [M(q), L(a2), M(pick(['Sounds about right.', 'Ha, of course.', 'Don\'t let me keep you.']))] : [M(q), L(a2)];
     }
     if (k === 'job') {
@@ -97,7 +111,7 @@ export class Convo {
     }
     if (k === 'memory') {
       const m = P.mem && P.mem[P.mem.length - 1]; if (!m) return this.topic('job', ch, c);
-      const recall = { hangout: `I keep thinking about ${m.place || 'last time'}. We should do that again.`, favour: 'Did that favour work out for you?', job: 'Thanks again for the job. Best decision I made all year.', said: `Last time you told me "${m.text}". I've been thinking about it.`, backup: 'That fight, last time? My heart is still racing.' }[m.k] || 'I liked talking last time.';
+      const recall = { hangout: `I keep thinking about ${m.place || 'last time'}. We should do that again.`, favour: 'Did that favour work out for you?', gift: `I still have the ${String(m.text || 'present').toLowerCase()} you gave me. Well, I ate it. But still.`, job: 'Thanks again for the job. Best decision I made all year.', said: `Last time you told me "${m.text}". I've been thinking about it.`, backup: 'That fight, last time? My heart is still racing.' }[m.k] || 'I liked talking last time.';
       return [L(recall), M(pick(['Me too.', 'It did, thanks to you.', 'You remembered that?']))];
     }
     if (k === 'close') return [L(pick(['You know, I\'m really glad I met you.', 'Whatever you\'re mixed up in, I\'m on your side.', 'You\'re family now. Sorry, that\'s the rule.'])), M(pick(['Me too. Really.', 'Same. Always.', 'Don\'t make me emotional in public.']))];
@@ -116,7 +130,7 @@ export class Convo {
     return me === 'Frida' ? 'New in town, more or less. Trying to get my mother\'s diner back.' : 'Just getting by. Teo keeps me busy on the boats.';
   }
   // ---------------------------------------------------------------- short reactions to the menu choices
-  compliment(ch, ok) { const c = this.ctx(ch); return [{ ...c.me, text: pick(['I like your style.', 'You have a great laugh, you know that?', 'This street is lucky to have you.']) }, { ch, text: pick(COMPLIMENT[c.P.trait] || COMPLIMENT.friendly) }]; }
+  compliment(ch, ok) { const c = this.ctx(ch); return [{ ...c.me, text: pick(['I like your style.', 'You have a great laugh, you know that?', 'This street is lucky to have you.']) }, { ch, text: this.fresh(COMPLIMENT[c.P.trait] || COMPLIMENT.friendly) }]; }
   // ---------------------------------------------------------------- longer talk for a hangout
   hangout(ch, place) {
     const c = this.ctx(ch), me = c.me, T = c.them, L = text => ({ ch, text }), M = text => ({ ...me, text });
@@ -139,10 +153,28 @@ export class Convo {
     return [{ ch, text: pick([`Hey ${me.name}!`, `${me.name}! Looking good!`, `Hey you! Call me later!`]) }, { ...me, text: pick([`Hey ${c.them}!`, `${c.them}! Can't stop, I'll call you!`, `Hi ${c.them}!`]) }];
   }
 }
-const HELLO0 = { friendly: ['Hey there! Beautiful day, right?', 'Oh hi! You new around here?'], grumpy: ['What.', 'Make it quick.'], nervous: ['Oh! Um, hi. Can I help you?', 'S-sorry, were you talking to me?'], tough: ['You need something?', 'Talk.'], gossip: ['Oh my god, hi! Did you hear what happened on Collins?', 'Hey, you look like someone with stories.'], flirty: ['Well, hello there.', 'I was hoping you would come over.'], hustler: ['My friend! You look like you appreciate an opportunity.', 'Hey, hey. Got a minute? Time is money.'], kind: ['Hi, sweetheart. You doing okay?', 'Hello! Can I help you find something?'] };
-const STREET = { friendly: ['Just enjoying the sun. Best city in the world, except the traffic.', 'Heading to the beach before the sunset.'], grumpy: ['Waiting for a bus that is never coming.', 'Trying to get home without anybody talking to me. How is that going, you ask?'], nervous: ['Just, um, walking. Quickly. Is someone following us?', 'Getting groceries. I go when it is quiet.'], tough: ['Gym. Then work. Then gym.', 'Walking it off.'], gossip: ['Going to see my friend. She has news. Big news.', 'Following a story. Can\'t say more.'], flirty: ['Looking for something fun to do. Any ideas?', 'Getting a drink later, maybe. If the company is right.'], hustler: ['Meeting a guy about a thing. Business.', 'Making moves. Always making moves.'], kind: ['Taking soup to my neighbor. She has a cold.', 'Just walking the long way home. I like the palm trees.'] };
+const HELLO0 = {
+  friendly: ['Hey there! Beautiful day, right?', 'Oh hi! You new around here?', 'Hi! Sorry, I thought you were my cousin for a second.', 'Hey! I like your vibe. Is that weird to say?', 'Oh hello! Are you lost? Everyone gets lost on Collins.'],
+  grumpy: ['What.', 'Make it quick.', 'If you are selling something, no.', 'I am having a day. Go on.', 'Hm. Yes?'],
+  nervous: ['Oh! Um, hi. Can I help you?', 'S-sorry, were you talking to me?', 'Oh, hi. You scared me a little.', 'Is this about my parking? I can move it.', 'Hi. Hello. Sorry. Hi.'],
+  tough: ['You need something?', 'Talk.', 'Yeah?', 'I am listening. Barely.', 'You got my attention. Use it.'],
+  gossip: ['Oh my god, hi! Did you hear what happened on Collins?', 'Hey, you look like someone with stories.', 'Wait, I know you. Do I know you? Everyone knows everyone here.', 'Hi! Okay, I have news, but you first.', 'You will not believe the morning I just had.'],
+  flirty: ['Well, hello there.', 'I was hoping you would come over.', 'Took you long enough.', 'Hi. You have a nice smile, did you know that?', 'Oh, this just got more interesting.'],
+  hustler: ['My friend! You look like you appreciate an opportunity.', 'Hey, hey. Got a minute? Time is money.', 'You look like a person who knows quality.', 'Perfect timing. I was just thinking about my next investor.', 'What is up, boss?'],
+  kind: ['Hi, sweetheart. You doing okay?', 'Hello! Can I help you find something?', 'Oh, hello dear. Lovely to see a friendly face.', 'Hi there. Have you eaten today?', 'Hello! Stay out of the sun, it is fierce.'],
+};
+const STREET = {
+  friendly: ['Just enjoying the sun. Best city in the world, except the traffic.', 'Heading to the beach before the sunset.', 'Looking for a birthday present for my sister. She hates everything.', 'Walking my neighbour\'s dog. Well, the dog is walking me.', 'Getting tacos. The truck on Fifth, have you tried it?'],
+  grumpy: ['Waiting for a bus that is never coming.', 'Trying to get home without anybody talking to me. How is that going, you ask?', 'My landlord fixed the AC. By opening a window.', 'Returning a toaster. Third time. Do not ask.', 'Avoiding my brother-in-law. He is somewhere on this street.'],
+  nervous: ['Just, um, walking. Quickly. Is someone following us?', 'Getting groceries. I go when it is quiet.', 'Job interview in an hour. Do I look okay? Be honest. No, do not be honest.', 'Looking for my car. I parked it. Somewhere.', 'Trying to remember if I turned off the stove.'],
+  tough: ['Gym. Then work. Then gym.', 'Walking it off.', 'Picking up my kid from karate. She is tougher than me.', 'Looking for the guy who scratched my truck.', 'Clearing my head. Long week.'],
+  gossip: ['Going to see my friend. She has news. Big news.', 'Following a story. Can\'t say more.', 'The couple at number twelve are fighting again. Windows open. Very educational.', 'I am getting my nails done, which is where the real news is.', 'Somebody famous is staying at the Lumen. I am finding out who.'],
+  flirty: ['Looking for something fun to do. Any ideas?', 'Getting a drink later, maybe. If the company is right.', 'Waiting for a date who is twenty minutes late. You could be my new date.', 'Just looking good, mostly.', 'Trying a new place on Ocean Drive tonight. Want a recommendation?'],
+  hustler: ['Meeting a guy about a thing. Business.', 'Making moves. Always making moves.', 'Selling sunglasses. Designer. Mostly designer.', 'Scouting a location. For a pop-up. Smoothies, but premium.', 'I have three phones and they are all ringing. That is success.'],
+  kind: ['Taking soup to my neighbor. She has a cold.', 'Just walking the long way home. I like the palm trees.', 'Volunteering at the shelter later. The cats need cuddles.', 'Picking up a prescription for Mrs Alvarez upstairs.', 'Going to light a candle at the church. For my mother.'],
+};
 const ACT_TALK = {
   work: ['On my way to work. {job} does not do itself.', 'Late for my shift. Again.', 'Work. Always work.'], eat: ['Getting food. I am starving.', 'Lunch! The best part of the day.'], social: ['Meeting a friend. We have not talked in ages.', 'Going to see my best friend. She is always late anyway.'],
   jog: ['Running. Five more kilometres. Wish me luck.', 'Can\'t stop, keeping my pace!'], relax: ['Watching the water. Best part of my day.', 'Doing absolutely nothing. It is wonderful.'], home: ['Going home. All I want is my couch.', 'Heading home. Long day.'], sleep: ['I should be asleep, honestly.'], wander: ['Just walking. Clears my head.', 'Nowhere special. Nice evening for it.'], shop: ['Shopping. Treating myself.', 'I need new shoes. Badly.'],
 };
-const COMPLIMENT = { friendly: ['Aw, thank you! That made my day.'], grumpy: ['Hm. Okay. Thanks, I guess.'], nervous: ['Oh! Really? Thank you...'], tough: ['Yeah? Appreciate it.'], gossip: ['Stop! I am telling everyone you said that.'], flirty: ['Careful. Keep talking like that and I will want your number.'], hustler: ['Flattery! I respect it. Still not giving you a discount.'], kind: ['You are a sweet one.'] };
+const COMPLIMENT = { friendly: ['Aw, thank you! That made my day.', 'Stop it, you are going to make me blush.', 'That is so nice. Okay, now I like you.'], grumpy: ['Hm. Okay. Thanks, I guess.', 'Did my sister put you up to this?', 'Fine. That was nice. Do not make it weird.'], nervous: ['Oh! Really? Thank you...', 'Nobody ever says that. Thank you.', 'I, um. Wow. Thanks.'], tough: ['Yeah? Appreciate it.', 'Ha. You are alright.', 'Respect.'], gossip: ['Stop! I am telling everyone you said that.', 'Oh, I am screenshotting this moment in my brain.', 'Wait until my group chat hears.'], flirty: ['Careful. Keep talking like that and I will want your number.', 'Oh, I know. But say it again.', 'Smooth. Very smooth.'], hustler: ['Flattery! I respect it. Still not giving you a discount.', 'You have taste. That is rare.', 'Keep that energy, we could do business.'], kind: ['You are a sweet one.', 'Oh, bless you.', 'What a lovely thing to say.'] };

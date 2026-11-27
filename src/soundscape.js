@@ -47,7 +47,7 @@ export class Soundscape {
   register() { const c = this.A.ctx; if (!c) return; const t = c.currentTime; this.noiseHit('highpass', 3500, 0.05, 0.25, 1, t); this.ping(2093, 0.5, 0.14, t + 0.05, 'triangle'); this.ping(2637, 0.7, 0.12, t + 0.12, 'triangle'); this.noiseHit('lowpass', 400, 0.15, 0.3, 1, t + 0.14); }
   clink() { const f = rnd(2800, 5200); this.ping(f, rnd(0.15, 0.4), rnd(0.015, 0.04), 0, 'sine'); if (Math.random() < 0.4) this.ping(f * 1.52, 0.2, 0.012); }
   footstep(surface, vol = 1) {
-    const s = surface || 'street', v = 0.12 * vol;
+    const s = surface || 'street', v = 0.016 * vol; // quieter: steps sit under the city, not on top of it
     if (s === 'tile') { this.noiseHit('highpass', 1800, 0.05, v * 1.1, 0.8, 0, 0.3); this.noiseHit('lowpass', 300, 0.06, v * 0.6, 1, 0, 0.3); }
     else if (s === 'wood') { this.noiseHit('lowpass', 420, 0.09, v * 1.4, 1.5, 0, 0.3); this.noiseHit('bandpass', 1200, 0.04, v * 0.4, 2, 0, 0.3); }
     else if (s === 'carpet') this.noiseHit('lowpass', 260, 0.08, v * 0.7, 0.7, 0, 0.3);

@@ -5,11 +5,13 @@ import { makeMarker } from './missions.js';
 import { CAST } from './story.js';
 
 CAST.LENA = { name: 'Lena Morisot', color: '#c9a24a' };
+CAST.MAMA = CAST.MAMA || { name: 'Mama Ortega', color: '#ff8fb1' };
+CAST.NICO = { name: 'Nico Reyes', color: '#5af0ff' };
 const P = (x, z) => ({ x, z });
 
 // Side storylines: each mission is a list of data-driven steps.
 export function questlines(world) {
-  const I = ISLANDS, gal = P(roadCoord(13) + 3, roadCoord(5) + 20), teo = P(1180, 40), trailer = world.trailer;
+  const I = ISLANDS, gal = P(roadCoord(13) + 3, roadCoord(5) + 20), teo = P(1180, 40), trailer = world.trailer, mama = P(roadCoord(6) + 9, roadCoord(10) + 30), nico = P(roadCoord(15) + 9, roadCoord(13) + 30);
   return [
     { id: 'gallery', name: 'The Gallery', giver: 'LENA', ch: 'L', color: '#c9a24a', start: gal, missions: [
       { id: 'g1', title: 'Still Life', intro: [['LENA', 'I am Lena Morisot. Someone stole six canvases from my gallery and stacked them in a container at Little Port.'], ['FRIDA', 'And you want them back without the police asking where you got them.'], ['LENA', 'Exactly. I like you already.']],
@@ -32,6 +34,28 @@ export function questlines(world) {
       { id: 't3', title: 'Last Run', intro: [['TEO', 'Some cowboys from Star Cay are taxing my runs. Go explain to them that the sea is free.']],
         steps: [{ type: 'getin', boat: true, text: 'Get a <b>boat</b>.', wp: P(1434, -46) }, { type: 'goto', to: P(I[4] ? I[4].x : 1330, I[4] ? I[4].z : -440), r: 40, text: 'Head to <em>Star Cay</em>.' }, { type: 'fight', at: P(I[4] ? I[4].x : 1330, I[4] ? I[4].z : -440), n: 7, text: 'Deal with the <b>cowboys</b>.' }, { type: 'collect', at: P(I[4] ? I[4].x + 6 : 1336, I[4] ? I[4].z : -440), text: 'Take back Teo\'s <b>cash</b>.' }],
         reward: 9000, outro: [['TEO', 'The sea is free again. Drinks are not. You owe me for the boat.']] },
+    ] },
+    { id: 'mama', name: "Mama's Errands", giver: 'MAMA', ch: '♥', color: '#ff8fb1', start: mama, missions: [
+      { id: 'm1', title: 'Market Day', intro: [['MAMA', 'Mija, the market has the good mangoes today. Bring me a crate before the tourists buy them all.'], ['FRIDA', 'One crate of mangoes. On it, Mama.']],
+        steps: [{ type: 'goto', to: P(roadCoord(3), roadCoord(12)), r: 16, text: 'Go to the <em>farmers market</em>.' }, { type: 'collect', at: P(roadCoord(3) + 4, roadCoord(12) + 4), text: 'Grab the <b>crate of mangoes</b>.' }, { type: 'goto', to: mama, r: 8, text: 'Bring the crate back to <b>Mama</b>.' }],
+        reward: 1500, outro: [['MAMA', 'Perfect. These are the sweet ones. You get the first slice of the tart.']] },
+      { id: 'm2', title: 'Lunch Run', intro: [['MAMA', 'Your cousin works a double shift at the hospital again. Take her this lunch. And no speeding, it is soup.']],
+        steps: [{ type: 'collect', at: P(mama.x + 2, mama.z), text: 'Pick up the <b>lunch bag</b>.' }, { type: 'goto', to: P(roadCoord(9), roadCoord(4)), r: 16, text: 'Take it to the <em>hospital</em>.' }, { type: 'say', lines: [['FRIDA', 'Special delivery from Mama.'], ['MAMA', '(on the phone) Did she eat it? Put her on. Eat, mija!']] }],
+        reward: 1500, outro: [['MAMA', 'She called me. She said it was the best soup in Solana. She is right.']] },
+      { id: 'm3', title: 'Sunday Best', intro: [['MAMA', 'I have not had a picture at the beach since your father. Take me to Solana Beach and take a nice one. Make me look young.']],
+        steps: [{ type: 'getin', car: true, text: 'Get a <b>car</b>.' }, { type: 'goto', to: P(780, 0), r: 30, text: 'Drive Mama to <em>Solana Beach</em>.' }, { type: 'photo', at: P(790, 0), r: 50, text: 'Press <b>K</b> and take Mama\'s picture with the sea behind her (left click).' }],
+        reward: 2000, outro: [['MAMA', 'Look at that. I am framing this one for the diner. Next to the register, where everyone can see.']] },
+    ] },
+    { id: 'nico', name: "Nico's Night Races", giver: 'NICO', ch: '🏁', color: '#5af0ff', start: nico, missions: [
+      { id: 'n1', title: 'Rookie Lap', intro: [['NICO', 'Nico Reyes. I run the street races on the Causeway. You want in, show me you can hit every checkpoint without wrapping your car round a palm tree.']],
+        steps: [{ type: 'getin', car: true, text: 'Get a <b>car</b>.' }, { type: 'goto', to: P(roadCoord(15), roadCoord(9)), r: 14, text: 'Checkpoint 1' }, { type: 'goto', to: P(roadCoord(12), roadCoord(6)), r: 14, text: 'Checkpoint 2' }, { type: 'goto', to: P(roadCoord(9), roadCoord(9)), r: 14, text: 'Checkpoint 3' }, { type: 'goto', to: nico, r: 14, text: 'Back to <b>Nico</b>.' }],
+        reward: 2500, outro: [['NICO', 'Not bad. You drive like someone who has done this before. Probably at night. Probably in a borrowed car.']] },
+      { id: 'n2', title: 'Downtown Sprint', intro: [['NICO', 'Downtown run. Tight corners, buses, tourists. No timer, just style. Make it look good.']],
+        steps: [{ type: 'getin', car: true, text: 'Get a <b>car</b>.' }, { type: 'goto', to: P(roadCoord(8), roadCoord(7)), r: 14, text: 'Checkpoint 1' }, { type: 'goto', to: P(roadCoord(5), roadCoord(5)), r: 14, text: 'Checkpoint 2' }, { type: 'goto', to: P(roadCoord(4), roadCoord(10)), r: 14, text: 'Checkpoint 3' }, { type: 'goto', to: P(roadCoord(8), roadCoord(12)), r: 14, text: 'Checkpoint 4' }, { type: 'goto', to: nico, r: 14, text: 'Back to <b>Nico</b>.' }],
+        reward: 4000, outro: [['NICO', 'The kids are already posting clips of that. You are famous. Well, your back bumper is.']] },
+      { id: 'n3', title: 'Causeway Kings', intro: [['NICO', 'Last one. The big loop, coast to Grassmarsh and back. Win this and your name goes on the wall at the garage.']],
+        steps: [{ type: 'getin', car: true, text: 'Get a <b>car</b>.' }, { type: 'goto', to: P(roadCoord(16), roadCoord(3)), r: 16, text: 'Checkpoint 1: <em>Ocean Drive south</em>' }, { type: 'goto', to: P(roadCoord(10), roadCoord(1)), r: 16, text: 'Checkpoint 2' }, { type: 'goto', to: P(roadCoord(2), roadCoord(2)), r: 16, text: 'Checkpoint 3: <em>Grassmarsh edge</em>' }, { type: 'goto', to: P(roadCoord(1), roadCoord(12)), r: 16, text: 'Checkpoint 4' }, { type: 'goto', to: P(roadCoord(9), roadCoord(15)), r: 16, text: 'Checkpoint 5' }, { type: 'goto', to: nico, r: 16, text: 'Finish at <b>Nico</b>.' }],
+        reward: 6000, outro: [['NICO', 'Causeway King. I will get the paint. What colour do you want your name in?']] },
     ] },
     { id: 'static2', name: "Static's Signals", giver: 'STATIC', ch: '📡', color: '#b48cff', start: P(trailer.x + 6, trailer.z), missions: [
       { id: 's1', title: 'Pelican Protocol', intro: [['STATIC', 'The pelicans on Solana Beach are filming us. I need photographic evidence. Three locations.'], ['FRIDA', 'Wendell, they are birds.'], ['STATIC', 'That is exactly what they want you to think.']],
@@ -97,7 +121,7 @@ export class Quests {
     const a = this.active, s = this.step(); if (!s) return null;
     if (a.mk) a.mk.userData.mat.uniforms.uT.value = G.t; if (a.pick) a.pick.rotation.y += dt * 1.5;
     let txt = s.text || '';
-    if (s.time) { a.t -= dt; txt += ` · <em>${Math.max(0, a.t).toFixed(0)}s</em>`; if (a.t <= 0) { this.fail('Too slow.'); return null; } }
+    if (s.time && G.diff !== 'relaxed') { a.t -= dt; txt += ` · <em>${Math.max(0, a.t).toFixed(0)}s</em>`; if (a.t <= 0) { this.fail('Too slow.'); return null; } }
     if (s.type === 'goto') { if (Math.hypot(p.x - s.to.x, p.z - s.to.z) < s.r) this.advance(); }
     else if (s.type === 'collect') { if (!G.inCar() && Math.hypot(p.x - s.at.x, p.z - s.at.z) < 1.8) { G.audio.cash(); this.advance(); } }
     else if (s.type === 'getin') { const v = G.inCar(); if (v && (s.boat ? v.m.boat : s.car ? !v.m.boat : true)) this.advance(); }

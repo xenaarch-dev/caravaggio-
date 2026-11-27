@@ -21,7 +21,9 @@ What you need
 Controls (full list in the Handbook: press Esc in game)
   W A S D move or drive, mouse looks, Shift sprints, Space jumps (handbrake in a car),
   F gets in and out of cars, E interacts, left mouse shoots, right mouse aims, Tab (hold) weapon wheel,
-  G talks to anyone (1 to 8 pick what to say), C switches between Frida and Rafa,
+  G talks to anyone (1 to 9 pick what to say), C switches between Frida and Rafa, 4 to 8 pick held items,
+  Q dives when swimming, Z drops what you hold. Xbox controllers work too (see the Handbook).
+ 
   P opens the phone, M opens the map, Y / N answer or ignore a call, Enter skips a line of dialogue.
 
 Smoother on slower PCs

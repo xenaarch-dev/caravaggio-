@@ -42,7 +42,7 @@ export class Missions {
       { id: 'late', title: 'Late Shift', who: 1, ch: 'F', start: { x: roadCoord(4) - 3, z: roadCoord(4) + 36 }, needs: ['prologue'], blurb: 'Rent is due. The Kwik Stop on Biscayne keeps its till fat on Fridays.',
         intro: [['FRIDA', 'Rent is due Friday. The Kwik Stop on Biscayne keeps its till open until the armored pickup.'], ['RAFA', 'Mask up. Those cameras send stills straight to Solana PD.'], ['FRIDA', 'Point the gun at the clerk. Smile for nobody.']],
         outro: [['FRIDA', 'Eighteen months behind a register taught me exactly where they hide the good bills.']] },
-      { id: 'golden', title: 'Golden Hour', who: -1, ch: 'G', start: { x: roadCoord(16) - 3, z: roadCoord(12) }, needs: ['prologue'], blurb: 'Ocean Drive, sunset, no brakes. Beat the clock.',
+      { id: 'golden', title: 'Golden Hour', who: -1, ch: 'G', start: { x: roadCoord(16) - 3, z: roadCoord(12) }, needs: ['prologue'], blurb: 'Ocean Drive at sunset. Hit every checkpoint. No time limit, but faster pays more.',
         intro: [['STATIC', 'Ocean Drive, sunset, twelve checkpoints. My chat has two grand on you choking.'], ['FRIDA', 'Tell your chat to keep watching.']],
         outro: [['STATIC', 'Chat is in shambles. You are officially a Solana Beach legend. Call me, I have something real.']] },
       { id: 'static', title: 'Static on the Line', who: -1, ch: 'S', start: { x: roadCoord(4) - 3, z: roadCoord(4) + 44 }, needs: ['late'], blurb: 'The only man who hears every police channel in Palmira lives in a trailer in the Grassmarsh.',
@@ -151,15 +151,14 @@ class GoldenHour {
   update(dt) {
     const G = this.G;
     if (this.stage === 0 && G.inCar()) { this.stage = 1; this.count = 3.5; }
-    if (this.stage === 1) { this.count -= dt; const n = Math.ceil(this.count - 0.5); G.hud.objective(n > 0 ? `<b style="font-size:40px">${n}</b>` : '<b style="font-size:40px">GO</b>'); if (this.count <= 0) { this.stage = 2; this.t = 95; } else { if (G.inCar()) { G.inCar().vel.multiplyScalar(0.5); } return; } }
+    if (this.stage === 1) { this.count -= dt; const n = Math.ceil(this.count - 0.5); G.hud.objective(n > 0 ? `<b style="font-size:40px">${n}</b>` : '<b style="font-size:40px">GO</b>'); if (this.count <= 0) { this.stage = 2; this.t = 0; } else { if (G.inCar()) { G.inCar().vel.multiplyScalar(0.5); } return; } }
     if (this.stage === 2) {
-      this.t -= dt; const cp = this.cps[this.i];
+      this.t += dt; const cp = this.cps[this.i]; // no time limit: the clock only decides the prize
       this.mk.visible = true; this.mk.position.set(cp.x, 0, cp.z); this.mk.userData.mat.uniforms.uT.value = G.t;
       const nx = this.cps[this.i + 1]; this.mk2.visible = !!nx; if (nx) this.mk2.position.set(nx.x, 0, nx.z);
       G.waypoint = { ...cp };
-      G.hud.objective(`Checkpoint <b>${this.i + 1}/${this.cps.length}</b> · <em>${this.t.toFixed(1)}s</em>`);
-      if (near(G.playerPos(), cp, 7)) { G.audio.click(); this.i++; this.t += 2; if (this.i >= this.cps.length) return this.M.pass(3000 + Math.round(this.t) * 50, `${this.t.toFixed(1)}s left on the clock`); }
-      if (this.t <= 0) this.M.fail('Out of time.');
+      G.hud.objective(`Checkpoint <b>${this.i + 1}/${this.cps.length}</b> · <em>${this.t.toFixed(1)}s</em> <span style="opacity:.7">(beat 90s for the big prize, no time limit)</span>`);
+      if (near(G.playerPos(), cp, 9)) { G.audio.click(); this.i++; if (this.i >= this.cps.length) return this.M.pass(3000 + Math.max(0, Math.round(150 - this.t)) * 40, `Finished in ${this.t.toFixed(1)}s`); }
     }
   }
   cleanup() { this.G.scene.remove(this.mk, this.mk2); }

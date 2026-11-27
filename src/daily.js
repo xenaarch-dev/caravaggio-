@@ -20,7 +20,7 @@ export class Daily {
   free() { const G = this.G; return G.state === 'play' && !G.missions?.active && !G.director?.active && !G.dialogue?.busy() && !G.social?.talk && !this.call && !G.wanted?.level && !G.phoneOpen?.(); }
   update(dt) {
     const G = this.G;
-    if (this.lastH > 20 && G.hours < 4) { G.save.day++; G.persist?.(); }
+    if (this.lastH > 20 && G.hours < 4) { G.save.day++; G.persist?.(); if (G.wanted?.level && G.wanted.status !== 'seen' && !G.missions?.active) { G.wanted.reset(); G.hud.note('Midnight shift change at Solana PD. The night crew has other problems: the heat is off.'); } }
     this.lastH = G.hours;
     const hi = Math.floor(G.hours); if (hi !== this.lastHi) { this.lastHi = hi; this.onHour(hi); }
     if (this.call) this.updateCall(dt);

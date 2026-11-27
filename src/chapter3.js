@@ -133,7 +133,7 @@ export class LowTide {
     if (this.stage === 0 && G.inCar()?.m.boat) { this.stage = 1; G.waypoint = { ...s.landing }; G.hud.objective('Cross to <em>Star Cay</em>. Land by the dock, south side.'); }
     if (this.stage <= 1 && near(p, s.center, 160)) {
       if (!this.guards.length) this.spawn();
-      if (near(p, s.center, 120)) { this.stage = 2; this.jamT = 120; G.waypoint = { ...s.safe }; G.hud.note('Static: "Radios are down. Two minutes. Go."'); }
+      if (near(p, s.center, 120)) { this.stage = 2; this.jamT = G.diff === 'relaxed' ? 240 : 120; G.waypoint = { ...s.safe }; G.hud.note(G.diff === 'relaxed' ? 'Static: "Radios are down. Four minutes. Take your time."' : 'Static: "Radios are down. Two minutes. Go."'); }
     }
     if (this.ines && !this.ines.dead) { this.ines.animate(dt, 0); }
     if (this.stage >= 2 && this.stage <= 3) {

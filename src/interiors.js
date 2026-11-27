@@ -359,6 +359,8 @@ export class Interiors {
     const L = this.lights[slot]; L.position.copy(I.lightPos); L.intensity = I.lightI; L.distance = I.lightD; L.color.setHex(I.lightC);
     this.relocate(u, true); u.residentT = 0; u.warned = false; u.called = false; u.resident = null; this.life.start(u);
   }
+  // hiding from the police: the outside door swings shut behind you
+  shutDoor(u, on) { if (!u || u.slot < 0 || u.doorIdx == null) return; for (const im of this.doorMeshes[u.ext] || []) setInstanceHidden(im, u.doorIdx, !on); }
   closeUnit(u) {
     const i = this.open.indexOf(u); if (i < 0) return; this.open.splice(i, 1);
     const G = this.G, I = u.I; G.scene.remove(I.group);
@@ -760,8 +762,22 @@ GEN.pawn = ctx => specialty(ctx, c => { F.glassCase(c.kit.at(-c.W / 2 + 0.6, c.D
 GEN.bike = ctx => specialty(ctx, c => { for (let z = 1.8; z < c.D - 2.4; z += 0.6) F.bike(c.kit.at(0, 0, 0), c.W / 2 - 1.2, z, pick(PRODUCT)); for (let z = 1.8; z < c.D - 2.4; z += 0.6) F.bike(c.kit.at(0, 0, 0), -c.W / 2 + 1.2, z, pick(PRODUCT)); c.kit.box('metal', 0, 0, c.D - 2.4, 1.8, 0.9, 0.7, 0x5a5f66, true); spot(c, 0, c.D - 3.2, 0); }, '#3dff9e');
 GEN.flowers = ctx => specialty(ctx, c => { for (let i = 0; i < 14; i++) F.bucket(c.kit.at(0, 0), -c.W / 2 + 0.5 + (i % 7) * ((c.W - 1) / 7), i < 7 ? 1.2 : c.D * 0.5, c.rng); F.fridgeWall(c.kit.at(-c.W / 2 + 0.45, c.D * 0.7, 1), 1.6, c.rng); }, '#ff4f8b');
 GEN.retail = ctx => specialty(ctx, c => { for (const s of [-1, 1]) F.wallShelves(c.kit.at(s * (c.W / 2 - 0.2), c.D / 2, s > 0 ? 3 : 1), c.D - 3, c.rng); F.displayTable(c.kit.at(0, c.D * 0.45, 0), 1.4, 0.9, c.rng); spot(c, 0.9, c.D * 0.45, -Math.PI / 2); }, '#29e7ff');
+// Solana Arms: gun racks on both walls, a glass case, and a counter that sells ammo, armour and the SMG holster
+GEN.guns = ctx => {
+  specialty(ctx, c => {
+    for (const s of [-1, 1]) for (let z = 1.6; z < c.D - 2.6; z += 0.55) { const x = s * (c.W / 2 - 0.12); c.kit.box('metal', x, 1.15, z, 0.06, 0.08, 0.5, 0x1b1c20); c.kit.box('vc', x, 1.12, z - 0.18, 0.05, 0.1, 0.12, 0x5a3a22); c.kit.box('metal', x, 1.62, z, 0.06, 0.07, 0.42, 0x23252b); }
+    F.glassCase(c.kit.at(0, c.D * 0.45, 0), Math.min(2, c.W - 3), c.rng, 'goods'); spot(c, 0, c.D * 0.45 - 0.7, 0);
+  }, '#ff5a5a');
+  const I = ctx.I;
+  counterAct(I, I.service.x, I.service.z, 'Solana Arms', [
+    ['Pistol ammo ×36', 90, G => { G.ammo.pistol = (G.ammo.pistol || 0) + 36; G.hud.note('+36 pistol rounds.'); }],
+    ['SMG ammo ×120', 240, G => { G.ammo.smg = (G.ammo.smg || 0) + 120; G.hud.note('+120 SMG rounds.'); }],
+    ['Body armour', 450, G => { G.playerChar().armor = 100; G.hud.note('Armour on. It takes the first hits for you.'); }],
+    ['SMG holster', 2500, G => { G.save.carry = { ...(G.save.carry || {}), smg: true }; G.persist?.(); G.hud.note('Holster fitted: you can carry the SMG on foot now (key 3).'); }],
+  ]);
+};
 // flower shop: buy a bouquet for your partner (+trust)
-const _flowers = GEN.flowers; GEN.flowers = ctx => { _flowers(ctx); counterAct(ctx.I, ctx.I.service.x, ctx.I.service.z, ctx.u.name, [['Bouquet for your partner', 18, G => { G.hud.note('They\'ll love these.'); G.duo?.change?.(2, 'Flowers'); }]]); };
+const _flowers = GEN.flowers; GEN.flowers = ctx => { _flowers(ctx); counterAct(ctx.I, ctx.I.service.x, ctx.I.service.z, ctx.u.name, [['Bouquet for your partner', 18, G => { G.hud.note('They\'ll love these.'); G.duo?.change?.(2, 'Flowers'); }], ['Bouquet to carry (gift)', 15, G => { if (G.hands?.add('flowers')) G.hud.note('Flowers in hand. Talk to someone (G) and press 9 to give them.'); }]]); };
 
 // ---- landmarks
 GEN.mall = ctx => {

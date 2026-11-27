@@ -53,8 +53,8 @@ export class Audio {
   cash() { this.tone('triangle', 1318, 0, 0.12, 0.25); this.tone('triangle', 1760, 0, 0.25, 0.2, this.sfx, this.ctx?.currentTime + 0.08); }
   punch() { this.burst('lowpass', 500, 0.12, 0.7); }
   alarm() { if (!this.ctx) return; for (let i = 0; i < 6; i++) this.tone('square', 900, 0, 0.18, 0.12, this.sfx, this.ctx.currentTime + i * 0.36); }
-  thunder() { this.burst('lowpass', 160, 3.5, 1.2); this.tone('sine', 55, 25, 2.5, 0.8); }
-  rainLevel(v) { if (!this.ctx) return; if (!this.rainN) { this.rainN = this.loopNoise('highpass', 2200, 0.3); } this.rainN.g.gain.setTargetAtTime(v * 0.1, this.ctx.currentTime, 0.5); }
+  thunder() { this.burst('lowpass', 160, 3.5, 0.24); this.tone('sine', 55, 25, 2.5, 0.15); }
+  rainLevel(v) { if (!this.ctx) return; if (!this.rainN) { this.rainN = this.loopNoise('highpass', 2200, 0.3); } this.rainN.g.gain.setTargetAtTime(v * 0.011, this.ctx.currentTime, 0.5); }
   skid() { if (!this.ctx) return; const c = this.ctx, n = c.createBufferSource(), b = c.createBuffer(1, 8820, 44100), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 6; const g = c.createGain(); g.gain.value = 0.12; n.connect(f); f.connect(g); g.connect(c.destination); n.start(); }
   horn() { this.tone('sawtooth', 380, 0, 0.35, 0.18); this.tone('sawtooth', 470, 0, 0.35, 0.14); }
   passed() { if (!this.ctx) return; const t = this.ctx.currentTime;[523, 659, 784, 1046].forEach((f, i) => this.tone('triangle', f, 0, 0.6, 0.2, this.sfx, t + i * 0.12)); }

@@ -12,7 +12,11 @@ export const ISLANDS = [
 ];
 export const CAUSEWAY = { x0: 724, x1: 1082, z: 0, half: 8 };          // Ocean Drive (z=0) -> Palmira Key
 export const BRIDGE2 = { x: 1255, z0: 126, z1: 276, half: 7 };          // Palmira Key -> Isla Dorado
-const SHORE0 = SEA_X - 40, SHORE1 = SEA_X + 45;                        // beach slope into the sea
+// A natural coastline instead of a ruler-straight one: the east beach swings in and out in bays and sandy points,
+// and the city is a peninsula with its own north and south shores. Ocean Drive, the beach huts and the causeway stay put.
+export function coastX(z) { return clamp(SEA_X + 48 * Math.sin(z / 205 + 0.7) + 26 * Math.sin(z / 93 + 2.1) + 12 * Math.sin(z / 37 + 0.4), 835, 975); }
+export function coastZ(x, north) { return 905 + 50 * Math.sin(x / 190 + (north ? 0.3 : 2.2)) + 28 * Math.sin(x / 83 + (north ? 1.7 : 0.6)) + 12 * Math.sin(x / 31 + (north ? 0.2 : 1.1)); }
+const shore = d => (d <= 0 ? 0 : d < 85 ? -d / 85 * 3.2 : -3.2 - Math.min(5, (d - 85) * 0.02)); // beach slope into the sea
 
 function islandH(x, z) {
   let h = -9;
@@ -24,8 +28,8 @@ function islandH(x, z) {
   return h;
 }
 export function heightAt(x, z) {
-  if (x < SHORE0) return 0;
-  let h = x < SHORE1 ? -(x - SHORE0) / (SHORE1 - SHORE0) * 3.2 : -3.2 - Math.min(5, (x - SHORE1) * 0.02);
+  let h = shore(x - (coastX(z) - 40));
+  if (z > 760) h = Math.min(h, shore(z - (coastZ(x, true) - 40))); else if (z < -760) h = Math.min(h, shore(-z - (coastZ(x, false) - 40)));
   if (x > 980) h = Math.max(h, islandH(x, z));
   return h;
 }
@@ -45,8 +49,8 @@ export function inIsland(x, z, i, k = 1) { const I = ISLANDS[i]; return ((x - I.
 // non-uniform grid: dense around coast and islands, sparse elsewhere
 export function terrainGeometry() {
   const axis = (a, b, segs) => { const out = []; for (const [s, e, step] of segs) for (let v = s; v < e; v += step) out.push(v); out.push(b); return out; };
-  const xs = axis(-3500, 4500, [[-3500, 600, 100], [600, 1600, 6], [1600, 4500, 100]]);
-  const zs = axis(-3500, 3500, [[-3500, -260, 100], [-260, 520, 6], [520, 3500, 100]]);
+  const xs = axis(-3500, 4500, [[-3500, -800, 100], [-800, 600, 40], [600, 1600, 6], [1600, 4500, 100]]);
+  const zs = axis(-3500, 3500, [[-3500, -1150, 100], [-1150, -720, 8], [-720, -260, 20], [-260, 520, 6], [520, 760, 20], [760, 1150, 8], [1150, 3500, 100]]);
   const pos = [], idx = [];
   for (let j = 0; j < zs.length; j++) for (let i = 0; i < xs.length; i++) pos.push(xs[i], heightAt(xs[i], zs[j]), zs[j]);
   const W = xs.length;
@@ -55,9 +59,9 @@ export function terrainGeometry() {
   return g;
 }
 // depth texture for the water shader (x 700..1800, z -700..700)
-export const DEPTH_BOUNDS = { x0: 700, x1: 1800, z0: -700, z1: 700 };
+export const DEPTH_BOUNDS = { x0: -800, x1: 1800, z0: -1300, z1: 1300 };
 export function depthTexture() {
-  const N = 512, d = new Uint8Array(N * N * 4), B = DEPTH_BOUNDS;
+  const N = 1024, d = new Uint8Array(N * N * 4), B = DEPTH_BOUNDS;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = B.x0 + (i + 0.5) / N * (B.x1 - B.x0), z = B.z0 + (j + 0.5) / N * (B.z1 - B.z0);
     const dep = clamp((WATER_Y - heightAt(x, z)) / 6, 0, 1); d[(j * N + i) * 4] = Math.round(dep * 255); d[(j * N + i) * 4 + 3] = 255;

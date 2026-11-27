@@ -177,7 +177,7 @@ export function buildWorld(scene, renderer, assets) {
       float lx = mod(p.x-O+Sb*.5,Sb)-Sb*.5, lz = mod(p.y-O+Sb*.5,Sb)-Sb*.5; float ax=abs(lx), az=abs(lz);
       bool rV = ax<6. && inZ && inX, rH = az<6. && inX && inZ, wV = ax<10. && inZ && inX, wH = az<10. && inX && inZ;
       float n = fbm(p*0.35), g = h12(floor(p*24.));
-      if (p.x > ${BEACH_X}.) {
+      if (p.x > ${BEACH_X}. || vWP.y < -0.04) { // the beach, and the sand where any shore slopes into the sea
         float hy = vWP.y;
         float wetT = smoothstep(-0.12, -0.42, hy + sin(p.y*0.04+uTime*0.5)*0.04);
         gc = mix(vec3(0.8,0.71,0.56), vec3(0.55,0.46,0.34), wetT)*(0.9+0.14*n+0.05*g);
@@ -267,7 +267,7 @@ export function buildWorld(scene, renderer, assets) {
       sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
       sh.fragmentShader = 'uniform float uTime; uniform sampler2D uDepth; varying vec3 vWP;\n' + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec2 duv = (vWP.xz - vec2(700.,-700.)) / vec2(1100.,1400.);
+          vec2 duv = (vWP.xz - vec2(-800.,-1300.)) / vec2(2600.,2600.);
           float dep = (duv.x>0. && duv.x<1. && duv.y>0. && duv.y<1.) ? texture2D(uDepth, duv).r : 1.;
           vec3 wc = mix(vec3(0.2,0.8,0.74), vec3(0.04,0.45,0.56), smoothstep(0.,0.2,dep));
           wc = mix(wc, vec3(0.02,0.13,0.25), smoothstep(0.18,0.75,dep));
@@ -282,7 +282,7 @@ export function buildWorld(scene, renderer, assets) {
           vec3 mapN = normalize(vec3((n1.xy+n2.xy)*normalScale, 1.));
           normal = normalize(tbn * mapN);`);
     };
-    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(3800, 7000), om); ocean.rotation.x = -Math.PI / 2; ocean.position.set(2600, WATER_Y, 0); ocean.renderOrder = 2; ocean.receiveShadow = true; scene.add(ocean);
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(8700, 7000), om); ocean.rotation.x = -Math.PI / 2; ocean.position.set(150, WATER_Y, 0); // wraps the whole peninsula ocean.renderOrder = 2; ocean.receiveShadow = true; scene.add(ocean);
     world.oceanMat = om;
   }
   makeWater('0.05,0.09,0.05', '0.12,0.18,0.1', SWAMP_X, -4200);

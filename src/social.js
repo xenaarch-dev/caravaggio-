@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { pick, rand, clamp } from './config.js';
 import { tierOf, TIER } from './convo.js';
+import { ITEMS } from './hands.js';
 
 const FIRST_F = ['Lucía', 'Camila', 'Valentina', 'Maya', 'Inés', 'Gabriela', 'Nia', 'Priya', 'Sofía', 'Daniela', 'Zoe', 'Aaliyah', 'Marisa', 'Elena', 'Renata', 'Jade', 'Paloma', 'Keisha', 'Nadia', 'Rosa'];
 const FIRST_M = ['Mateo', 'Diego', 'Andrés', 'Marcus', 'Javier', 'Kenji', 'Omar', 'Luis', 'Tomás', 'Dante', 'Rafael', 'Malik', 'Iván', 'Samuel', 'Bruno', 'Elijah', 'Héctor', 'Leo', 'Nico', 'Theo'];
@@ -65,7 +66,7 @@ export class Social {
     this.passCd -= dt;
     if (this.passCd <= 0 && !G.inCar() && !this.talk) { this.passCd = 2.5; for (const p of G.npcs.peds) { if (p.ch.dead || p.fleeT > 0 || p.greeted) continue; const d = Math.hypot(p.ch.pos.x - pc.pos.x, p.ch.pos.z - pc.pos.z); if (d < 3.2) { const P = this.persona(p.ch); p.greeted = true; if (SAY.greetPass[P.trait] && Math.random() < 0.55) { G.voices?.say(p.ch, pickT('greetPass', P.trait), { maxDist: 8 }); p.ch.yaw = Math.atan2(pc.pos.x - p.ch.pos.x, pc.pos.z - p.ch.pos.z); } break; } } }
     // conversation
-    if (this.talk) { const r = this.updateTalk(dt, K); for (const k of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7']) K.delete(k); return r; }
+    if (this.talk) { const r = this.updateTalk(dt, K); for (const k of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0']) K.delete(k); return r; }
     const n = this.nearest(); if (!n) return null;
     if (K.has('KeyG')) { this.open(n); return null; }
     const P = this.persona(n.ch, n.job);
@@ -105,6 +106,7 @@ export class Social {
       if (!comp) opts.push(['7', G.agents?.llm.ok ? 'Say anything (type, local AI)' : 'Say anything (type)']);
       if (!comp && job && !isStaff) opts.push(['6', P.opinion >= 55 ? `Offer a job at ${job.name}` : `Offer a job at ${job.name} (needs Likes you)`]);
       if (!comp) opts.push(['8', tier >= 3 ? 'Want to hang out?' : 'Hang out (needs Friend)']);
+      const gift = G.hands?.holding(); if (!comp && gift && G.hands && ITEMS[gift]?.gift) opts.push(['9', `Give them the ${ITEMS[gift].name.toLowerCase()}`]);
       body = opts.map(o => `<div><b style="color:#ffc145">${o[0]}</b> ${o[1]}</div>`).join('') + `<div style="opacity:.5;font-size:12px;margin-top:8px">G or walk away to leave</div>`;
     }
     this.panel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><b style="font-size:16px">${P.name}</b><span style="color:#ff4f8b;letter-spacing:2px">${hearts}</span></div>
@@ -119,7 +121,7 @@ export class Social {
     pc.yaw += (((Math.atan2(T.ch.pos.x - pc.pos.x, T.ch.pos.z - pc.pos.z) - pc.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5); // face each other
     if (T.busy) return null;
     const P = T.P, comp = this.companions.find(c => c.ch === T.ch && !c.hang), me = { ch: pc }, them = { ch: T.ch }, tier = tierOf(P);
-    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
+    const pressed = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'].findIndex(k => K.has(k)) + 1; if (!pressed) return null;
     const ex = (a, b, after) => this.say([{ ...me, text: a }, { ...them, text: b }], after);
     if (comp) {
       if (pressed === 1) ex('How are you holding up?', pick(['Still breathing. You?', 'Better with you around.', 'I could use a coffee after this.']));
@@ -145,6 +147,7 @@ export class Social {
       else if (T.agent && T.agent.act === 'work' && T.agent.inside === false && G.agents.status(T.ch)?.startsWith('on the way to work')) ex('Want to hang out?', 'I\'m on my way to work. Call me after my shift?');
       else { const place = G.daily.pickPlace(P), word = { coffee: 'grab a coffee', beach: 'go down to the beach', drinks: 'get a drink' }[place]; ex(`Want to ${word}?`, pick(['I would love that. Lead the way.', 'Yes! I need a break.', 'Thought you\'d never ask.']), () => { const n = T; this.close(); G.daily.startHangout({ ch: n.ch, agent: n.agent, P, present: true, place }); }); }
     }
+    else if (pressed === 9) { const g = G.hands?.giveTo(P); if (g) { const love = { flowers: ['For me? Nobody ever brings me flowers.', 'Oh, these are beautiful. Thank you.'], burger: ['You read my mind. I am starving.', 'A burger! You are a good person.'], can: ['Ooh, cold. Thank you!', 'Exactly what I needed.'] }[g.kind] || ['Thank you!']; ex(pick(['I got you something.', 'Here, this is for you.', 'Thought of you.']), pick(love), () => { this.change(T.ch, g.value); this.remember(P, { k: 'gift', text: g.name }); }); } }
     else if (pressed === 5) { const ped = T.ped; this.say([{ ...me, text: pick(['Get out of my way.', 'Nobody asked you.', 'You are embarrassing yourself.']) }, { ...them, text: pickT('rude', P.trait) }], () => { this.change(T.ch, -22); this.close(); if (ped) this.provoked(ped); }); }
     return null;
   }

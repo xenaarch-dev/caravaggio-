@@ -150,7 +150,7 @@ export class CharterSeason {
   blips() { return this.stage === 1 ? [{ x: this.pier.x, z: this.pier.z, ch: '⚓', c: '#ffc145', mission: true, edge: true }] : []; }
   update(dt) {
     const G = this.G, car = G.inCar();
-    if (this.stage === 0 && car && car.m.boat) { this.stage = 1; this.t = 180; G.waypoint = { ...this.pier }; G.hud.note('Tourists aboard. Star Cay pier, three minutes. Go!'); }
+    if (this.stage === 0 && car && car.m.boat) { this.stage = 1; this.t = G.diff === 'relaxed' ? 360 : 180; G.waypoint = { ...this.pier }; G.hud.note(G.diff === 'relaxed' ? 'Tourists aboard. Star Cay pier, six minutes. Enjoy the ride.' : 'Tourists aboard. Star Cay pier, three minutes. Go!'); }
     if (this.stage === 1) {
       this.t -= dt; const p = G.playerPos(), d = Math.hypot(p.x - this.pier.x, p.z - this.pier.z);
       G.hud.objective(`Run the tourists to the <b>Star Cay pier</b> · <b>${Math.max(0, Math.floor(this.t / 60))}:${String(Math.max(0, Math.floor(this.t % 60))).padStart(2, '0')}</b> · ${Math.round(d)} m`);

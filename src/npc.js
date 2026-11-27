@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { S, N, LANE, roadCoord, nearestRoadIndex, clamp, lerp, rand, pick, wrapAngle, BEACH_X } from './config.js';
+import { isWater, onDeck, waterDepth } from './terrain.js';
 import { Vehicle, randomTrafficModel } from './vehicles.js';
 import { Character, randomLook, applyLook, PED_KINDS } from './characters.js';
 const pedKind = (fallback) => PED_KINDS.length && Math.random() < 0.88 ? PED_KINDS[(Math.random() * PED_KINDS.length) | 0] : fallback;
@@ -253,14 +254,14 @@ export class NPCs {
   // ---------------- POLICE ----------------
   spawnPoliceCar(target) {
     for (let tries = 0; tries < 12; tries++) {
-      const ang = Math.random() * Math.PI * 2, dist = rand(110, 200);
+      const ang = Math.random() * Math.PI * 2, dist = this.G.wanted.presence() === 'few' ? rand(230, 320) : rand(170, 260);
       const i = nearestRoadIndex(target.x + Math.cos(ang) * dist), j = nearestRoadIndex(target.z + Math.sin(ang) * dist);
       const x = roadCoord(i), z = roadCoord(j);
-      if (Math.hypot(x - target.x, z - target.z) < 90) continue;
+      if (Math.hypot(x - target.x, z - target.z) < 140 || isWater(x, z)) continue;
       if (this.G.vehicles.some(v => Math.hypot(v.pos.x - x, v.pos.z - z) < 10)) continue;
       const v = new Vehicle('police', this.G.scene);
       v.role = 'police'; v.mode = 'police'; v.pos.set(x, 0, z); v.heading = Math.atan2(target.x - x, target.z - z);
-      v.ai = { path: [], pathT: 0, stuckT: 0, revT: 0, exitT: 0, crew: 2 };
+      v.ai = { path: [], pathT: 0, stuckT: 0, revT: 0, exitT: 0, crew: this.G.wanted.presence() === 'few' ? 1 : 2 };
       v.driver = { kind: 'male', cop: true };
       this.G.vehicles.push(v); this.policeCars.push(v); return v;
     }
@@ -274,6 +275,7 @@ export class NPCs {
   updatePoliceCar(v, dt) {
     const G = this.G, W = G.wanted; const ai = v.ai;
     if (v.health <= 0) { v.throttle = 0; v.steer = 0; v.brake = 1; return; }
+    if (isWater(v.pos.x, v.pos.z) && !onDeck(v.pos.x, v.pos.z) && waterDepth(v.pos.x, v.pos.z) > 0.5) { v.health = 0; v.sunk = true; return; } // drove off a pier: it's out of the chase
     const pl = G.playerPos();
     const seen = W.status === 'seen';
     const tgt = seen ? pl : W.searchPoint(v);
@@ -289,6 +291,10 @@ export class NPCs {
       aim = ai.path[0] || tgt;
       if (ai.path.length <= 1) aim = tgt;
     }
+    if (isWater(aim.x, aim.z)) { // never chase into the sea: stop at the shore and wait
+      for (let k = 1; k <= 12; k++) { const t = 1 - k / 12, x = v.pos.x + (aim.x - v.pos.x) * t, z = v.pos.z + (aim.z - v.pos.z) * t; if (!isWater(x, z)) { aim = { x, z }; break; } }
+      if (isWater(aim.x, aim.z)) aim = { x: v.pos.x, z: v.pos.z };
+    }
     const des = Math.atan2(aim.x - v.pos.x, aim.z - v.pos.z); const diff = wrapAngle(des - v.heading);
     const dAim = Math.hypot(aim.x - v.pos.x, aim.z - v.pos.z);
     if (ai.revT > 0) { ai.revT -= dt; v.throttle = -1; v.steer = -Math.sign(diff); v.brake = 0; }
@@ -296,6 +302,9 @@ export class NPCs {
       v.steer = clamp(diff * 2.4, -1, 1); v.throttle = Math.abs(diff) > 1.3 && v.speed > 9 ? 0 : 1; v.brake = Math.abs(diff) > 1.5 && v.speed > 8 ? 0.7 : 0;
       if (!seen && dAim < 10) { v.throttle = 0; v.brake = 0.6; }
       if (!G.inCar() && seen && dToP < 12 + Math.abs(v.speed) * 1.1) { v.throttle = 0; v.brake = 1; v.steer *= 0.3; }
+      const vmax = G.wanted.presence() === 'few' ? (G.diff === 'relaxed' ? 11 : 13) : G.diff === 'relaxed' ? 14 : 18; if (v.speed > vmax) { v.throttle = 0; v.brake = Math.max(v.brake, 0.25); } // slower than you: a car chase you can win
+      const ahx = v.pos.x + Math.sin(v.heading) * (6 + Math.max(0, v.speed) * 0.6), ahz = v.pos.z + Math.cos(v.heading) * (6 + Math.max(0, v.speed) * 0.6);
+      if (isWater(ahx, ahz) && !onDeck(ahx, ahz)) { v.throttle = 0; v.brake = 1; }
       if (Math.abs(v.speed) < 1 && v.throttle > 0) { ai.stuckT += dt; if (ai.stuckT > 1.4) { ai.revT = 1.1; ai.stuckT = 0; } } else ai.stuckT = 0;
     }
     v.handbrake = false;
@@ -316,14 +325,15 @@ export class NPCs {
     const playerDead = G.playerChar()?.dead;
     if (G.wanted.level === 0 || playerDead) { ch.aimDir = null; ch.animate(dt, 0); return; }
     ch.yaw = lerpAngle(ch.yaw, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt));
-    if (d > 9 || !los) { mv = d > 20 ? 5.5 : 3.5; ch.pos.x += Math.sin(ch.yaw) * mv * dt; ch.pos.z += Math.cos(ch.yaw) * mv * dt; G.world.col.circle(ch.pos, ch.r); ch.aimDir = null; }
+    if (d > 9 || !los) { mv = d > 20 ? 4.6 : 3.2; const nx = ch.pos.x + Math.sin(ch.yaw) * mv * dt, nz = ch.pos.z + Math.cos(ch.yaw) * mv * dt; if (isWater(nx, nz)) mv = 0; else { ch.pos.x = nx; ch.pos.z = nz; } G.world.col.circle(ch.pos, ch.r); ch.aimDir = null; }
     else {
       const dir = new THREE.Vector3(dx, 1.0 - 1.35, dz).normalize(); ch.aimDir = dir;
       c.shootT -= dt;
-      if (c.shootT <= 0 && G.wanted.status === 'seen') {
-        c.shootT = rand(0.9, 1.6);
+      const relaxed = G.diff === 'relaxed', holdFire = G.wanted.level < (relaxed ? 3 : 2); // low heat: they shout and chase, they don't shoot
+      if (c.shootT <= 0 && G.wanted.status === 'seen' && !holdFire) {
+        c.shootT = relaxed ? rand(2.2, 3.4) : rand(1.4, 2.4);
         const hand = new THREE.Vector3(); (ch.bones.RightHand || ch.root).getWorldPosition(hand);
-        const hitP = clamp(0.55 - d / 50, 0.12, 0.5) * (G.inCar() ? 0.6 : 1);
+        const hitP = clamp(0.55 - d / 50, 0.12, 0.5) * (G.inCar() ? 0.6 : 1) * (relaxed ? 0.5 : 0.8);
         const tgt = new THREE.Vector3(pl.x, 1.2, pl.z);
         if (Math.random() < hitP) { G.damagePlayer(rand(6, 11), ch.pos); }
         else tgt.add(new THREE.Vector3(rand(-2, 2), rand(-0.5, 1.5), rand(-2, 2)));
@@ -369,7 +379,7 @@ export class NPCs {
       const keep = v.m.boat || v.role === 'bus' || v === G.inCar() || v === G.lastCar || v.mission || (v.role === 'police' && G.wanted.level > 0 && d < 450);
       if (!keep && (d > (v.role === 'parked' ? 280 : 340))) { if (v.ai?.turn && this.nodeBusy.get(v.ai.turn.key) === v) this.nodeBusy.delete(v.ai.turn.key); v.remove(); G.vehicles.splice(k, 1); const pi = this.policeCars.indexOf(v); if (pi >= 0) this.policeCars.splice(pi, 1); continue; }
       if (v.mode === 'ai') this.updateTrafficCar(v, dt);
-      else if (v.mode === 'police') { this.updatePoliceCar(v, dt); v.physics(dt, G.world.col); }
+      else if (v.mode === 'police') { if (v.sunk) { v.vel.set(0, 0); v.speed = 0; v.sinkY = (v.sinkY || 0) - dt * 1.4; v.group.position.y = v.sinkY; if (v.sinkY < -5) { v.remove(); G.vehicles.splice(k, 1); const pi = this.policeCars.indexOf(v); if (pi >= 0) this.policeCars.splice(pi, 1); } continue; } this.updatePoliceCar(v, dt); v.physics(dt, G.world.col); }
       else if (v.mode === 'bus') v.physics(dt, G.world.col);
       else if (v !== G.inCar()) { v.throttle = 0; v.steer *= 0.9; v.brake = v.mode === 'loose' ? 0.4 : 1; v.handbrake = false; if (v.m.boat) v.boatPhysics(dt, G.t); else if (Math.hypot(v.vel.x, v.vel.y) > 0.05 && !v.flooded) v.physics(dt, G.world.col); }
     }
@@ -403,12 +413,12 @@ export class NPCs {
     }
     // police dispatch
     const want = G.wanted.level;
-    const desired = want === 0 ? 0 : Math.min(8, [0, 1, 2, 4, 5, 6, 8][want]);
+    const relaxed = G.diff === 'relaxed', few = G.wanted.presence() !== 'normal', desired = want === 0 ? 0 : (few ? [0, 1, 1, 2, 2, 2, 2] : relaxed ? [0, 1, 1, 2, 2, 2, 2] : [0, 1, 2, 2, 3, 4, 4])[want];
     const activeP = this.policeCars.filter(v => v.health > 0 && Math.hypot(v.pos.x - p.x, v.pos.z - p.z) < 400);
-    if (activeP.length < desired && (this._pcd = (this._pcd || 0) - dt) < 0) { this._pcd = 2.5; this.spawnPoliceCar(G.wanted.status === 'seen' ? p : G.wanted.center); }
+    if (activeP.length < desired && (this._pcd = (this._pcd || 0) - dt) < 0) { this._pcd = few ? 24 : relaxed ? 14 : 8; this.spawnPoliceCar(G.wanted.status === 'seen' ? p : G.wanted.center); }
     if (want === 0) for (const v of this.policeCars) if (v.mode === 'police') { v.mode = 'parked'; v.role = 'parked'; v.throttle = 0; v.lightbarR.color.setRGB(0.3, 0, 0); v.lightbarB.color.setRGB(0, 0, 0.3); }
     if (want === 0) this.policeCars.length = 0;
-    this.updateHeli(dt, want >= 4);
+    this.updateHeli(dt, want >= 4 && !relaxed && !few);
   }
 }
 export function lerpAngle(a, b, t) { return a + wrapAngle(b - a) * t; }

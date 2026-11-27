@@ -6,6 +6,10 @@ An original open-world crime game that runs in the browser. It's set in **Solana
 - **Story:** [`docs/STORY.md`](docs/STORY.md)
 - **Handbook (controls and every system):** [`docs/HANDBOOK.md`](docs/HANDBOOK.md), also available in game from Esc → Handbook.
 
+## What's new in v12: easier cops, hands, shops, controller, coastline
+
+Pause menu Quit at the top; faster walk and sprint; quieter rain and footsteps; no time limit on Golden Hour; police presence setting (Few default / Normal / Off) with slower, fewer cops and slow star climb; clear lose-the-cops guidance (pulsing red zone, H hide spots, duck down in a parked car, dive underwater); better swimming with diving; a 1 to 10 hand hotbar with pickups you can throw, eat, drink, drop and gift (slots 9/10 show cash and bank); Solana Arms gun shop; a closet for bought outfits; two new side-quest lines; storefront life within 30 m; less repetitive dialogue; Xbox controller support; an organic coastline and peninsula shores. New modules: `src/hands.js`, `src/storefront.js`, `src/gamepad.js`. QA: 28 scenarios.
+
 ## What's new in v11: everyone talks
 
 - Spoken conversations: turn-taking dialogue engine (`src/dialogue.js`) that waits for each voice line, with film-style subtitles and talking head/hand animation. No more floating text over heads.

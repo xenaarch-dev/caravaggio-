@@ -26,7 +26,7 @@ import { Animals } from './animals.js';
 import { Activities } from './activities.js';
 import { Quests } from './quests.js';
 import { buildCityPlus } from './cityplus.js';
-import { WATER_Y, waterDepth, onDeck, groundAt, heightAt } from './terrain.js';
+import { WATER_Y, waterDepth, onDeck, groundAt, heightAt, isWater } from './terrain.js';
 import { shared } from './world.js';
 import { Wanted, Profile } from './wanted.js';
 import { HUD } from './hud.js';
@@ -39,6 +39,9 @@ import { Agents } from './agents.js';
 import { Dialogue } from './dialogue.js';
 import { Convo } from './convo.js';
 import { Daily } from './daily.js';
+import { Hands } from './hands.js';
+import { Storefronts } from './storefront.js';
+import { Gamepad } from './gamepad.js';
 import { StoryTracker, MAIN_STORY, CHAPTERS } from './chapter3.js';
 
 const $ = id => document.getElementById(id);
@@ -200,12 +203,18 @@ function init() {
   G.animals = new Animals(G); G.activities = new Activities(G); softGpuBanner(); G.quests = new Quests(G); G.life = new Life(G); G.life2 = new Life2(G);
   G.voices = new Voices(G); G.dialogue = new Dialogue(G); G.convo = new Convo(G);
   G.interiors = new Interiors(G);
-  G.social = new Social(G); G.story = new StoryTracker(G); G.empire = new Empire(G); G.progress = new Progress(G); G.agents = new Agents(G); G.daily = new Daily(G);
+  { // Solana Arms: the Downtown shop nearest the square becomes the city's gun shop (same one every time)
+    const skip = ['house', 'store', 'eatery', 'mall', 'hospital', 'police', 'safe', 'club', 'bar', 'pawn', 'jewelry', 'laundry', 'clothes', 'market', 'pharmacy'];
+    const tx = roadCoord(10), tz = roadCoord(6); let best = null, bd = 1e9;
+    for (const u of G.interiors.units) { if (skip.includes(u.kind) || u.place || !u.door) continue; const d = Math.hypot(u.door.x - tx, u.door.z - tz); if (d < bd) { bd = d; best = u; } }
+    if (best) { best.kind = 'guns'; best.sub = 'guns'; best.name = 'Solana Arms'; G.gunShop = best; }
+  }
+  G.hands = new Hands(G); G.storefronts = new Storefronts(G); G.pad = new Gamepad(G); G._pause = pause; G._toggleMap = toggleMap; G.social = new Social(G); G.story = new StoryTracker(G); G.empire = new Empire(G); G.progress = new Progress(G); G.agents = new Agents(G); G.daily = new Daily(G);
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
   G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
-  G.phoneOpen = () => phoneOpen; G.setWeapon = setWeapon; G._test = { sanitize, togglePhone: on => togglePhone(on), openApp: i => openApp(i), enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
+  G.phoneOpen = () => phoneOpen; window.__isWater = isWater; G.setWeapon = setWeapon; G._test = { sanitize, togglePhone: on => togglePhone(on), openApp: i => openApp(i), enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
   // speedboats: Palmira Key marina + Solana Beach
   for (const [x, z, h, kind] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2], [868, 60, Math.PI / 2, 'jetski'], [868, 70, Math.PI / 2, 'jetski'], [1405, 52, 0, 'jetski'], [1520, 470, Math.PI / 2, 'jetski']]) { const b = new Vehicle(kind || 'tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }
   // POI markers
@@ -237,7 +246,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => G.keys.delete(e.code));
 addEventListener('mousemove', e => { if (document.pointerLockElement === canvas || G.state === 'play') { if (G.wheelOpen) { G.wheelVec.x += e.movementX || 0; G.wheelVec.y += e.movementY || 0; return; } G.mouse.dx += e.movementX || 0; G.mouse.dy += e.movementY || 0; } });
 canvas.addEventListener('mousedown', e => {
-  if (G.state === 'play' && !phoneOpen) { lockPointer(); if (e.button === 0) { G.mouse.l = true; G.mouse.lOnce = true; } if (e.button === 2) G.mouse.r = true; }
+  if (G.state === 'play' && !phoneOpen) { lockPointer(); if (e.button === 0) { G.mouse.l = true; G.mouse.lOnce = true; } if (e.button === 2) { G.mouse.r = true; G.mouse.rOnce = true; } }
 });
 addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -254,12 +263,23 @@ $('diffbtn').onclick = () => { G.diff = G.diff === 'relaxed' ? 'normal' : 'relax
 $('diffbtn').textContent = 'DIFFICULTY: ' + G.diff.toUpperCase();
 $('voicebtn').onclick = () => { const on = G.voices?.toggle(); $('voicebtn').textContent = 'VOICES: ' + (on ? 'ON' : 'OFF'); };
 $('gfx').onclick = () => { qName = qName === 'low' ? 'high' : qName === 'high' ? 'ultra' : 'low'; applyQuality(); shadowsize(); G.persist(); };
+const POLICE_LABEL = { few: 'POLICE: FEW (easy)', normal: 'POLICE: NORMAL', off: 'POLICE: OFF (stay at station)' };
+const policeNow = () => (['few', 'normal', 'off'].includes(G.save?.police) ? G.save.police : 'few');
+$('policebtn').textContent = POLICE_LABEL[policeNow()];
+$('policebtn').onclick = () => { const order = ['few', 'normal', 'off'], cur = policeNow(); G.save.police = order[(order.indexOf(cur) + 1) % 3]; if (G.save.police === 'off' && G.wanted?.level) G.wanted.reset(); $('policebtn').textContent = POLICE_LABEL[G.save.police]; G.persist(); };
 $('skiptut').onclick = () => { if (G.tutorial.active) G.tutorial.skip(); pause(false); };
 $('handbookBtn').onclick = () => { $('handbook').style.display = 'block'; };
 $('hbClose').onclick = () => { $('handbook').style.display = 'none'; };
+$('quitbtn').onclick = () => { // save, then close the game window (desktop launcher) or drop back to the title screen (browser tab)
+  try { G.persist(); } catch (e) { }
+  G.voices?.synth?.cancel?.(); G.dialogue?.cancelAll?.();
+  try { window.close(); } catch (e) { }
+  setTimeout(() => { $('pause').style.display = 'none'; $('title').style.display = 'flex'; G.state = 'title'; G.hud.show(false); $('play').textContent = 'CONTINUE'; const f = $('title').querySelector('.fine'); if (f) f.innerHTML = '<b>Game saved.</b> You can close this window now, or press CONTINUE to keep playing.'; }, 250);
+};
 $('reset').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } location.reload(); };
 function shadowsize() { const s = G.quality.shadow; scene.traverse(o => { if (o.isDirectionalLight && o.shadow.mapSize.x !== s) { o.shadow.mapSize.set(s, s); o.shadow.map?.dispose(); o.shadow.map = null; } }); }
 function pause(on) {
+  if (on && $('policebtn')) $('policebtn').textContent = POLICE_LABEL[policeNow()];
   if (on) { G.state = 'pause'; $('pause').style.display = 'flex'; unlockPointer(); const s = G.profile.stats; $('pstats').innerHTML = `Criminal profile: <b>${G.profile.tier()}</b> · ${s.kills} kills · ${s.robberies} robberies · ${s.cars} cars taken · Missions ${G.missions.done.size}/${G.missions.defs.length}`; }
   else { G.state = 'play'; $('pause').style.display = 'none'; lockPointer(); }
 }
@@ -409,14 +429,23 @@ function updateOnFoot(dt, rdt) {
   mx = f.x * fw + r.x * st; mz = f.z * fw + r.z * st; const ml = Math.hypot(mx, mz);
   let speed = 0;
   const backing = fw < 0 && !ch.swimming && !aiming; // S steps backwards facing forward, like a person would
-  if (ml > 0.01) { mx /= ml; mz /= ml; speed = aiming ? 1.8 : (K.has('ShiftLeft') || K.has('ShiftRight')) && G.life.canSprint() ? 6.6 * (1 + (G.stats?.strength || 0) / 900) * (1 + G.life.body().muscle * 0.1 - G.life.body().weight * 0.12) : 4.2 * (1 - G.life.body().weight * 0.08); }
+  if (ml > 0.01) { mx /= ml; mz /= ml; speed = aiming ? 2.2 : (K.has('ShiftLeft') || K.has('ShiftRight') || G.pad?.sprint) && G.life.canSprint() ? 12.5 * (1 + (G.stats?.strength || 0) / 900) * (1 + G.life.body().muscle * 0.1 - G.life.body().weight * 0.08) : 6.4 * (1 - G.life.body().weight * 0.05) * (G.pad?.mag ?? 1); } // brisk walk, and Shift really runs
   if (backing) speed = Math.min(speed, 2.6);
   const comp = 1 / Math.max(G.slowmo, 0.45);
   const depth = onDeck(ch.pos.x, ch.pos.z) ? -1 : waterDepth(ch.pos.x, ch.pos.z);
   ch.swimming = depth > 1.15;
-  if (ch.swimming) speed = ml > 0.01 ? (K.has('ShiftLeft') || K.has('ShiftRight') ? 3.6 : 2.3) : 0;
+  // swimming: strong, efficient strokes; Shift for a fast crawl; hold Q (or B on a controller) to dive under and hide from the cops
+  const diveKey = ch.swimming && (K.has('KeyQ') || G.pad?.dive);
+  if (ch.swimming) {
+    if (ch.breath == null) ch.breath = 30;
+    ch.diving = diveKey && ch.breath > 0;
+    ch.breath = ch.diving ? Math.max(0, ch.breath - dt) : Math.min(30, ch.breath + dt * 4);
+    if (diveKey && ch.breath <= 0 && !ch._outOfAir) { ch._outOfAir = true; G.hud.note('Out of air. Surfacing.'); } if (!diveKey) ch._outOfAir = false;
+    speed = ml > 0.01 ? ((K.has('ShiftLeft') || K.has('ShiftRight') || G.pad?.sprint) ? 9.5 : 5.8) * (ch.diving ? 1.1 : 1) * (G.pad?.mag ?? 1) : 0;
+    G.hud.breath?.(ch.diving || ch.breath < 30 ? ch.breath / 30 : null);
+  } else { ch.diving = false; ch.breath = 30; G.hud.breath?.(null); }
   // smooth acceleration and braking instead of instant start/stop
-  ch._pv = ch._pv || { x: 0, z: 0 }; const accK = 1 - Math.exp(-(ml > 0.01 ? (ch.swimming ? 4 : 10) : 13) * dt);
+  ch._pv = ch._pv || { x: 0, z: 0 }; const accK = 1 - Math.exp(-(ml > 0.01 ? (ch.swimming ? 4.5 : 10) : ch.swimming ? 2.2 : 13) * dt); // in water you glide between strokes
   ch._pv.x += (mx * speed - ch._pv.x) * accK; ch._pv.z += (mz * speed - ch._pv.z) * accK;
   ch.pos.x += ch._pv.x * dt * comp; ch.pos.z += ch._pv.z * dt * comp;
   const moveSpeed = Math.hypot(ch._pv.x, ch._pv.z); ch._moving = moveSpeed > 0.6;
@@ -425,7 +454,7 @@ function updateOnFoot(dt, rdt) {
   else if (ml > 0.01) ch.yaw = lerpAngle(ch.yaw, backing ? Math.atan2(-mx, -mz) : Math.atan2(mx, mz), 1 - Math.exp(-12 * rdt));
   ch.backpedal = backing && ml > 0.01;
   // jump & gravity
-  const floor = ch.swimming ? WATER_Y - 1.32 : (onDeck(ch.pos.x, ch.pos.z) ? 0 : Math.min(0, heightAt(ch.pos.x, ch.pos.z)));
+  const floor = ch.swimming ? WATER_Y - (ch.diving ? 3.4 : 1.32) : (onDeck(ch.pos.x, ch.pos.z) ? 0 : Math.min(0, heightAt(ch.pos.x, ch.pos.z)));
   if (K.has('Space') && ch.onGround && !ch.swimming) { ch.vy = 5.2; ch.onGround = false; }
   ch.vy -= 15 * dt; ch.pos.y += ch.vy * dt; if (ch.pos.y <= floor || ch.swimming) { ch.pos.y = ch.swimming ? lerp(ch.pos.y, floor, 1 - Math.exp(-5 * dt)) : floor; ch.vy = 0; ch.onGround = true; }
   if (ch.swimming && Math.random() < 0.08 && speed > 0) G.fx.emit(new THREE.Vector3(ch.pos.x, WATER_Y + 0.05, ch.pos.z), 0xffffff, 0.5, 0.8, new THREE.Vector3(0, 0.3, 0), 2, 0.5);
@@ -448,7 +477,7 @@ function updateOnFoot(dt, rdt) {
   // shooting
   shootCD -= rdt;
   const w = WEAPONS[G.weapon];
-  if ((G.mouse.lOnce || (w.auto && G.mouse.l)) && shootCD <= 0 && !phoneOpen && !ch.swimming && !G.wheelOpen) {
+  if ((G.mouse.lOnce || (w.auto && G.mouse.l)) && shootCD <= 0 && !phoneOpen && !ch.swimming && !G.wheelOpen && !G.hands?.holding()) {
     if (G.weapon === 'fists') { shootCD = w.rate; punch(); }
     else if (G.ammo[G.weapon] > 0) { shootCD = w.rate; fire(w); }
     else { G.audio.click(); shootCD = 0.3; G.hud.note('Out of ammo. Kwik Stops sell more.'); }
@@ -749,7 +778,7 @@ let last = performance.now(), routeT = 0, areaT = 0, saveT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   let rdt = Math.min(0.05, (now - last) / 1000); last = now;
-  G.t += rdt;
+  G.t += rdt; G.pad?.poll(rdt);
   if (G.state === 'title' || G.state === 'title-pause') {
     const SHOTS = [
       [[760, 12, -160], [700, 16, -60], [660, 10, 40]], [[870, 18, 30], [980, 10, 12], [1250, 30, 0]],
@@ -760,7 +789,7 @@ function loop(now) {
     const fadeK = Math.min(u, 1 - u) * 9; $('fade').style.opacity = Math.max(0, 1 - fadeK * 1.5).toFixed(2);
     G.world.setTime(19.0, camera.position); G.world.update(rdt, G.t); G.props.update(G.t);
     G.npcs.update(rdt * 0.6); for (const v of G.vehicles) v.syncVisual(rdt, G.night, v._braking);
-    G.fx.update(rdt); render(rdt); G.keysOnce.clear(); G.mouse.lOnce = false; return;
+    G.fx.update(rdt); render(rdt); G.keysOnce.clear(); G.mouse.lOnce = false; G.mouse.rOnce = false; return;
   }
   if (G.state === 'map') { G.hud.drawBigMap(); if (G.keysOnce.has('KeyM')) toggleMap(false); G.keysOnce.clear(); return; }
   if (G.state === 'pause') { G.keysOnce.clear(); return; }
@@ -794,7 +823,7 @@ function loop(now) {
   const sHelp = (!inCine && !deadKind && !sw && G.social) ? G.social.update(dt) : null;
   const eHelp = (!inCine && !deadKind && !sw && G.empire) ? G.empire.update(dt) : null;
   G.story?.update(rdt); G.progress?.update(rdt); if (!inCine) G.agents?.update(dt);
-  G.dialogue?.update(rdt); if (!inCine) G.daily?.update(dt);
+  G.dialogue?.update(rdt); if (!inCine) { G.daily?.update(dt); G.storefronts?.update(dt); }
   const photo = !!G.activities.photo;
   if (G.keysOnce.has('KeyK') && !inCine && !deadKind && !sw) G.activities.togglePhoto();
   if (inCine) { /* cutscene owns the camera */ }
@@ -827,6 +856,7 @@ function loop(now) {
     if (!inCine) G.life.update(dt); const lHelp = inCine ? null : (G.life2.update(dt) || G.life.help);
     const mHelp = inCine ? null : G.missions.update(dt); // always tick the active mission, whatever else is prompting
     help = inCine ? null : (lHelp || mHelp || qHelp || aHelp || actHelp || interactions(dt) || iHelp || eHelp || sHelp);
+    if (!inCine && G.hands) { const hh = G.hands.update(dt, help); if (!help) help = hh; }
     if (!help && !G.inCar() && !lock) { const v = nearestVehicle(G.playerChar().pos, 4.6); if (v) help = v.mode === 'ai' || (v.driver && v.mode !== 'player') ? `Press <b>F</b> to carjack the ${v.m.name}.` : v.locked && v.mode === 'parked' && v.role !== 'free' && v.role !== 'player' ? `Press <b>F</b> to break into the ${v.m.name}.` : `Press <b>F</b> to drive the ${v.m.name}.`; }
     G.feed.update(dt);
   }
@@ -852,7 +882,7 @@ function loop(now) {
   grade.uniforms.uSlow.value = 1 - (G.slowmo - 0.3) / 0.7;
   { const v = G.inCar(); const sp = v && !v.m.boat ? Math.abs(v.speed) : 0; grade.uniforms.uSpeed.value = lerp(grade.uniforms.uSpeed.value, clamp((sp - 22) / 30, 0, 1), 1 - Math.exp(-3 * rdt)); }
   render(rdt);
-  G.keysOnce.clear(); G.mouse.lOnce = false;
+  G.keysOnce.clear(); G.mouse.lOnce = false; G.mouse.rOnce = false;
 }
 // Local reflection probe: a low-res cube map of the real street around the camera, refreshed a few
 // times a second and used by car paint + glass (live reflections of buildings, palms, neon).

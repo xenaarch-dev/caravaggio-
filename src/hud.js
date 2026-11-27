@@ -1,4 +1,4 @@
-import { ISLANDS } from './terrain.js';
+import { ISLANDS, heightAt, WATER_Y } from './terrain.js';
 import { S, N, ORIGIN, CITY_MIN, CITY_MAX, BEACH_X, SEA_X, SWAMP_X, roadCoord, districtOf, D, clamp } from './config.js';
 
 const $ = id => document.getElementById(id);
@@ -34,8 +34,15 @@ export class HUD {
     g.fillStyle = '#1d2a22'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#2b3d33'; g.fillRect(X(SWAMP_X), 0, X(BEACH_X) - X(SWAMP_X), H);
     for (let bj = 0; bj < 16; bj++) for (let bi = 0; bi < 16; bi++) { const d = districtOf(bi, bj); g.fillStyle = ['#3a3a44', '#34363e', '#383a3e', '#2f4234', '#353535', '#2f5a36'][d]; g.fillRect(X(roadCoord(bi)), Z(roadCoord(bj)), S * MAP.ppm, S * MAP.ppm); }
-    g.fillStyle = '#d8c39a'; g.fillRect(X(BEACH_X), 0, X(SEA_X) - X(BEACH_X), H);
-    g.fillStyle = '#0f4c6a'; g.fillRect(X(SEA_X + 8), 0, W, H);
+    { // coastline traced from the real terrain: sand where the land meets the sea, sea everywhere it's under water
+      const img = g.getImageData(0, 0, W, H), d = img.data, st = 2;
+      for (let py = 0; py < H; py += st) for (let px = 0; px < W; px += st) {
+        const x = MAP.x0 + px / MAP.ppm, z = MAP.z0 + py / MAP.ppm; if (x < SWAMP_X) continue; const h = heightAt(x, z);
+        let c = null; if (h < WATER_Y - 0.05) c = [15, 76, 106]; else if (h < -0.02 || x > BEACH_X) c = [216, 195, 154];
+        if (!c) continue; for (let yy = 0; yy < st && py + yy < H; yy++) for (let xx = 0; xx < st && px + xx < W; xx++) { const k = ((py + yy) * W + px + xx) * 4; d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 255; }
+      }
+      g.putImageData(img, 0, 0);
+    }
     g.fillStyle = '#2f5a36'; for (const I of ISLANDS) { g.beginPath(); g.ellipse(X(I.x), Z(I.z), I.rx * 0.95 * MAP.ppm, I.rz * 0.95 * MAP.ppm, 0, 0, 7); g.fill(); }
     g.strokeStyle = '#c9ccd3'; g.lineWidth = 10 * MAP.ppm; g.beginPath(); g.moveTo(X(720), Z(0)); g.lineTo(X(1140), Z(0)); g.stroke(); g.beginPath(); g.moveTo(X(1255), Z(80)); g.lineTo(X(1255), Z(300)); g.stroke();
     g.beginPath(); g.ellipse(X(ISLANDS[0].x), Z(ISLANDS[0].z), ISLANDS[0].rx * 0.625 * MAP.ppm, ISLANDS[0].rz * 0.625 * MAP.ppm, 0, 0, 7); g.stroke();
@@ -106,10 +113,18 @@ export class HUD {
     const wp = G.waypoint; $('objDist').textContent = wp ? `${Math.round(Math.hypot(wp.x - pp.x, wp.z - pp.z))} m` : '';
     this.drawMinimap();
   }
+  // breath bar while diving
+  breath(f) {
+    if (f == null) { if (this._br) this._br.style.display = 'none'; return; }
+    if (!this._br) { const b = this._br = document.createElement('div'); b.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:180px;height:7px;border-radius:4px;background:rgba(0,0,0,.5);z-index:6;overflow:hidden'; b.innerHTML = '<i style="display:block;height:100%;background:#7fd8ff;border-radius:4px"></i>'; document.body.appendChild(b); }
+    this._br.style.display = 'block'; this._br.firstChild.style.width = Math.round(f * 100) + '%'; this._br.firstChild.style.background = f < 0.25 ? '#ff6b6b' : '#7fd8ff';
+  }
   blips() {
     const G = this.G, out = [];
     for (const p of G.world.pois) { const s = { store: ['$', '#29e7ff'], respray: ['■', '#ff7a1a'], clothes: ['♦', '#ff4f8b'], safe: ['⌂', '#ffcf5a'], garage: ['■', '#3dff9e'], hospital: ['+', '#ff5a5a'], police: ['★', '#4d8bff'] }[p.type]; if (s) out.push({ x: p.pos.x, z: p.pos.z, ch: s[0], c: s[1], small: true }); }
     for (const m of G.missions.blips()) out.push(m);
+    if (G.wanted.level && !G.wanted.hidden) for (const b of G.wanted.hideSpots()) out.push(b);
+    if (G.gunShop) out.push({ x: G.gunShop.door.x + G.gunShop.face.nx * 2, z: G.gunShop.door.z + G.gunShop.face.nz * 2, ch: '⌖', c: '#ff5a5a' });
     if (G.quests) for (const m of G.quests.blips()) out.push(m);
     if (G.activities) for (const m of G.activities.blips()) out.push(m);
     if (G.animals) for (const a of G.animals.pets) if (a.mode !== 'follow') out.push({ x: a.pos.x, z: a.pos.z, ch: '🐾', c: '#ff9a3c', small: true });
@@ -132,7 +147,7 @@ export class HUD {
     g.translate(W / 2, H * 0.62); g.rotate(rot); g.scale(zoom, zoom);
     g.drawImage(this.base, -(p.x - MAP.x0) * MAP.ppm, -(p.z - MAP.z0) * MAP.ppm);
     // search zone
-    const Wd = G.wanted; if (Wd.level && Wd.status !== 'seen') { g.beginPath(); g.arc(Wd.center.x - p.x, Wd.center.z - p.z, Wd.radius, 0, 7); g.fillStyle = Wd.status === 'reported' ? 'rgba(255,200,80,.18)' : 'rgba(255,50,50,.2)'; g.fill(); g.strokeStyle = 'rgba(255,80,80,.7)'; g.lineWidth = 2 / zoom; g.stroke(); }
+    const Wd = G.wanted; if (Wd.level && Wd.status !== 'seen') { g.beginPath(); g.arc(Wd.center.x - p.x, Wd.center.z - p.z, Wd.radius, 0, 7); g.fillStyle = Wd.status === 'reported' ? 'rgba(255,200,80,.22)' : `rgba(255,40,40,${0.22 + 0.08 * Math.sin(G.t * 4)})`; g.fill(); g.strokeStyle = Wd.status === 'reported' ? 'rgba(255,200,80,.9)' : 'rgba(255,70,70,.95)'; g.lineWidth = 3.5 / zoom; g.stroke(); }
     // GPS route
     if (G.route && G.route.length) { g.beginPath(); g.moveTo(0, 0); for (const n of G.route) g.lineTo(n.x - p.x, n.z - p.z); g.strokeStyle = '#d64dff'; g.lineWidth = 6 / zoom * 1.4; g.lineJoin = 'round'; g.stroke(); }
     g.restore();

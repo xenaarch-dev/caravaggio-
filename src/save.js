@@ -29,6 +29,7 @@ export function sanitize(raw) {
   const st = flatObj(raw.stats); if (st) s.stats = st;
   if (Array.isArray(raw.body)) s.body = raw.body.slice(0, 2).map(b => ({ weight: num(b?.weight, 0, 1, 0.2), muscle: num(b?.muscle, 0, 1, 0.3) }));
   if (Array.isArray(raw.outfits)) s.outfits = raw.outfits.slice(0, 2).map(o => flatObj(o) || null);
+  if (Array.isArray(raw.closet)) s.closet = raw.closet.slice(0, 2).map(l => (Array.isArray(l) ? l.slice(0, 10).map(o => flatObj(o)).filter(Boolean) : []));
   if (Array.isArray(raw.pets)) s.pets = raw.pets.slice(0, 6).map(p => ({ kind: str(p?.kind, 16), breed: str(p?.breed, 32), name: str(p?.name, 24), bond: num(p?.bond, 0, 100, 10) })).filter(p => p.kind && p.breed);
   if (raw.chapter2 && typeof raw.chapter2 === 'object') s.chapter2 = flatObj(raw.chapter2);
   if (raw.diff === 'relaxed' || raw.diff === 'normal') s.diff = raw.diff;
@@ -40,6 +41,8 @@ export function sanitize(raw) {
       staff: pick(e.staff, v => (Array.isArray(v) ? v.slice(0, 3).map(p => ({ id: str(p?.id, 32), name: str(p?.name, 40), trait: str(p?.trait, 12), job: str(p?.job, 16) })).filter(p => p.id && p.name) : [])) , morale: pick(e.morale, v => num(v, 0, 100, 60)), pepAt: pick(e.pepAt, v => num(v, -99, 1e7, -99)), hrs: num(e.hrs, 0, 1e7, 0) }; }
   if (Array.isArray(raw.contacts)) s.contacts = raw.contacts.slice(0, 40).map(c => ({ id: str(c?.id, 32), name: str(c?.name, 40), trait: str(c?.trait, 12), job: str(c?.job, 16), kind: str(c?.kind, 16), tint: num(c?.tint, 0, 0xffffff, 0xffffff), opinion: num(c?.opinion, 0, 100, 50), female: c?.female === true, mem: mem(c?.mem) })).filter(c => c.id && c.name && /^[a-z]+$/.test(c.trait || '') && /^[a-zA-Z0-9_]+$/.test(c.kind || ''));
   if (raw.rel && typeof raw.rel === 'object') { s.rel = {}; for (const [k, v] of Object.entries(raw.rel).slice(0, 40)) if (/^agent\d{1,2}$/.test(k) && v && typeof v === 'object') { const seen = {}; if (v.seen && typeof v.seen === 'object') for (const [sk, sv] of Object.entries(v.seen).slice(0, 12)) if (/^[a-z]{2,12}$/.test(sk)) seen[sk] = num(sv, 0, 999, 0); s.rel[k] = { o: num(v.o, 0, 100, 50), met: v.met === true, mem: mem(v.mem), seen }; } }
+  s.police = ['few', 'normal', 'off'].includes(raw.police) ? raw.police : 'few';
+  s.hands = Array.isArray(raw.hands) ? raw.hands.slice(0, 5).map(k => (typeof k === 'string' && /^[a-z]{2,10}$/.test(k) ? k : null)) : [];
   s.day = num(raw.day, 0, 1e6, 0); s.calledDay = num(raw.calledDay, -1, 1e6, -1);
   return s;
 }
