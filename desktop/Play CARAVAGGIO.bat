@@ -2,9 +2,9 @@
 title CARAVAGGIO
 cd /d "%~dp0"
 where node >nul 2>nul
-if errorlevel 1 (
-  echo Node.js is needed to run CARAVAGGIO. Get the LTS version from https://nodejs.org and run this again.
-  pause
-  exit /b 1
+if not errorlevel 1 (
+  node "%~dp0launcher\launch.mjs"
+  goto :eof
 )
-node "%~dp0launcher\launch.mjs"
+rem no Node.js? no problem: Windows PowerShell runs the game server
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0launcher\serve.ps1"

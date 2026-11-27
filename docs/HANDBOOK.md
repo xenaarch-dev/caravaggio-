@@ -12,7 +12,7 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 | Space | Jump on foot, handbrake in a car |
 | F | Enter, exit or carjack a vehicle. In the lockpick minigame, press F in the green zone |
 | E | Interact (shops, robberies, safehouses, missions). Next to a cat or dog: pet it, press again for a roll-over belly rub. In a car, it's the horn. In the lockpick, it smashes the window |
-| G | Talk to the person in front of you. While talking, 1 to 5 pick a reply, 6 offers a job (Act 4), 7 lets you type anything |
+| G | Talk to the person in front of you. You both speak out loud. While talking, 1 to 5 pick what to say, 6 offers a job (Act 4), 7 lets you type anything, 8 asks a friend to hang out. Enter skips a line |
 | Left mouse | Shoot or punch |
 | Right mouse | Aim over the shoulder |
 | Tab (hold) | Weapon wheel: move the mouse to pick, release to equip. Time slows while it's open |
@@ -26,6 +26,7 @@ You play as **Frida Ortega** and **Rafa Quintero** in Solana City, in the state 
 | 4 / 5 / 6 | At a café or restaurant: coffee, sit-down meal, start a delivery shift |
 | R | Change radio station (in a vehicle) |
 | P | Phone |
+| Y / N | Answer or ignore an incoming call |
 | M | Map: click to set a waypoint, scroll to zoom, drag to pan |
 | Esc | Pause menu, which has the controls, this handbook and graphics settings |
 

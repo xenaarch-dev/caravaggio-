@@ -235,6 +235,7 @@ export class Animals {
     // player interaction
     this.updatePetPose(dt, pc);
     if (inCar || pc.dead || G.director?.active) { G.petPose = null; return null; }
+    if (G.daily?.call) return null; // phone ringing: Y and N belong to the phone
     const a = (this.petting && !this.petting.dead && Math.hypot(this.petting.pos.x - pc.pos.x, this.petting.pos.z - pc.pos.z) < 2.6) ? this.petting : this.nearest(pc.pos, 2.4);
     const K = G.keysOnce;
     if (K.has('KeyT')) this.throwBall();
