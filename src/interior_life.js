@@ -3,7 +3,7 @@
 // tables; homeowners who move around their house. Everyone walks on a small nav grid built from the
 // room's furniture, and everyone runs for the door if you pull a gun.
 import * as THREE from 'three';
-import { Character, PED_KINDS } from './characters.js';
+import { Character, PED_KINDS, realKind } from './characters.js';
 import { clamp, pick } from './config.js';
 import { LINES, groupOf as groupOfU } from './voices.js';
 
@@ -81,10 +81,10 @@ const CAP = { dine: 6, shop: 3, laundry: 3, service: 3, mall: 8, clinic: 4 };
 
 export class InteriorLife {
   constructor(G) { this.G = G; this.queue = []; }
-  kind() { return PED_KINDS.length ? pick(PED_KINDS) : (Math.random() < 0.5 ? 'male' : 'female'); }
+  kind() { return realKind(Math.random() < 0.5 ? 'male' : 'female'); }
   // characters are created a few per frame so walking up to a door never stalls the game
   make(u, at, yaw, cb) { this.queue.push({ u, at, yaw, cb }); }
-  pump() { for (let n = 0; n < 2 && this.queue.length; n++) { const q = this.queue.shift(); if (!q.u.life) continue; const ch = new Character(this.G.scene, this.kind()); ch.pos.set(q.at.x, 0, q.at.z); ch.yaw = q.yaw || 0; ch.root.position.copy(ch.pos); q.cb(ch); } }
+  pump() { if (PED_KINDS.length < 6 && this.G.t < 90) return; for (let n = 0; n < 2 && this.queue.length; n++) { const q = this.queue.shift(); if (!q.u.life) continue; const ch = new Character(this.G.scene, this.kind()); ch.pos.set(q.at.x, 0, q.at.z); ch.yaw = q.yaw || 0; ch.root.position.copy(ch.pos); q.cb(ch); } }
 
   // everyone inside open interiors, in the shape the combat code expects ({ ch, fleeT, threat, ... })
   targets(units) { const out = []; for (const u of units) if (u.life) for (const a of u.life.actors) out.push(a); return out; }

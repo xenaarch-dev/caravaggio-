@@ -3,7 +3,7 @@
 // window shoppers stop at the glass, and staff sweep the step. Built only near you, cleared when you leave,
 // so it costs nothing across the rest of the city.
 import * as THREE from 'three';
-import { Character, PED_KINDS, randomLook, applyLook } from './characters.js';
+import { Character, PED_KINDS, randomLook, applyLook, realKind } from './characters.js';
 import { pick, rand } from './config.js';
 
 const RANGE = 30, DROP = 44, MAX_UNITS = 4;
@@ -12,7 +12,7 @@ const X = new THREE.Vector3(1, 0, 0), _q = new THREE.Quaternion();
 const FOOD = ['eatery', 'bar', 'club', 'food', 'bakery'], BROWSE = ['clothes', 'sneakers', 'surf', 'jewelry', 'thrift', 'records', 'books', 'flowers', 'mall', 'guns', 'bike', 'retail'];
 
 function person(scene) {
-  const kind = PED_KINDS.length ? pick(PED_KINDS) : (Math.random() < 0.5 ? 'civ' : 'female');
+  const kind = realKind(Math.random() < 0.5 ? 'civ' : 'female');
   const ch = new Character(scene, kind), lk = randomLook();
   if (kind === 'civ') { lk.tint = new THREE.Color(pick(CLOTHES)); lk.tint2 = new THREE.Color(pick(CLOTHES)).multiplyScalar(0.6); }
   applyLook(ch, lk); return ch;
@@ -40,7 +40,7 @@ export class Storefronts {
     if (this.scanT <= 0) {
       this.scanT = 0.8;
       for (const [u, S] of this.active) if (Math.hypot(u.door.x - p.x, u.door.z - p.z) > DROP || G.interiors.inside === u) this.clear(u, S);
-      if (!fast && this.active.size < MAX_UNITS && !G.interiors.inside) {
+      if (!fast && this.active.size < MAX_UNITS && !G.interiors.inside && (PED_KINDS.length >= 6 || G.t > 90)) {
         let best = null, bd = RANGE;
         for (const u of I.near ? I.near(p.x, p.z, RANGE) : I.units) { if (u.kind === 'house' || this.active.has(u) || !u.door || (I.isOpen && !I.isOpen(u))) continue; const d = Math.hypot(u.door.x - p.x, u.door.z - p.z); if (d < bd) { bd = d; best = u; } }
         if (best) this.build(best);

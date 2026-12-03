@@ -5,9 +5,9 @@
 // Also here: the main story tracker (HUD line, phone Story app data) and the end credits.
 import * as THREE from 'three';
 import { ISLANDS } from './terrain.js';
-import { PED_KINDS } from './characters.js';
+import { PED_KINDS, realKind } from './characters.js';
 // a real-looking person for a named role: first loaded ped of that gender, skipping ones already used
-function pedFor(g, n = 0, fallback = g === 'f' ? 'female' : 'male') { const L = (window.__PED_LIST || []).filter(p => p.g === g && PED_KINDS.includes(p.id)); return L.length ? L[n % L.length].id : fallback; }
+function pedFor(g, n = 0, fallback = g === 'f' ? 'female' : 'male') { const L = (window.__PED_LIST || []).filter(p => p.g === g && PED_KINDS.includes(p.id)); return L.length ? L[n % L.length].id : realKind(fallback, g); }
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) < r;
 export const MAIN_STORY = [

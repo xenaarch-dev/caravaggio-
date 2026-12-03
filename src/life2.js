@@ -3,11 +3,11 @@
 // and ambient street life (rubberneckers filming, people on benches, buskers, street vendors).
 import * as THREE from 'three';
 import { clamp, lerp, rand, pick, BEACH_X, SEA_X } from './config.js';
-import { Character, PED_KINDS } from './characters.js';
+import { Character, PED_KINDS, realKind } from './characters.js';
 
 const Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
 const lerpAngle = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
-const pedKind = () => PED_KINDS.length ? pick(PED_KINDS) : pick(['civ', 'female']);
+const pedKind = () => realKind(pick(['civ', 'female']));
 
 // ---------------- skid marks ----------------
 class Skids {

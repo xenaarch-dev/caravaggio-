@@ -15,3 +15,9 @@ Pedestrians are generated with **MPFB2 (MakeHuman Plugin for Blender)** by `tool
 Character rigs Soldier, Michelle and Xbot (Mixamo), Flamingo and Parrot (mirada), and the water normal map come from the three.js examples.
 
 Everything else (city, buildings, props, boats, audio, music, UI) is procedural and original to this project. Not affiliated with Rockstar Games or Take-Two.
+
+## Godot port (godot/)
+- Map data (c) OpenStreetMap contributors, ODbL 1.0 (South Beach, Miami Beach). Business names are invented.
+- Godot MCP Enhanced addon: MIT, PiMPStudios/Claude-GoDot-MCP.
+- Godot engine notes consulted from Donchitos/Claude-Code-Game-Studios (MIT).
+- Optional textures: Poly Haven, CC0.

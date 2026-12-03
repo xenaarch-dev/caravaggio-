@@ -1,0 +1,686 @@
+[
+ {
+  "id": "rafa",
+  "kind": "hero_m",
+  "height": 1.832,
+  "face": -1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0
+ },
+ {
+  "id": "frida",
+  "kind": "hero_f",
+  "height": 1.664,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0
+ },
+ {
+  "id": "ped00",
+  "kind": "ped",
+  "height": 1.834,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.75,
+  "parts": [
+   "cortu_jeans_shorts",
+   "cortu_short_messy_hair",
+   "eyebrow009",
+   "frankyaye_glasses_library_male",
+   "low-poly",
+   "shoes03",
+   "toigo_fisherman_sweater"
+  ]
+ },
+ {
+  "id": "ped01",
+  "kind": "ped",
+  "height": 1.551,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.5,
+  "parts": [
+   "bob02",
+   "eyebrow002",
+   "fedora01",
+   "low-poly",
+   "shoes05",
+   "toigo_round_glasses_leopard",
+   "toigo_shift_dress"
+  ]
+ },
+ {
+  "id": "ped02",
+  "kind": "ped",
+  "height": 1.814,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.75,
+  "parts": [
+   "eyebrow012",
+   "kwnet_at_optical_glasses",
+   "low-poly",
+   "namuhekam_male_polo_shirt",
+   "shoes01",
+   "short04",
+   "toigo_wool_pants"
+  ]
+ },
+ {
+  "id": "ped03",
+  "kind": "ped",
+  "height": 1.567,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.5,
+  "parts": [
+   "eyebrow002",
+   "low-poly",
+   "rehmanpolanski_hair_bun_brown",
+   "toigo_ballet_flats",
+   "toigo_strapless_ruffle_top_dress"
+  ]
+ },
+ {
+  "id": "ped04",
+  "kind": "ped",
+  "height": 1.727,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.75,
+  "parts": [
+   "cortu_short_messy_hair",
+   "eyebrow002",
+   "low-poly",
+   "male_casualsuit05",
+   "shoes06"
+  ]
+ },
+ {
+  "id": "ped05",
+  "kind": "ped",
+  "height": 1.538,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.75,
+  "parts": [
+   "aethelraed_unraed_cloche_hat",
+   "bob02",
+   "cortu_cargo_pants",
+   "eyebrow009",
+   "joepal_crude_t-shirt_female",
+   "low-poly",
+   "shoes03"
+  ]
+ },
+ {
+  "id": "ped06",
+  "kind": "ped",
+  "height": 1.722,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.5,
+  "parts": [
+   "cortu_jeans_shorts",
+   "cortu_short_messy_hair",
+   "eyebrow007",
+   "fedora_cocked",
+   "low-poly",
+   "shoes02",
+   "toigo_basic_tucked_t-shirt"
+  ]
+ },
+ {
+  "id": "ped07",
+  "kind": "ped",
+  "height": 1.641,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.5,
+  "parts": [
+   "cortu_jeans_shorts",
+   "cortu_t-bar",
+   "elvs_french_braid_variation",
+   "eyebrow005",
+   "low-poly",
+   "skalldyrssuppe_tube_top_funky_colors",
+   "spamrakuen_sagerfrogs_glasses_02"
+  ]
+ },
+ {
+  "id": "ped08",
+  "kind": "ped",
+  "height": 1.74,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.75,
+  "parts": [
+   "cortu_jeans_shorts",
+   "elvs_crude_t-shirt_male",
+   "eyebrow001",
+   "low-poly",
+   "shoes01",
+   "short02"
+  ]
+ },
+ {
+  "id": "ped09",
+  "kind": "ped",
+  "height": 1.707,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.75,
+  "parts": [
+   "cortu_t-bar",
+   "eyebrow007",
+   "low-poly",
+   "o4saken_long01",
+   "toigo_keyhole_neck_dress"
+  ]
+ },
+ {
+  "id": "ped10",
+  "kind": "ped",
+  "height": 1.948,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.5,
+  "parts": [
+   "cortu_cargo_pants",
+   "eyebrow011",
+   "littleright_bobcut_hair",
+   "low-poly",
+   "toigo_basic_tucked_t-shirt",
+   "toigo_mj_cloth_shoes"
+  ]
+ },
+ {
+  "id": "ped11",
+  "kind": "ped",
+  "height": 1.587,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.75,
+  "parts": [
+   "culturalibre_hair_02",
+   "eyebrow009",
+   "low-poly",
+   "toigo_mj_cloth_shoes",
+   "toigo_strapless_ruffle_top_dress"
+  ]
+ },
+ {
+  "id": "ped12",
+  "kind": "ped",
+  "height": 1.772,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.75,
+  "parts": [
+   "eyebrow010",
+   "fedora_cocked",
+   "low-poly",
+   "shoes03",
+   "toigo_basic_tucked_t-shirt",
+   "toigo_wool_pants"
+  ]
+ },
+ {
+  "id": "ped13",
+  "kind": "ped",
+  "height": 1.742,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.75,
+  "parts": [
+   "cortu_t-bar",
+   "eyebrow005",
+   "low-poly",
+   "sonntag78_blond_with_headband",
+   "spamrakuen_sagerfrogs_glasses_04",
+   "toigo_tiered_mini_skirt",
+   "toigo_turtleneck_halter_top"
+  ]
+ },
+ {
+  "id": "ped14",
+  "kind": "ped",
+  "height": 1.843,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 1,
+  "parts": [
+   "afro01",
+   "cortu_jeans_shorts",
+   "eyebrow012",
+   "low-poly",
+   "namuhekam_male_polo_shirt",
+   "toigo_ankle_boots_male"
+  ]
+ },
+ {
+  "id": "ped15",
+  "kind": "ped",
+  "height": 1.686,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.5,
+  "parts": [
+   "eyebrow005",
+   "fedora01",
+   "frankyaye_mini_skirt_02",
+   "low-poly",
+   "toigo_basic_tucked_t-shirt",
+   "toigo_curled_under_bob",
+   "toigo_mj_cloth_shoes",
+   "toigo_round_glasses_leopard"
+  ]
+ },
+ {
+  "id": "ped16",
+  "kind": "ped",
+  "height": 1.712,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.5,
+  "parts": [
+   "cortu_cargo_pants",
+   "eyebrow012",
+   "kwnet_at_optical_glasses",
+   "low-poly",
+   "namuhekam_male_polo_shirt",
+   "shoes06",
+   "short04"
+  ]
+ },
+ {
+  "id": "ped17",
+  "kind": "ped",
+  "height": 1.585,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.5,
+  "parts": [
+   "eyebrow010",
+   "long01",
+   "low-poly",
+   "toigo_ballet_flats",
+   "toigo_female_suit"
+  ]
+ },
+ {
+  "id": "ped18",
+  "kind": "ped",
+  "height": 1.721,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 1,
+  "parts": [
+   "eyebrow008",
+   "low-poly",
+   "namuhekam_male_polo_shirt",
+   "shoes04",
+   "toigo_wool_pants"
+  ]
+ },
+ {
+  "id": "ped19",
+  "kind": "ped",
+  "height": 1.703,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.5,
+  "parts": [
+   "cortu_cargo_pants",
+   "eyebrow009",
+   "low-poly",
+   "ponytail01",
+   "toigo_bodice-style_top",
+   "toigo_stiletto_booties"
+  ]
+ },
+ {
+  "id": "ped20",
+  "kind": "ped",
+  "height": 1.748,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.5,
+  "parts": [
+   "cortu_jeans_shorts",
+   "elvs_crude_t-shirt_male",
+   "eyebrow010",
+   "low-poly",
+   "short02",
+   "toigo_ankle_boots_male"
+  ]
+ },
+ {
+  "id": "ped21",
+  "kind": "ped",
+  "height": 1.658,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.5,
+  "parts": [
+   "culturalibre_hair_01",
+   "eyebrow004",
+   "fedora01",
+   "low-poly",
+   "shoes05",
+   "toigo_halter_dress_knee_length"
+  ]
+ },
+ {
+  "id": "ped22",
+  "kind": "ped",
+  "height": 1.701,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "m",
+  "age": 0.5,
+  "parts": [
+   "eyebrow006",
+   "low-poly",
+   "male_casualsuit06",
+   "short04",
+   "toigo_ankle_boots_male"
+  ]
+ },
+ {
+  "id": "ped23",
+  "kind": "ped",
+  "height": 1.683,
+  "face": 1,
+  "clips": [
+   "Idle",
+   "Walk",
+   "Run",
+   "Agree",
+   "HeadShake",
+   "Sneak",
+   "Sad",
+   "Samba"
+  ],
+  "fixedWeights": 0,
+  "g": "f",
+  "age": 0.75,
+  "parts": [
+   "cortu_t-bar",
+   "eyebrow005",
+   "low-poly",
+   "sonntag78_blond_with_headband",
+   "toigo_dress_with_tiered_skirt"
+  ]
+ }
+]

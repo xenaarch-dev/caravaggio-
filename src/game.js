@@ -18,7 +18,7 @@ import { Voices, LINES } from './voices.js';
 import { chunkInstances, cullChunks, lodCharacters, lodVehicles } from './perf.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { prepareCharacters, Character, registerPed } from './characters.js';
+import { prepareCharacters, Character, registerPed, realKind } from './characters.js';
 import { NPCs, roadPath, navPath, trimPath, lerpAngle } from './npc.js';
 import { Weather } from './weather.js';
 import { Director, Tutorial } from './story.js';
@@ -213,7 +213,7 @@ function init() {
   G.chunks = chunkInstances(scene);
   { const orig = G.wanted.crime.bind(G.wanted); G.wanted.crime = (t, p, o) => { const r = orig(t, p, o); G.life?.onCrime(t, p); G.duo?.onCrime(t, p); if (t === 'murder' || t === 'gunfire' || t === 'assault') G.life2?.ambient.onEvent(p.x, p.z); return r; }; }
   G.activities.applyOutfit(0); G.activities.applyOutfit(1);
-  G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
+  G.spawnFriend = (kind, tint, x, z) => { const c = new Character(scene, (kind === 'male' || kind === 'female' || kind === 'civ') ? realKind(kind) : kind, new THREE.Color(tint)); c.pos.set(x, 0, z); return c; };
   G.phoneOpen = () => phoneOpen; window.__isWater = isWater; G.setWeapon = setWeapon; G._test = { sanitize, togglePhone: on => togglePhone(on), openApp: i => openApp(i), enterCar: (v, h) => enterCar(v, h), startLockpick: v => startLockpick(v), lock: () => lock }; G.lockPointer = lockPointer; G.unlockPointer = unlockPointer;
   // speedboats: Palmira Key marina + Solana Beach
   for (const [x, z, h, kind] of [[1434, 46, 0], [1463, 46, 0], [1434, -46, Math.PI], [1490, 10, Math.PI / 2], [872, 140, Math.PI / 2], [872, -220, Math.PI / 2], [868, 60, Math.PI / 2, 'jetski'], [868, 70, Math.PI / 2, 'jetski'], [1405, 52, 0, 'jetski'], [1520, 470, Math.PI / 2, 'jetski']]) { const b = new Vehicle(kind || 'tarpon', scene); b.pos.x = x; b.pos.z = z; b.heading = h; b.role = 'boat'; b.mode = 'parked'; G.vehicles.push(b); }

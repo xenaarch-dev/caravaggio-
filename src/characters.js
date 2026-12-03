@@ -63,6 +63,16 @@ export function retargetClips(srcGltf, tgtScene, clips, names, keepFingers = fal
 
 // Register an MPFB-generated pedestrian (metric scale, real height kept) as a Character kind
 export const PED_KINDS = [];
+// Real people only: map placeholder kinds ('civ' mannequin, 'male'/'female' hero rigs) to a loaded pedestrian
+// model of the right gender. Heroes (Rafa/Frida) are created directly and never pass through this.
+export function realKind(kind, gender) {
+  if (!PED_KINDS.length) return kind === 'civ' ? 'male' : kind;
+  const list = window.__PED_LIST || [];
+  const g = gender || (kind === 'female' ? 'f' : kind === 'male' ? 'm' : null);
+  const pool = PED_KINDS.filter(id => !g || (list.find(p => p.id === id) || {}).g === g);
+  const from = pool.length ? pool : PED_KINDS;
+  return from[(Math.random() * from.length) | 0];
+}
 if (typeof window !== 'undefined') window.__chr = { facingOf, get SRC() { return SRC; } };
 export const isPed = k => !!SRC?.[k]?.ped;
 // Rebuild a skeleton's rest transforms from its inverse bind matrices (how Blender reads glTF skins).
@@ -80,21 +90,52 @@ function restFromBind(root) {
     loc.decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(true);
   }
   root.updateMatrixWorld(true);
-  // Some exports carry a skeleton translated away from its mesh. Measure it at the hips (centroid of
-  // hip-weighted body vertices vs the Hips joint) and move the skeleton onto the mesh.
-  let body = null; root.traverse(o => { if (o.isSkinnedMesh && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
-  const hi = body.skeleton.bones.findIndex(b => /Hips$/.test(b.name)); if (hi < 0) return;
-  const P = body.geometry.attributes.position, SI = body.geometry.attributes.skinIndex, SW = body.geometry.attributes.skinWeight;
-  const c = new THREE.Vector3(), v = new THREE.Vector3(); let n = 0;
-  for (let i = 0; i < P.count; i++) for (let k = 0; k < 4; k++) if (SI.getComponent(i, k) === hi && SW.getComponent(i, k) > 0.6) { c.add(v.fromBufferAttribute(P, i).applyMatrix4(body.bindMatrix)); n++; }
-  if (!n) return; c.divideScalar(n);
-  const hp = body.skeleton.bones[hi].getWorldPosition(new THREE.Vector3()); const d = c.sub(hp);
-  if (d.length() < 0.2) return;
-  const tops = body.skeleton.bones.filter(b => !b.parent?.isBone);
-  for (const t of tops) { const pd = d.clone(); const pm = new THREE.Matrix4().copy(t.parent.matrixWorld).invert(); pd.transformDirection(pm).multiplyScalar(d.length()); t.position.add(pd); }
+  fitSkeletonToMesh(root);
+}
+// MPFB exports can carry a skeleton that is offset AND scaled (~12% small) relative to its mesh. The inverse
+// binds hide it at rest, but animation then rotates limbs about the wrong pivots and stretches arms and legs.
+// Fit a uniform scale + translation mapping each limb segment's midpoint onto the centroid of the vertices
+// weighted to it (all skinned parts together), then rebuild rest poses and inverse binds.
+function fitSkeletonToMesh(root) {
   root.updateMatrixWorld(true);
-  root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.calculateInverses(); });
-  console.log('[ped] skeleton realigned by', d.toArray().map(x => x.toFixed(2)).join(','));
+  const meshes = []; root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
+  if (!meshes.length) return false;
+  const sk = meshes.reduce((a, o) => (!a || o.geometry.attributes.position.count > a.geometry.attributes.position.count) ? o : a, null).skeleton;
+  const idx = n => sk.bones.findIndex(b => b.name === 'mixamorig' + n);
+  const segs = [['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot'], ['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand'], ['Neck', 'Head'], ['Spine', 'Spine1']];
+  let M = [], C = [];
+  for (const wmin of [0.55, 0.4, 0.28]) {
+    M = []; C = [];
+    for (const [a, b] of segs) {
+      const ia = idx(a), ib = idx(b); if (ia < 0 || ib < 0) continue;
+      const c = new THREE.Vector3(); let k = 0;
+      for (const m of meshes) {
+        const mi = m.skeleton.bones.findIndex(bb => bb.name === sk.bones[ia].name); if (mi < 0) continue;
+        const MP = m.geometry.attributes.position, MI = m.geometry.attributes.skinIndex, MW = m.geometry.attributes.skinWeight;
+        for (let i = 0; i < MP.count; i++) for (let j = 0; j < 4; j++) if (MI.getComponent(i, j) === mi && MW.getComponent(i, j) > wmin) { c.add(new THREE.Vector3().fromBufferAttribute(MP, i).applyMatrix4(m.bindMatrix)); k++; }
+      }
+      if (k < 6) continue;
+      c.divideScalar(k);
+      const pa = sk.bones[ia].getWorldPosition(new THREE.Vector3()), pb = sk.bones[ib].getWorldPosition(new THREE.Vector3());
+      M.push(pa.add(pb).multiplyScalar(0.5)); C.push(c);
+    }
+    if (M.length >= 6) break;
+  }
+  if (M.length < 4) return false;
+  const mb = M.reduce((s, v) => s.add(v), new THREE.Vector3()).divideScalar(M.length), cb = C.reduce((s, v) => s.add(v), new THREE.Vector3()).divideScalar(C.length);
+  let num = 0, den = 0; for (let i = 0; i < M.length; i++) { const dm = M[i].clone().sub(mb), dc = C[i].clone().sub(cb); num += dm.dot(dc); den += dm.lengthSq(); }
+  const sc = num / den, t = cb.clone().sub(mb.clone().multiplyScalar(sc));
+  if (Math.abs(sc - 1) < 0.03 && t.length() < 0.05) return false;
+  const order = []; sk.bones.forEach(b => { let d = 0, p = b; while (p.parent) { d++; p = p.parent; } order.push([d, b]); }); order.sort((x, y) => x[0] - y[0]);
+  const W = new Map();
+  for (const [, b] of order) W.set(b, new THREE.Matrix4().compose(b.getWorldPosition(new THREE.Vector3()).multiplyScalar(sc).add(t), b.getWorldQuaternion(new THREE.Quaternion()), new THREE.Vector3(1, 1, 1)));
+  for (const [, b] of order) {
+    const pw = W.get(b.parent) || (b.parent.updateMatrixWorld(true), b.parent.matrixWorld);
+    new THREE.Matrix4().copy(pw).invert().multiply(W.get(b)).decompose(b.position, b.quaternion, b.scale);
+  }
+  root.updateMatrixWorld(true);
+  for (const m of meshes) { m.skeleton.calculateInverses(); m.bindMatrix.copy(m.matrixWorld); m.bindMatrixInverse.copy(m.matrixWorld).invert(); }
+  return true;
 }
 // Vertices that lost every bone weight collapse to the origin under skinning (ribbon artifacts).
 // Give each one the weights of its nearest properly weighted vertex.
