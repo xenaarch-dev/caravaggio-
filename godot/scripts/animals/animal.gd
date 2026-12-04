@@ -7,26 +7,26 @@ extends CharacterBody3D
 
 enum B { IDLE, WANDER, SNIFF, SIT, LIE, STRETCH, GROOM, SHAKE, SLEEP, FOLLOW, FETCH, PETTED, FLEE, ROLL }
 
-var species := "cat"
-var pet_name := "Luna"
-var breed := ""
+var species: String = "cat"
+var pet_name: String = "Luna"
+var breed: String = ""
 var data: WorldData
 var behaviour: B = B.IDLE
-var rng := RandomNumberGenerator.new()
-var size := 1.0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var size: float = 1.0
 var owner_node: Node3D = null
-var adopted := false
-var petted_count := 0
-var _t := 0.0
-var _phase := 0.0
-var _speed := 0.0
-var _goal := Vector3.ZERO
+var adopted: bool = false
+var petted_count: int = 0
+var _t: float = 0.0
+var _phase: float = 0.0
+var _speed: float = 0.0
+var _goal = Vector3.ZERO
 var _purr: AudioStreamPlayer3D
 var _fetch_ball: Prop = null
-var _carrying := false
-var _wet := 0.0
-var _excite := 0.0
-var _blend := {}                 # pose weights: sit, lie, stretch_f, stretch_b, groom, roll, curl
+var _carrying: bool = false
+var _wet: float = 0.0
+var _excite: float = 0.0
+var _blend = {}                 # pose weights: sit, lie, stretch_f, stretch_b, groom, roll, curl
 # pivots
 var body: Node3D
 var chest: Node3D
@@ -38,7 +38,7 @@ var tail: Array[Node3D] = []
 var legs: Array = []              # [{hip, knee, paw, front, side}]
 var fur_mat: ShaderMaterial
 var shells: Array[MeshInstance3D] = []
-var _shell_on := true
+var _shell_on: bool = true
 var mouth: Node3D
 
 const CAT_NAMES := ["Luna", "Mango", "Coco", "Pimienta", "Gato", "Salsa", "Nube", "Churro", "Mimi", "Tigre", "Bombon", "Kiki"]
@@ -56,12 +56,12 @@ func setup(sp: String, wd: WorldData, seed: int) -> void:
 	set_meta("reach", 1.8)
 	for k in ["sit", "lie", "stretch_f", "stretch_b", "groom", "roll", "curl", "sniff", "scratch"]:
 		_blend[k] = 0.0
-	var names := CAT_NAMES if species == "cat" else DOG_NAMES
+	var names = CAT_NAMES if species == "cat" else DOG_NAMES
 	pet_name = names[rng.randi() % names.size()]
 	_make_fur()
 	_build_body()
-	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var cap: CapsuleShape3D = CapsuleShape3D.new()
 	cap.radius = 0.12 * size if species == "cat" else 0.2 * size
 	cap.height = 0.5 * size if species == "cat" else 0.85 * size
 	cs.shape = cap
@@ -80,7 +80,7 @@ func setup(sp: String, wd: WorldData, seed: int) -> void:
 func _make_fur() -> void:
 	fur_mat = ShaderMaterial.new()
 	fur_mat.shader = load("res://shaders/fur.gdshader")
-	var r := rng.randf()
+	var r = rng.randf()
 	if species == "cat":
 		size = rng.randf_range(0.9, 1.08)
 		fur_mat.set_shader_parameter("fur_length", 0.028)
@@ -145,16 +145,16 @@ func _make_fur() -> void:
 		fur_mat.set_shader_parameter("density", 300.0)
 
 func _part(parent: Node3D, mesh: Mesh, xf: Transform3D, furry: bool = true, mat: Material = null) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
+	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.transform = xf
 	parent.add_child(mi)
 	if furry:
 		mi.material_override = fur_mat
 		mi.set_instance_shader_parameter("shell", 0.0)
-		var n := 10 if species == "cat" else 12
+		var n = 10 if species == "cat" else 12
 		for k in range(1, n + 1):
-			var sh := MeshInstance3D.new()
+			var sh: MeshInstance3D = MeshInstance3D.new()
 			sh.mesh = mesh
 			sh.material_override = fur_mat
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -166,7 +166,7 @@ func _part(parent: Node3D, mesh: Mesh, xf: Transform3D, furry: bool = true, mat:
 	return mi
 
 func _ellipsoid(rx: float, ry: float, rz: float) -> SphereMesh:
-	var m := SphereMesh.new()
+	var m: SphereMesh = SphereMesh.new()
 	m.radius = 1.0
 	m.height = 2.0
 	m.radial_segments = 20
@@ -174,7 +174,7 @@ func _ellipsoid(rx: float, ry: float, rz: float) -> SphereMesh:
 	return m
 
 func _capsule(r: float, h: float) -> CapsuleMesh:
-	var m := CapsuleMesh.new()
+	var m: CapsuleMesh = CapsuleMesh.new()
 	m.radius = r
 	m.height = maxf(h, r * 2.05)
 	m.radial_segments = 12
@@ -182,18 +182,18 @@ func _capsule(r: float, h: float) -> CapsuleMesh:
 	return m
 
 func _build_body() -> void:
-	var s := size
-	var cat := species == "cat"
-	var L := (0.42 if cat else 0.66) * s          # torso length
-	var hip_h := (0.24 if cat else 0.5) * s       # hip height
-	var r := (0.085 if cat else 0.15) * s          # torso radius
-	var leg_up := hip_h * 0.52
-	var leg_lo := hip_h * 0.48
-	var leg_r := (0.022 if cat else 0.042) * s
+	var s = size
+	var cat = species == "cat"
+	var L = (0.42 if cat else 0.66) * s          # torso length
+	var hip_h = (0.24 if cat else 0.5) * s       # hip height
+	var r = (0.085 if cat else 0.15) * s          # torso radius
+	var leg_up = hip_h * 0.52
+	var leg_lo = hip_h * 0.48
+	var leg_r = (0.022 if cat else 0.042) * s
 	body = Node3D.new()
 	body.position = Vector3(0, hip_h, 0)
 	add_child(body)
-	var sph := _ellipsoid(1, 1, 1)
+	var sph = _ellipsoid(1, 1, 1)
 	# torso: rear haunch + belly + chest
 	_part(body, sph, Transform3D(Basis().scaled(Vector3(r * 1.05, r * 1.0, r * 1.25)), Vector3(0, 0.0, L * 0.38)))
 	_part(body, sph, Transform3D(Basis().scaled(Vector3(r * 0.95, r * 0.92, L * 0.55)), Vector3(0, 0.0, 0.0)))
@@ -211,57 +211,57 @@ func _build_body() -> void:
 	head.position = Vector3(0, r * 1.5, 0)
 	head.rotation.x = deg_to_rad(35 if cat else 40)
 	neck.add_child(head)
-	var hr := (0.07 if cat else 0.11) * s
+	var hr = (0.07 if cat else 0.11) * s
 	_part(head, sph, Transform3D(Basis().scaled(Vector3(hr * 1.05, hr * 0.95, hr * 1.0)), Vector3.ZERO))
-	var snout_len := (0.05 if cat else 0.13) * s
+	var snout_len = (0.05 if cat else 0.13) * s
 	_part(head, _capsule(hr * (0.42 if cat else 0.5), snout_len + hr * 0.5), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, -hr * 0.25, -hr * 0.75 - snout_len * 0.4)))
-	var nose_m := StandardMaterial3D.new()
+	var nose_m: StandardMaterial3D = StandardMaterial3D.new()
 	nose_m.albedo_color = Color(0.08, 0.06, 0.06) if not cat else Color(0.85, 0.45, 0.5)
 	nose_m.roughness = 0.25
-	var nose := SphereMesh.new()
+	var nose: SphereMesh = SphereMesh.new()
 	nose.radius = hr * 0.16
 	nose.height = hr * 0.28
 	_part(head, nose, Transform3D(Basis(), Vector3(0, -hr * 0.12, -hr * 0.85 - snout_len * 0.85)), false, nose_m)
 	mouth = Node3D.new()
 	mouth.position = Vector3(0, -hr * 0.45, -hr * 0.8 - snout_len * 0.6)
 	head.add_child(mouth)
-	var eye_m := StandardMaterial3D.new()
+	var eye_m: StandardMaterial3D = StandardMaterial3D.new()
 	eye_m.albedo_color = Color(0.75, 0.82, 0.25) if cat else Color(0.18, 0.1, 0.05)
 	eye_m.roughness = 0.05
 	eye_m.metallic_specular = 1.0
 	eye_m.emission_enabled = cat
 	eye_m.emission = Color(0.4, 0.5, 0.1)
 	eye_m.emission_energy_multiplier = 0.3
-	var eye := SphereMesh.new()
+	var eye: SphereMesh = SphereMesh.new()
 	eye.radius = hr * 0.17
 	eye.height = hr * 0.34
 	for sx in [-1.0, 1.0]:
 		_part(head, eye, Transform3D(Basis(), Vector3(sx * hr * 0.42, hr * 0.18, -hr * 0.78)), false, eye_m)
-		var ear := Node3D.new()
+		var ear: Node3D = Node3D.new()
 		ear.position = Vector3(sx * hr * (0.55 if cat else 0.62), hr * (0.75 if cat else 0.55), -hr * 0.05)
 		head.add_child(ear)
-		var em := PrismMesh.new() if cat else CapsuleMesh.new()
+		var em = PrismMesh.new() if cat else CapsuleMesh.new()
 		if cat:
 			(em as PrismMesh).size = Vector3(hr * 0.75, hr * 0.85, hr * 0.12)
 			_part(ear, em, Transform3D(Basis(Vector3.FORWARD, sx * -0.15), Vector3(0, hr * 0.35, 0)))
 		else:
 			(em as CapsuleMesh).radius = hr * 0.28
 			(em as CapsuleMesh).height = hr * (0.9 if breed in ["golden retriever", "black lab", "beagle"] else 1.1)
-			var floppy := breed in ["golden retriever", "black lab", "beagle"]
+			var floppy = breed in ["golden retriever", "black lab", "beagle"]
 			_part(ear, em, Transform3D(Basis(Vector3.FORWARD, sx * (1.2 if floppy else -0.2)).scaled(Vector3(1, 1, 0.35)), Vector3(sx * hr * (0.25 if floppy else 0.0), hr * (-0.25 if floppy else 0.4), 0)))
 		ears.append(ear)
 	# tail chain
-	var parent := body
-	var tl := (0.26 if cat else 0.3) * s
-	var seg := tl / 5.0
-	var tr := (0.022 if cat else 0.035) * s
-	var base := Node3D.new()
+	var parent = body
+	var tl = (0.26 if cat else 0.3) * s
+	var seg = tl / 5.0
+	var tr = (0.022 if cat else 0.035) * s
+	var base: Node3D = Node3D.new()
 	base.position = Vector3(0, r * 0.45, L * 0.5)
 	base.rotation.x = deg_to_rad(-30 if cat else -40)
 	body.add_child(base)
 	parent = base
 	for k in 5:
-		var tp := Node3D.new()
+		var tp: Node3D = Node3D.new()
 		tp.position = Vector3(0, 0, seg) if k > 0 else Vector3.ZERO
 		parent.add_child(tp)
 		_part(tp, _capsule(tr * (1.0 - k * 0.12), seg * 1.3), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, seg * 0.5)))
@@ -270,15 +270,15 @@ func _build_body() -> void:
 	# legs
 	for front in [true, false]:
 		for side in [-1.0, 1.0]:
-			var hip := Node3D.new()
+			var hip: Node3D = Node3D.new()
 			hip.position = Vector3(side * r * 0.62, -r * 0.2, -L * 0.36 if front else L * 0.38)
 			body.add_child(hip)
 			_part(hip, _capsule(leg_r * 1.5, leg_up), Transform3D(Basis(), Vector3(0, -leg_up * 0.5, 0)))
-			var knee := Node3D.new()
+			var knee: Node3D = Node3D.new()
 			knee.position = Vector3(0, -leg_up, 0)
 			hip.add_child(knee)
 			_part(knee, _capsule(leg_r, leg_lo), Transform3D(Basis(), Vector3(0, -leg_lo * 0.5, 0)))
-			var paw := Node3D.new()
+			var paw: Node3D = Node3D.new()
 			paw.position = Vector3(0, -leg_lo, 0)
 			knee.add_child(paw)
 			_part(paw, sph, Transform3D(Basis().scaled(Vector3(leg_r * 1.4, leg_r * 0.9, leg_r * 1.9)), Vector3(0, leg_r * 0.4, -leg_r * 0.6)))
@@ -287,15 +287,15 @@ func _build_body() -> void:
 # ---------------------------------------------------------------------------- behaviour
 func _physics_process(delta: float) -> void:
 	_t -= delta
-	var player := Game.player as Player
-	var pd := global_position.distance_to(player.global_position) if player else 999.0
+	var player: Player = Game.player as Player
+	var pd = global_position.distance_to(player.global_position) if player else 999.0
 	# fur shells only close to the camera
-	var want_shells := pd < 22.0
+	var want_shells = pd < 22.0
 	if want_shells != _shell_on:
 		_shell_on = want_shells
 		for sh in shells:
 			sh.visible = want_shells
-	var target_speed := 0.0
+	var target_speed: float = 0.0
 	match behaviour:
 		B.IDLE:
 			if _t <= 0.0:
@@ -306,10 +306,10 @@ func _physics_process(delta: float) -> void:
 				behaviour = B.IDLE
 				_t = rng.randf_range(1.0, 4.0)
 		B.FOLLOW:
-			var lead := owner_node if owner_node and is_instance_valid(owner_node) else player
+			var lead = owner_node if owner_node and is_instance_valid(owner_node) else player
 			if lead:
-				var d := global_position.distance_to(lead.global_position)
-				var side := lead.global_transform.basis.x * (0.9 if species == "dog" else -0.9)
+				var d = global_position.distance_to(lead.global_position)
+				var side = lead.global_transform.basis.x * (0.9 if species == "dog" else -0.9)
 				_goal = lead.global_position + side - lead.global_transform.basis.z * -0.6
 				target_speed = 0.0 if d < 1.6 else clampf((d - 1.2) * 1.6, 0.8, 7.0 * maxf(size, 0.6))
 				if d > 40.0:
@@ -344,8 +344,8 @@ func _choose_next(player: Player, pd: float) -> void:
 	if adopted:
 		behaviour = B.FOLLOW
 		return
-	var night := Game.night_factor() > 0.7
-	var r := rng.randf()
+	var night = Game.night_factor() > 0.7
+	var r = rng.randf()
 	if night and r < 0.35:
 		behaviour = B.SLEEP
 		_t = rng.randf_range(20.0, 60.0)
@@ -406,12 +406,12 @@ func hear_danger(at: Vector3) -> void:
 
 func _move(target_speed: float, delta: float) -> void:
 	_speed = move_toward(_speed, target_speed, delta * 4.0)
-	var to := _goal - global_position
+	var to = _goal - global_position
 	to.y = 0
-	var v := Vector3.ZERO
+	var v = Vector3.ZERO
 	if _speed > 0.01 and to.length() > 0.05:
 		v = to.normalized() * _speed
-		var yaw := atan2(-to.x, -to.z)
+		var yaw: float = atan2(-to.x, -to.z)
 		rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-6.0 * delta))
 	velocity.x = v.x
 	velocity.z = v.z
@@ -422,14 +422,14 @@ func _move(target_speed: float, delta: float) -> void:
 func interact_prompt(_p: Node) -> String:
 	if behaviour == B.PETTED:
 		return ""
-	var what := "the cat" if species == "cat" else "the dog"
-	var tail_txt := "  (%s, %s)" % [pet_name, breed]
+	var what = "the cat" if species == "cat" else "the dog"
+	var tail_txt = "  (%s, %s)" % [pet_name, breed]
 	if petted_count >= 2 and not adopted:
 		return "E  Pet %s%s    G  Adopt" % [what, tail_txt]
 	return "E  Pet %s%s" % [what, tail_txt]
 
 func interact(p: Node) -> void:
-	var player := p as Player
+	var player: Player = p as Player
 	if player == null:
 		return
 	if player.held and player.held.kind == "ball" and species == "dog":
@@ -437,7 +437,7 @@ func interact(p: Node) -> void:
 	behaviour = B.PETTED
 	_t = 6.0
 	_excite = 0.0
-	var to := player.global_position - global_position
+	var to = player.global_position - global_position
 	rotation.y = atan2(-to.x, -to.z)
 	player.model.procedural.set_pose("pet", true)
 	player.model.crouched = true
@@ -462,7 +462,7 @@ func _end_petting(player: Player) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("throw") and petted_count >= 2 and not adopted:
-		var p := Game.player as Player
+		var p: Player = Game.player as Player
 		if p and p.held == null and global_position.distance_to(p.global_position) < 2.2:
 			adopted = true
 			owner_node = p
@@ -514,34 +514,34 @@ func _w(k: String, on: bool, delta: float, speed: float = 3.0) -> float:
 	return _blend[k]
 
 func _animate(delta: float) -> void:
-	var cat := species == "cat"
-	var t := Time.get_ticks_msec() / 1000.0
-	var spd := Vector3(velocity.x, 0, velocity.z).length()
-	var stride := (0.3 if cat else 0.55) * size
+	var cat = species == "cat"
+	var t = Time.get_ticks_msec() / 1000.0
+	var spd = Vector3(velocity.x, 0, velocity.z).length()
+	var stride = (0.3 if cat else 0.55) * size
 	_phase += delta * (spd / maxf(stride, 0.05)) * PI
-	var gait := clampf(spd / (1.2 * size), 0.0, 1.0)
-	var sit := _w("sit", behaviour in [B.SIT, B.PETTED] and not (behaviour == B.PETTED and species == "dog" and _excite > 0.9), delta)
-	var lie := _w("lie", behaviour in [B.LIE, B.SLEEP], delta, 1.5)
-	var curl := _w("curl", behaviour == B.SLEEP, delta, 1.0)
-	var stretch_t := 3.2 - _t if behaviour == B.STRETCH else 0.0
-	var sf := _w("stretch_f", behaviour == B.STRETCH and stretch_t < 1.8, delta, 2.0)
-	var sb := _w("stretch_b", behaviour == B.STRETCH and stretch_t >= 1.8, delta, 2.0)
-	var groom := _w("groom", behaviour == B.GROOM, delta)
-	var roll := _w("roll", behaviour == B.ROLL, delta, 2.0)
-	var sniff := _w("sniff", behaviour == B.SNIFF or (behaviour == B.FETCH and not _carrying), delta)
-	var scratch := groom if not cat else 0.0
-	var breath := sin(t * (2.2 if behaviour != B.SLEEP else 1.2)) * 0.012
+	var gait: float = clampf(spd / (1.2 * size), 0.0, 1.0)
+	var sit = _w("sit", behaviour in [B.SIT, B.PETTED] and not (behaviour == B.PETTED and species == "dog" and _excite > 0.9), delta)
+	var lie = _w("lie", behaviour in [B.LIE, B.SLEEP], delta, 1.5)
+	var curl = _w("curl", behaviour == B.SLEEP, delta, 1.0)
+	var stretch_t = 3.2 - _t if behaviour == B.STRETCH else 0.0
+	var sf = _w("stretch_f", behaviour == B.STRETCH and stretch_t < 1.8, delta, 2.0)
+	var sb = _w("stretch_b", behaviour == B.STRETCH and stretch_t >= 1.8, delta, 2.0)
+	var groom = _w("groom", behaviour == B.GROOM, delta)
+	var roll = _w("roll", behaviour == B.ROLL, delta, 2.0)
+	var sniff = _w("sniff", behaviour == B.SNIFF or (behaviour == B.FETCH and not _carrying), delta)
+	var scratch = groom if not cat else 0.0
+	var breath = sin(t * (2.2 if behaviour != B.SLEEP else 1.2)) * 0.012
 	# body
-	var hip_h := (0.24 if cat else 0.5) * size
-	var bob := absf(sin(_phase)) * 0.02 * size * gait
+	var hip_h = (0.24 if cat else 0.5) * size
+	var bob = absf(sin(_phase)) * 0.02 * size * gait
 	body.position.y = hip_h * (1.0 - lie * 0.62 - sit * 0.1) + bob - sf * hip_h * 0.25
 	body.rotation.x = sit * deg_to_rad(28) - sf * deg_to_rad(-14) * -1.0 + sb * deg_to_rad(10) - lie * deg_to_rad(4)
 	body.rotation.z = roll * deg_to_rad(150) + (sin(t * 26.0) * 0.35 * (1.0 if behaviour == B.SHAKE else 0.0))
 	body.rotation.y = curl * deg_to_rad(25)
 	chest.scale = Vector3.ONE * (1.0 + breath * 3.0 * (1.0 + _excite * 0.5))
 	# head: look around when idle, low when sniffing, toward the player when close
-	var look_y := sin(t * 0.4 + get_instance_id() * 0.3) * 0.6 * (1.0 - gait) * (1.0 - curl)
-	var look_x := sniff * 0.9 - sit * 0.15 + curl * 0.6 + groom * (0.9 if cat else 0.0)
+	var look_y = sin(t * 0.4 + get_instance_id() * 0.3) * 0.6 * (1.0 - gait) * (1.0 - curl)
+	var look_x = sniff * 0.9 - sit * 0.15 + curl * 0.6 + groom * (0.9 if cat else 0.0)
 	neck.rotation.x = deg_to_rad(-35 if cat else -40) + look_x * 0.6 + sf * 0.4
 	neck.rotation.y = look_y + groom * (0.9 if cat else 0.0) + curl * 0.9
 	head.rotation.x = deg_to_rad(35 if cat else 40) + look_x * 0.5 + sin(t * 9.0) * 0.06 * sniff
@@ -549,19 +549,19 @@ func _animate(delta: float) -> void:
 	head.rotation.z = sin(t * 0.7) * 0.06 * (1.0 - gait)
 	# ears twitch now and then
 	for i in ears.size():
-		var tw := 0.0
+		var tw: float = 0.0
 		if fmod(t + i * 1.7 + get_instance_id(), 5.3) < 0.15:
 			tw = 0.4
 		ears[i].rotation.x = tw - (_excite * 0.2)
 		ears[i].rotation.z = (0.15 if i == 0 else -0.15) * (1.0 if behaviour == B.FLEE else 0.0)
 	# tail: cats hold it up and curl the tip; dogs wag (fast when happy)
-	var wag_f := 2.0 + _excite * 10.0 + (8.0 if (species == "dog" and behaviour in [B.PETTED, B.FOLLOW, B.FETCH, B.ROLL]) else 0.0)
-	var wag_a := (0.15 if cat else 0.45) * (0.4 + _excite + (0.6 if species == "dog" and behaviour in [B.PETTED, B.FOLLOW] else 0.0))
+	var wag_f = 2.0 + _excite * 10.0 + (8.0 if (species == "dog" and behaviour in [B.PETTED, B.FOLLOW, B.FETCH, B.ROLL]) else 0.0)
+	var wag_a = (0.15 if cat else 0.45) * (0.4 + _excite + (0.6 if species == "dog" and behaviour in [B.PETTED, B.FOLLOW] else 0.0))
 	for k in tail.size():
-		var tp := tail[k]
-		var lag := float(k) * 0.5
+		var tp = tail[k]
+		var lag = float(k) * 0.5
 		if cat:
-			var up := 0.0 if (lie > 0.5 or behaviour == B.FLEE) else -0.55
+			var up = 0.0 if (lie > 0.5 or behaviour == B.FLEE) else -0.55
 			tp.rotation.x = (up if k == 0 else 0.12 + k * 0.08 * (1.0 - lie)) + curl * 0.3
 			tp.rotation.y = sin(t * wag_f * 0.5 - lag) * wag_a * (1.0 + k * 0.3)
 		else:
@@ -572,16 +572,16 @@ func _animate(delta: float) -> void:
 		var lg: Dictionary = legs[i]
 		var front: bool = lg["front"]
 		var side: float = lg["side"]
-		var off := 0.0
+		var off: float = 0.0
 		if cat:
 			off = [0.0, PI, PI * 0.5, PI * 1.5][i]          # lateral sequence walk
 		else:
 			off = [0.0, PI, PI, 0.0][i]                       # diagonal trot pairs
-		var ph := _phase + off
-		var swing := sin(ph) * 0.55 * gait
-		var lift := maxf(0.0, cos(ph)) * 0.9 * gait
-		var hip_x := swing
-		var knee_x := (-lift if front else lift) * 0.8
+		var ph = _phase + off
+		var swing = sin(ph) * 0.55 * gait
+		var lift = maxf(0.0, cos(ph)) * 0.9 * gait
+		var hip_x = swing
+		var knee_x = (-lift if front else lift) * 0.8
 		if front:
 			hip_x += -sit * 0.25 + sf * 1.15 - lie * 1.25 + scratch * 0.0
 			knee_x += lie * 0.4 * (1.0 - sf)
@@ -591,14 +591,14 @@ func _animate(delta: float) -> void:
 			if scratch > 0.0 and side > 0.0:
 				hip_x += -scratch * 1.3
 				knee_x += sin(t * 18.0) * 0.4 * scratch
-		var hip := lg["hip"] as Node3D
-		var knee := lg["knee"] as Node3D
+		var hip: Node3D = lg["hip"] as Node3D
+		var knee: Node3D = lg["knee"] as Node3D
 		hip.rotation.x = hip_x
 		hip.rotation.z = roll * side * 0.6 + curl * side * 0.3
 		knee.rotation.x = knee_x
 	if groom > 0.0 and cat:
 		# lick a front paw: lift it toward the mouth
-		var fl := legs[0] as Dictionary
+		var fl: Dictionary = legs[0] as Dictionary
 		(fl["hip"] as Node3D).rotation.x += groom * 1.1
 		(fl["knee"] as Node3D).rotation.x += groom * -1.6 + sin(t * 7.0) * 0.15 * groom
 	if _purr.playing:

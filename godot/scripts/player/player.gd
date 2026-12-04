@@ -18,33 +18,33 @@ const AIR_ACCEL := 2.5
 const TURN := 10.0
 
 var state: State = State.NORMAL
-var character_id := "frida"
+var character_id: String = "frida"
 var model: CharacterModel
 var cam: CameraRig
 var world: WorldData
-var health := 100.0
-var max_health := 100.0
+var health: float = 100.0
+var max_health: float = 100.0
 var held: Prop = null
 var ladder: Prop = null              # ladder being climbed
-var ladder_s := 0.0
+var ladder_s: float = 0.0
 var vehicle: Node = null
-var inside := false
-var weapon := 0                       # 0 fists, 1 pistol
-var ammo := 48
+var inside: bool = false
+var weapon = 0                       # 0 fists, 1 pistol
+var ammo: int = 48
 var interact_target: Node = null
-var interact_text := ""
-var breath := 30.0
-var _mantle_from := Vector3.ZERO
-var _mantle_to := Vector3.ZERO
-var _mantle_t := 0.0
-var _last_pos := Vector3.ZERO
+var interact_text: String = ""
+var breath: float = 30.0
+var _mantle_from = Vector3.ZERO
+var _mantle_to = Vector3.ZERO
+var _mantle_t: float = 0.0
+var _last_pos = Vector3.ZERO
 var _roofs_seen: Dictionary = {}
-var _punch_cd := 0.0
-var _shoot_cd := 0.0
-var _footstep_t := 0.0
-var _hurt_t := 0.0
-var _respawn_t := 0.0
-var _talk_cd := 0.0
+var _punch_cd: float = 0.0
+var _shoot_cd: float = 0.0
+var _footstep_t: float = 0.0
+var _hurt_t: float = 0.0
+var _respawn_t: float = 0.0
+var _talk_cd: float = 0.0
 var hand: Node3D
 var shoulder: Node3D
 var wanted: Node = null
@@ -63,8 +63,8 @@ func setup(world_data: WorldData, camera: CameraRig, cid: String = "frida") -> v
 	world = world_data
 	cam = camera
 	character_id = cid
-	var shape := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var cap: CapsuleShape3D = CapsuleShape3D.new()
 	cap.radius = 0.3
 	cap.height = 1.72
 	shape.shape = cap
@@ -123,11 +123,11 @@ func _cam_basis() -> Basis:
 	return Basis(Vector3.UP, cam.yaw) if cam else Basis()
 
 func _walk(delta: float) -> void:
-	var in2 := _input_dir()
-	var dir := _cam_basis() * Vector3(in2.x, 0, in2.y)
-	var crouch := Input.is_action_pressed("crouch")
-	var sprint := Input.is_action_pressed("sprint") and not crouch and held == null
-	var speed := JOG
+	var in2 = _input_dir()
+	var dir = _cam_basis() * Vector3(in2.x, 0, in2.y)
+	var crouch = Input.is_action_pressed("crouch")
+	var sprint = Input.is_action_pressed("sprint") and not crouch and held == null
+	var speed = JOG
 	if Input.is_action_pressed("walk"):
 		speed = WALK
 	if sprint:
@@ -136,12 +136,12 @@ func _walk(delta: float) -> void:
 		speed = CROUCH_SPEED
 	if held != null:
 		speed = minf(speed, 3.2 if held.heavy else JOG)
-	var aiming := Input.is_action_pressed("aim") and weapon == 1 and held == null
+	var aiming = Input.is_action_pressed("aim") and weapon == 1 and held == null
 	if aiming:
 		speed = minf(speed, 2.6)
-	var target_v := dir * speed * minf(1.0, in2.length())
-	var hv := Vector3(velocity.x, 0, velocity.z)
-	var acc := ACCEL if is_on_floor() else AIR_ACCEL
+	var target_v = dir * speed * minf(1.0, in2.length())
+	var hv: Vector3 = Vector3(velocity.x, 0, velocity.z)
+	var acc = ACCEL if is_on_floor() else AIR_ACCEL
 	hv = hv.lerp(target_v, 1.0 - exp(-acc * delta))
 	velocity.x = hv.x
 	velocity.z = hv.z
@@ -154,11 +154,11 @@ func _walk(delta: float) -> void:
 			velocity.y = JUMP_V
 	move_and_slide()
 	# facing: toward movement, or toward the camera when aiming
-	var face_dir := hv
+	var face_dir = hv
 	if aiming:
 		face_dir = -_cam_basis().z
 	if face_dir.length() > 0.2:
-		var yaw_target := atan2(-face_dir.x, -face_dir.z)
+		var yaw_target: float = atan2(-face_dir.x, -face_dir.z)
 		model.rotation.y = lerp_angle(model.rotation.y, yaw_target, 1.0 - exp(-TURN * delta))
 	model.speed = Vector3(velocity.x, 0, velocity.z).length()
 	model.crouched = crouch
@@ -197,14 +197,14 @@ func _actions() -> void:
 
 # ---------------------------------------------------------------------------- mantle (vault onto ledges, truck beds, parapets)
 func _try_mantle() -> bool:
-	var space := get_world_3d().direct_space_state
-	var fwd := -model.global_transform.basis.z
+	var space = get_world_3d().direct_space_state
+	var fwd = -model.global_transform.basis.z
 	fwd.y = 0
 	fwd = fwd.normalized()
-	var chest := global_position + Vector3(0, 0.9, 0)
-	var q := PhysicsRayQueryParameters3D.create(chest, chest + fwd * 0.9, 1 | (1 << 2) | (1 << 3))
+	var chest = global_position + Vector3(0, 0.9, 0)
+	var q = PhysicsRayQueryParameters3D.create(chest, chest + fwd * 0.9, 1 | (1 << 2) | (1 << 3))
 	q.exclude = [get_rid()]
-	var hit := space.intersect_ray(q)
+	var hit = space.intersect_ray(q)
 	if hit.is_empty():
 		# low obstacle (truck bed edge, low wall)?
 		q = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.45, 0), global_position + Vector3(0, 0.45, 0) + fwd * 0.9, 1 | (1 << 2) | (1 << 3))
@@ -212,10 +212,10 @@ func _try_mantle() -> bool:
 		hit = space.intersect_ray(q)
 		if hit.is_empty():
 			return false
-	var probe := (hit.position as Vector3) + fwd * 0.45 + Vector3(0, 2.3, 0)
-	var down := PhysicsRayQueryParameters3D.create(probe, probe + Vector3(0, -2.4, 0), 1 | (1 << 2) | (1 << 3))
+	var probe = (hit.position as Vector3) + fwd * 0.45 + Vector3(0, 2.3, 0)
+	var down = PhysicsRayQueryParameters3D.create(probe, probe + Vector3(0, -2.4, 0), 1 | (1 << 2) | (1 << 3))
 	down.exclude = [get_rid()]
-	var top := space.intersect_ray(down)
+	var top = space.intersect_ray(down)
 	if top.is_empty():
 		return false
 	var rise: float = (top.position as Vector3).y - global_position.y
@@ -224,8 +224,8 @@ func _try_mantle() -> bool:
 	if (top.normal as Vector3).y < 0.6:
 		return false
 	# room to stand?
-	var shape := PhysicsShapeQueryParameters3D.new()
-	var cap := CapsuleShape3D.new()
+	var shape: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	var cap: CapsuleShape3D = CapsuleShape3D.new()
 	cap.radius = 0.28
 	cap.height = 1.6
 	shape.shape = cap
@@ -246,9 +246,9 @@ func _try_mantle() -> bool:
 
 func _mantle(delta: float) -> void:
 	_mantle_t += delta / 0.55
-	var t := clampf(_mantle_t, 0.0, 1.0)
-	var up_first := Vector3(_mantle_from.x, lerpf(_mantle_from.y, _mantle_to.y + 0.15, smoothstep(0.0, 0.6, t)), _mantle_from.z)
-	var p := up_first.lerp(Vector3(_mantle_to.x, up_first.y, _mantle_to.z), smoothstep(0.45, 1.0, t))
+	var t: float = clampf(_mantle_t, 0.0, 1.0)
+	var up_first: Vector3 = Vector3(_mantle_from.x, lerpf(_mantle_from.y, _mantle_to.y + 0.15, smoothstep(0.0, 0.6, t)), _mantle_from.z)
+	var p = up_first.lerp(Vector3(_mantle_to.x, up_first.y, _mantle_to.z), smoothstep(0.45, 1.0, t))
 	global_position = p
 	model.procedural.climb_phase += delta * 9.0
 	model.speed = 0.0
@@ -266,15 +266,15 @@ func _enter_swim() -> void:
 		_drop()
 
 func _swim(delta: float) -> void:
-	var in2 := _input_dir()
-	var dir := _cam_basis() * Vector3(in2.x, 0, in2.y)
-	var spd := SWIM_SPRINT if Input.is_action_pressed("sprint") else SWIM_SPEED
-	var surface := world.water_y - 1.1
-	var diving := Input.is_action_pressed("dive") or Input.is_action_pressed("crouch")
-	var target := dir * spd * minf(1.0, in2.length())
+	var in2 = _input_dir()
+	var dir = _cam_basis() * Vector3(in2.x, 0, in2.y)
+	var spd = SWIM_SPRINT if Input.is_action_pressed("sprint") else SWIM_SPEED
+	var surface = world.water_y - 1.1
+	var diving = Input.is_action_pressed("dive") or Input.is_action_pressed("crouch")
+	var target = dir * spd * minf(1.0, in2.length())
 	velocity.x = lerpf(velocity.x, target.x, 1.0 - exp(-3.0 * delta))
 	velocity.z = lerpf(velocity.z, target.z, 1.0 - exp(-3.0 * delta))
-	var floor_y := world.terrain_height(global_position.x, global_position.z)
+	var floor_y = world.terrain_height(global_position.x, global_position.z)
 	if diving and global_position.y > floor_y + 0.6:
 		velocity.y = lerpf(velocity.y, -2.0, 1.0 - exp(-3.0 * delta))
 		breath -= delta
@@ -284,15 +284,15 @@ func _swim(delta: float) -> void:
 	if breath <= 0.0:
 		take_damage(delta * 12.0, Vector3.ZERO)
 	move_and_slide()
-	var hv := Vector3(velocity.x, 0, velocity.z)
+	var hv: Vector3 = Vector3(velocity.x, 0, velocity.z)
 	if hv.length() > 0.2:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-hv.x, -hv.z), 1.0 - exp(-4.0 * delta))
-	var stroke := hv.length()
+	var stroke = hv.length()
 	model.procedural.swim_phase += delta * (2.2 + stroke * 1.4)
 	model.speed = clampf(stroke * 0.8, 0.0, 1.6)    # legs kick with the walk cycle
 	# lie flat while swimming forward
 	model.rotation.x = lerp_angle(model.rotation.x, -1.25 if stroke > 0.4 or diving else -0.35, 1.0 - exp(-3.0 * delta))
-	var depth := surface - global_position.y
+	var depth = surface - global_position.y
 	Game.stat_set_max("max_depth", depth + 1.1)
 	if Input.is_action_just_pressed("interact"):
 		_interact()
@@ -305,8 +305,8 @@ func _swim(delta: float) -> void:
 # ---------------------------------------------------------------------------- ladders
 func start_climb(l: Prop) -> void:
 	ladder = l
-	var base := l.ladder_base()
-	var axis := l.ladder_axis()
+	var base = l.ladder_base()
+	var axis = l.ladder_axis()
 	ladder_s = clampf((global_position - base).dot(axis), 0.0, l.ladder_length - 0.8)
 	state = State.CLIMB
 	velocity = Vector3.ZERO
@@ -317,20 +317,20 @@ func _climb(delta: float) -> void:
 	if ladder == null or not is_instance_valid(ladder) or not ladder.placed:
 		_stop_climb()
 		return
-	var in2 := _input_dir()
-	var climb_speed := 1.9 if Input.is_action_pressed("sprint") else 1.3
+	var in2 = _input_dir()
+	var climb_speed = 1.9 if Input.is_action_pressed("sprint") else 1.3
 	ladder_s += -in2.y * climb_speed * delta
-	var base := ladder.ladder_base()
-	var axis := ladder.ladder_axis()
-	var out := ladder.ladder_out()          # points away from the wall, toward the climber
-	var L := ladder.ladder_length
+	var base = ladder.ladder_base()
+	var axis = ladder.ladder_axis()
+	var out = ladder.ladder_out()          # points away from the wall, toward the climber
+	var L = ladder.ladder_length
 	if ladder_s <= 0.0 and in2.y > 0.0:
 		global_position = base + out * 0.6
 		_stop_climb()
 		return
 	ladder_s = clampf(ladder_s, 0.0, L - 0.55)
 	global_position = base + axis * ladder_s + out * 0.42 - Vector3(0, 0.15, 0)
-	var face := -out
+	var face = -out
 	model.rotation.y = atan2(-face.x, -face.z)
 	model.rotation.x = 0.0
 	model.procedural.climb_phase += -in2.y * delta * 6.0
@@ -343,18 +343,18 @@ func _climb(delta: float) -> void:
 		_stop_climb()
 
 func _ladder_top_exit(top: Vector3, toward_wall: Vector3) -> void:
-	var space := get_world_3d().direct_space_state
+	var space = get_world_3d().direct_space_state
 	for reach in [0.9, 1.4, 2.0]:
-		var probe := top + toward_wall * reach + Vector3(0, 1.9, 0)
-		var q := PhysicsRayQueryParameters3D.create(probe, probe + Vector3(0, -3.2, 0), 1 | (1 << 3))
+		var probe = top + toward_wall * reach + Vector3(0, 1.9, 0)
+		var q = PhysicsRayQueryParameters3D.create(probe, probe + Vector3(0, -3.2, 0), 1 | (1 << 3))
 		q.exclude = [get_rid(), ladder.get_rid()]
-		var hit := space.intersect_ray(q)
+		var hit = space.intersect_ray(q)
 		var hy: float = (hit.position as Vector3).y if not hit.is_empty() else 0.0
 		if not hit.is_empty() and hy > top.y - 1.4 and hy < top.y + 1.05 and (hit.normal as Vector3).y > 0.6:
 			_mantle_from = global_position
 			_mantle_to = (hit.position as Vector3) + Vector3(0, 0.02, 0)
 			_mantle_t = 0.0
-			var on_truck := ladder.get_parent() != null and ladder.get_parent().is_in_group("vehicle")
+			var on_truck = ladder.get_parent() != null and ladder.get_parent().is_in_group("vehicle")
 			if on_truck:
 				Game.unlock("ladder_logic")
 			Game.stat_add("ladders_climbed")
@@ -371,9 +371,9 @@ func _stop_climb() -> void:
 # ---------------------------------------------------------------------------- vehicles
 func _try_vehicle() -> void:
 	var best: Node = null
-	var bd := 4.0
+	var bd: float = 4.0
 	for v: Node in get_tree().get_nodes_in_group("vehicle"):
-		var d := (v as Node3D).global_position.distance_to(global_position)
+		var d = (v as Node3D).global_position.distance_to(global_position)
 		if d < bd:
 			bd = d
 			best = v
@@ -418,7 +418,7 @@ func pick_up(p: Prop) -> void:
 func _drop(lean: bool = false) -> void:
 	if held == null:
 		return
-	var p := held
+	var p = held
 	held = null
 	model.procedural.set_pose("carry", false)
 	if p.is_ladder:
@@ -429,11 +429,11 @@ func _drop(lean: bool = false) -> void:
 func _throw() -> void:
 	if held == null:
 		return
-	var p := held
+	var p = held
 	held = null
 	model.procedural.set_pose("carry", false)
 	model.procedural.pulse("throw")
-	var dir := -cam.camera.global_transform.basis.z if cam else -model.global_transform.basis.z
+	var dir = -cam.camera.global_transform.basis.z if cam else -model.global_transform.basis.z
 	dir = (dir + Vector3(0, 0.25, 0)).normalized()
 	p.on_thrown(self, dir * (13.0 if not p.heavy else 6.0) + velocity)
 	Audio.play_at("whoosh", global_position)
@@ -445,10 +445,10 @@ func _punch() -> void:
 	_punch_cd = 0.45
 	model.procedural.punch_side = -model.procedural.punch_side
 	model.procedural.pulse("punch")
-	var space := get_world_3d().direct_space_state
-	var fwd := -model.global_transform.basis.z
-	var shape := PhysicsShapeQueryParameters3D.new()
-	var sph := SphereShape3D.new()
+	var space = get_world_3d().direct_space_state
+	var fwd = -model.global_transform.basis.z
+	var shape: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	var sph: SphereShape3D = SphereShape3D.new()
 	sph.radius = 0.45
 	shape.shape = sph
 	shape.transform = Transform3D(Basis(), global_position + Vector3(0, 1.3, 0) + fwd * 0.75)
@@ -470,17 +470,17 @@ func _shoot() -> void:
 		return
 	_shoot_cd = 0.22
 	ammo -= 1
-	var origin := cam.camera.global_position
-	var dir := -cam.camera.global_transform.basis.z
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 220.0, 1 | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5))
+	var origin = cam.camera.global_position
+	var dir = -cam.camera.global_transform.basis.z
+	var space = get_world_3d().direct_space_state
+	var q = PhysicsRayQueryParameters3D.create(origin, origin + dir * 220.0, 1 | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5))
 	q.exclude = [get_rid()]
-	var hit := space.intersect_ray(q)
-	var end := origin + dir * 220.0
+	var hit = space.intersect_ray(q)
+	var end = origin + dir * 220.0
 	if not hit.is_empty():
 		end = hit.position
 		var c: Object = hit.collider
-		var n := c as Node
+		var n: Node = c as Node
 		while n != null and not n.has_method("take_hit"):
 			n = n.get_parent()
 		if n:
@@ -503,7 +503,7 @@ func take_hit(amount: float, impulse: Vector3, _from: Node) -> void:
 func take_damage(amount: float, impulse: Vector3) -> void:
 	if state == State.DEAD:
 		return
-	var mult := 0.5 if String(Game.settings.difficulty) == "relaxed" else 1.0
+	var mult = 0.5 if String(Game.settings.difficulty) == "relaxed" else 1.0
 	health -= amount * mult
 	_hurt_t = 0.0
 	velocity += impulse * 0.3
@@ -525,18 +525,18 @@ func _die(impulse: Vector3) -> void:
 func _dead(delta: float) -> void:
 	_respawn_t -= delta
 	if _respawn_t <= 0.0:
-		var fee := mini(Game.cash, 500)
+		var fee: int = mini(Game.cash, 500)
 		Game.add_cash(-fee, "Hospital bill")
 		model.stop_ragdoll()
 		health = max_health
 		state = State.NORMAL
-		var p := world.spawn_point("alton", Vector2(-506, 805))
+		var p = world.spawn_point("alton", Vector2(-506, 805))
 		global_position = Vector3(p.x + 18.0, 1.0, p.y)
 		if wanted:
 			wanted.clear()
 
 func _respawn_safe() -> void:
-	var p := world.spawn_point("ocean_drive", Vector2(465, -133))
+	var p = world.spawn_point("ocean_drive", Vector2(465, -133))
 	global_position = Vector3(p.x, 1.0, p.y)
 	velocity = Vector3.ZERO
 
@@ -544,9 +544,9 @@ func _respawn_safe() -> void:
 func _scan_interactables() -> void:
 	interact_target = null
 	interact_text = ""
-	var best := 2.6
-	var fwd := -model.global_transform.basis.z
-	var here := global_position
+	var best: float = 2.6
+	var fwd = -model.global_transform.basis.z
+	var here = global_position
 	if held:
 		if held.is_ladder:
 			interact_text = "E  Place ladder    Q  Lay it down"
@@ -557,17 +557,17 @@ func _scan_interactables() -> void:
 		for n: Node in get_tree().get_nodes_in_group(group):
 			if not (n is Node3D) or n == held:
 				continue
-			var p := (n as Node3D).global_position
+			var p = (n as Node3D).global_position
 			if group == "ladder" and n is Prop and (n as Prop).placed:
 				p = (n as Prop).ladder_base() + Vector3(0, 0.9, 0)
-			var d := p.distance_to(here + Vector3(0, 0.9, 0))
+			var d = p.distance_to(here + Vector3(0, 0.9, 0))
 			var reach: float = n.get_meta("reach", 2.6)
 			if d > reach:
 				continue
-			var to := (p - here)
+			var to = (p - here)
 			to.y = 0
-			var facing := fwd.dot(to.normalized()) if to.length() > 0.2 else 1.0
-			var score := d - facing * 0.8
+			var facing = fwd.dot(to.normalized()) if to.length() > 0.2 else 1.0
+			var score = d - facing * 0.8
 			if score < best:
 				best = score
 				interact_target = n
@@ -576,7 +576,7 @@ func _scan_interactables() -> void:
 	if vehicle == null:
 		for v: Node in get_tree().get_nodes_in_group("vehicle"):
 			if (v as Node3D).global_position.distance_to(here) < 3.6:
-				var t2 := "F  Drive" + ((" " + String(v.get("display_name"))) if v.get("display_name") else "")
+				var t2 = "F  Drive" + ((" " + String(v.get("display_name"))) if v.get("display_name") else "")
 				interact_text = t2 if interact_text == "" else interact_text + "    " + t2
 				break
 
@@ -591,13 +591,13 @@ func _photo() -> void:
 	# tourist snapshot: counts if a landmark (park, hotel, beach) is in view
 	Audio.play_at("shutter", global_position)
 	Game.notify("Photo saved to your phone.", "info")
-	var spot := ""
+	var spot: String = ""
 	for p: Dictionary in world.parks:
 		var c: Array = p["c"]
 		if Vector2(float(c[0]), float(c[1])).distance_to(Vector2(global_position.x, global_position.z)) < 120.0:
 			spot = "park:" + String(p.get("n", ""))
 	if spot == "":
-		var b := world.building_at(Vector2(global_position.x, global_position.z) + Vector2(-model.global_transform.basis.z.x, -model.global_transform.basis.z.z) * 12.0)
+		var b = world.building_at(Vector2(global_position.x, global_position.z) + Vector2(-model.global_transform.basis.z.x, -model.global_transform.basis.z.z) * 12.0)
 		if not b.is_empty() and String(b.get("k", "")) == "hotel":
 			spot = "hotel:" + String(b.get("n", ""))
 	if spot != "" and not Game.flags.get("photo_" + spot, false):
@@ -606,7 +606,7 @@ func _photo() -> void:
 
 # ---------------------------------------------------------------------------- stats
 func _track_stats(delta: float) -> void:
-	var moved := Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length()
+	var moved = Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length()
 	_last_pos = global_position
 	if moved > 5.0:
 		return
@@ -614,11 +614,11 @@ func _track_stats(delta: float) -> void:
 		Game.stat_add("walked", moved)
 		if Input.is_action_pressed("sprint") and moved > 0.01:
 			Game.stat_add("sprint_time", delta)
-		var col := get_last_slide_collision()
+		var col = get_last_slide_collision()
 		if col:
 			var c: Object = col.get_collider()
 			if c is Node and (c as Node).is_in_group("roof"):
-				var key := int(global_position.x / 12.0) * 100000 + int(global_position.z / 12.0)
+				var key = int(global_position.x / 12.0) * 100000 + int(global_position.z / 12.0)
 				if not _roofs_seen.has(key):
 					_roofs_seen[key] = true
 					Game.stat_add("rooftops")
@@ -631,7 +631,7 @@ func _track_stats(delta: float) -> void:
 		Game.stat_add("swum", moved)
 
 func _surface_under() -> String:
-	var col := get_last_slide_collision()
+	var col = get_last_slide_collision()
 	if col:
 		var c: Object = col.get_collider()
 		if c is Node and (c as Node).has_meta("surface"):

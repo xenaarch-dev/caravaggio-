@@ -6,31 +6,31 @@ extends CharacterBody3D
 
 enum S { WALK, HANG, FLEE, FIGHT, SHOOT, TALK, DEAD, DANCE, FOLLOW }
 
-var role := "civilian"
-var faction := "none"
-var npc_name := ""
-var friend_id := ""
+var role: String = "civilian"
+var faction: String = "none"
+var npc_name: String = ""
+var friend_id: String = ""
 var model: CharacterModel
 var data: WorldData
 var state: S = S.WALK
-var health := 60.0
-var edge := -1
-var forward := true
-var side := 1.0
-var s := 0.0
-var walk_speed := 1.35
-var hang_spot := Vector3.ZERO
-var danger := Vector3.ZERO
+var health: float = 60.0
+var edge: int = -1
+var forward: bool = true
+var side: float = 1.0
+var s: float = 0.0
+var walk_speed: float = 1.35
+var hang_spot = Vector3.ZERO
+var danger = Vector3.ZERO
 var target: Node3D = null
-var hostile := false
-var armed := false
-var _timer := 0.0
-var _bark_cd := 0.0
-var _shoot_cd := 0.0
-var _gesture_cd := 0.0
+var hostile: bool = false
+var armed: bool = false
+var _timer: float = 0.0
+var _bark_cd: float = 0.0
+var _shoot_cd: float = 0.0
+var _gesture_cd: float = 0.0
 var _talk_partner: NPC = null
-var _dead_t := 0.0
-var rng := RandomNumberGenerator.new()
+var _dead_t: float = 0.0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var crowd: Node = null
 
 const BARKS := {
@@ -55,8 +55,8 @@ func setup(r: String, cid: String, wd: WorldData, seed: int) -> void:
 	collision_mask = 1 | (1 << 1) | (1 << 2) | (1 << 3)
 	floor_max_angle = deg_to_rad(66.0)
 	floor_snap_length = 0.4
-	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var cap: CapsuleShape3D = CapsuleShape3D.new()
 	cap.radius = 0.28
 	cap.height = 1.7
 	cs.shape = cap
@@ -101,7 +101,7 @@ func start_hang(spot: Vector3, face: Vector3) -> void:
 	hang_spot = spot
 	state = S.HANG
 	global_position = spot
-	var d := face - spot
+	var d = face - spot
 	model.rotation.y = atan2(-d.x, -d.z)
 
 func _edge_poly() -> PackedVector2Array:
@@ -110,16 +110,16 @@ func _edge_poly() -> PackedVector2Array:
 func _walk_point(dist: float) -> Vector3:
 	var e: Dictionary = data.edges[edge]
 	var L: float = e["len"]
-	var r := WorldData.along(e["poly"], clampf(dist if forward else L - dist, 0.0, L))
+	var r = WorldData.along(e["poly"], clampf(dist if forward else L - dist, 0.0, L))
 	var dir: Vector2 = (r[1] as Vector2) * (1.0 if forward else -1.0)
-	var right := Vector2(-dir.y, dir.x)
-	var off := float(e.get("w", 8.0)) * 0.5 + 1.6
+	var right: Vector2 = Vector2(-dir.y, dir.x)
+	var off = float(e.get("w", 8.0)) * 0.5 + 1.6
 	var p: Vector2 = (r[0] as Vector2) + right * off * side
 	return Vector3(p.x, data.walk_y, p.y)
 
 func _next_edge() -> void:
 	var e: Dictionary = data.edges[edge]
-	var node := int(e["b"]) if forward else int(e["a"])
+	var node = int(e["b"]) if forward else int(e["a"])
 	var opts: Array = data.node_edges[node]
 	if opts.size() <= 1:
 		forward = not forward
@@ -141,8 +141,8 @@ func _physics_process(delta: float) -> void:
 	_shoot_cd -= delta
 	_gesture_cd -= delta
 	_timer -= delta
-	var player := Game.player as Player
-	var far := player == null or global_position.distance_to(player.global_position) > 70.0
+	var player: Player = Game.player as Player
+	var far = player == null or global_position.distance_to(player.global_position) > 70.0
 	match state:
 		S.WALK: _do_walk(delta, far)
 		S.HANG: _do_hang(delta)
@@ -161,10 +161,10 @@ func _physics_process(delta: float) -> void:
 		_react_to_player(player, delta)
 
 func _move_toward(goal: Vector3, speed: float, delta: float, far: bool = false) -> void:
-	var to := goal - global_position
+	var to = goal - global_position
 	to.y = 0
-	var d := to.length()
-	var v := Vector3.ZERO
+	var d = to.length()
+	var v = Vector3.ZERO
 	if d > 0.05:
 		v = to / d * minf(speed, d / maxf(delta, 0.001))
 	if far:
@@ -177,7 +177,7 @@ func _move_toward(goal: Vector3, speed: float, delta: float, far: bool = false) 
 		velocity.z = lerpf(velocity.z, v.z, 1.0 - exp(-8.0 * delta))
 		velocity.y = velocity.y - 18.0 * delta if not is_on_floor() else -0.5
 		move_and_slide()
-	var hv := Vector3(velocity.x, 0, velocity.z)
+	var hv: Vector3 = Vector3(velocity.x, 0, velocity.z)
 	if hv.length() > 0.15:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-hv.x, -hv.z), 1.0 - exp(-8.0 * delta))
 	model.speed = hv.length()
@@ -191,7 +191,7 @@ func _do_walk(delta: float, far: bool) -> void:
 	s += walk_speed * delta
 	if s >= L:
 		_next_edge()
-	var goal := _walk_point(s + 1.5)
+	var goal = _walk_point(s + 1.5)
 	_move_toward(goal, walk_speed, delta, far)
 	# shoppers pop into shops, tourists stop for photos
 	if role == "tourist" and _gesture_cd <= 0.0:
@@ -218,7 +218,7 @@ func _do_dance(delta: float) -> void:
 		state = S.HANG
 
 func _do_flee(delta: float) -> void:
-	var away := global_position - danger
+	var away = global_position - danger
 	away.y = 0
 	if away.length() < 0.1:
 		away = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1))
@@ -232,7 +232,7 @@ func _do_follow(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		state = S.HANG
 		return
-	var d := global_position.distance_to(target.global_position)
+	var d = global_position.distance_to(target.global_position)
 	if d > 2.5:
 		_move_toward(target.global_position, 4.0 if d > 6.0 else 1.6, delta)
 	else:
@@ -243,7 +243,7 @@ func _do_fight(delta: float) -> void:
 		state = S.HANG
 		hostile = false
 		return
-	var d := global_position.distance_to(target.global_position)
+	var d = global_position.distance_to(target.global_position)
 	if armed and d > 4.0:
 		state = S.SHOOT
 		return
@@ -251,7 +251,7 @@ func _do_fight(delta: float) -> void:
 		_move_toward(target.global_position, 4.6, delta)
 	else:
 		_move_toward(global_position, 0.0, delta)
-		var to := target.global_position - global_position
+		var to = target.global_position - global_position
 		model.rotation.y = atan2(-to.x, -to.z)
 		if _shoot_cd <= 0.0:
 			_shoot_cd = 1.1
@@ -268,8 +268,8 @@ func _do_shoot(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		state = S.HANG
 		return
-	var to := target.global_position - global_position
-	var d := to.length()
+	var to = target.global_position - global_position
+	var d = to.length()
 	model.rotation.y = lerp_angle(model.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-10.0 * delta))
 	model.procedural.set_pose("aim", true)
 	model.procedural.aim_dir = (model.global_transform.basis.inverse() * to.normalized()).normalized()
@@ -283,14 +283,14 @@ func _do_shoot(delta: float) -> void:
 		_shoot_cd = rng.randf_range(0.9, 1.8)
 		Audio.play_at("gunshot", global_position, -2.0)
 		# line of sight + inaccuracy that improves when the target stands still
-		var space := get_world_3d().direct_space_state
-		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.4, 0), target.global_position + Vector3(0, 1.2, 0), 1 | (1 << 1) | (1 << 3))
+		var space = get_world_3d().direct_space_state
+		var q = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.4, 0), target.global_position + Vector3(0, 1.2, 0), 1 | (1 << 1) | (1 << 3))
 		q.exclude = [get_rid()]
-		var hit := space.intersect_ray(q)
-		var moving := 1.0
+		var hit = space.intersect_ray(q)
+		var moving: float = 1.0
 		if target is CharacterBody3D:
 			moving = clampf((target as CharacterBody3D).velocity.length() / 5.0, 0.0, 1.0)
-		var chance := clampf(0.55 - d * 0.01 - moving * 0.25, 0.08, 0.6)
+		var chance: float = clampf(0.55 - d * 0.01 - moving * 0.25, 0.08, 0.6)
 		if String(Game.settings.difficulty) == "relaxed":
 			chance *= 0.6
 		if not hit.is_empty() and hit.collider == target and rng.randf() < chance and target.has_method("take_hit"):
@@ -301,10 +301,10 @@ func _do_shoot(delta: float) -> void:
 		hostile = false
 
 func _do_talk(delta: float) -> void:
-	var player := Game.player as Node3D
+	var player: Node3D = Game.player as Node3D
 	_move_toward(global_position, 0.0, delta)
 	if player:
-		var to := player.global_position - global_position
+		var to = player.global_position - global_position
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * delta))
 		model.procedural.look_target = model.global_transform.affine_inverse() * (player.global_position + Vector3(0, 1.6, 0))
 		if to.length() > 6.0:
@@ -318,7 +318,7 @@ func end_talk() -> void:
 func _react_to_player(player: Player, _delta: float) -> void:
 	if player == null:
 		return
-	var d := global_position.distance_to(player.global_position)
+	var d = global_position.distance_to(player.global_position)
 	# head turns toward the player when they pass close by
 	if d < 5.0 and state in [S.WALK, S.HANG]:
 		model.procedural.look_target = model.global_transform.affine_inverse() * (player.global_position + Vector3(0, 1.6, 0))
@@ -345,12 +345,12 @@ func _react_to_player(player: Player, _delta: float) -> void:
 		state = S.SHOOT if player.wanted.get("level") >= 2 else S.FIGHT
 	if d < 3.5 and state == S.WALK and _bark_cd <= 0.0 and rng.randf() < 0.004:
 		_bark_cd = 25.0
-		var bank := "night" if Game.night_factor() > 0.5 else (role if BARKS.has(role) else "hello")
+		var bank = "night" if Game.night_factor() > 0.5 else (role if BARKS.has(role) else "hello")
 		bark(bank)
 
 func bark(bank: String) -> void:
 	var lines: Array = BARKS.get(bank, BARKS["hello"])
-	var who := npc_name if npc_name != "" else role.capitalize()
+	var who = npc_name if npc_name != "" else role.capitalize()
 	Game.say(who, lines[rng.randi() % lines.size()], model.female, false, rng.randf_range(0.95, 1.1), 1.0)
 
 func hear_danger(at: Vector3) -> void:
@@ -379,7 +379,7 @@ func provoke(who: Node3D) -> void:
 	# the rest of the crew joins in
 	if faction in ["ocean_kings", "manglares"]:
 		for n: Node in get_tree().get_nodes_in_group("npc"):
-			var o := n as NPC
+			var o: NPC = n as NPC
 			if o and o != self and o.faction == faction and o.state != S.DEAD and o.global_position.distance_to(global_position) < 30.0 and not o.hostile:
 				o.target = who
 				o.hostile = true
@@ -428,6 +428,6 @@ func interact(p: Node) -> void:
 	if state == S.DEAD or hostile:
 		return
 	state = S.TALK
-	var dlg := get_tree().get_first_node_in_group("dialogue")
+	var dlg = get_tree().get_first_node_in_group("dialogue")
 	if dlg and dlg.has_method("start_with"):
 		dlg.start_with(self, p)

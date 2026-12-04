@@ -3,8 +3,8 @@ extends Node3D
 ## A counter at a real South Beach business (from OpenStreetMap POIs, renamed): buy a cafecito, a cubano,
 ## helado, a mojito, sunglasses... Food and drink heal you.
 
-var kind := "cafe"
-var shop_name := ""
+var kind: String = "cafe"
+var shop_name: String = ""
 var items: Array = []
 
 const MENU := {
@@ -41,6 +41,6 @@ func interact(p: Node) -> void:
 	Game.add_cash(-cost, String(it[0]))
 	Game.stat_add("purchases")
 	Audio.play_at("cash", global_position, -6.0)
-	var pl := p as Player
+	var pl: Player = p as Player
 	if pl and int(it[2]) > 0:
 		pl.health = minf(pl.max_health, pl.health + float(it[2]))

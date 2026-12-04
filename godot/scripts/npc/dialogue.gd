@@ -10,10 +10,10 @@ signal finished
 var npc: NPC = null
 var player: Player = null
 var queue: Array = []          # [{who, text, female}] or {choices: [[label, callable]]}
-var waiting_choice := false
-var _line_t := 0.0
+var waiting_choice: bool = false
+var _line_t: float = 0.0
 var _options: Array = []
-var rng := RandomNumberGenerator.new()
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var missions: Node = null
 
 const SMALL_TALK := {
@@ -63,8 +63,8 @@ func choices(opts: Array) -> void:
 	queue.append({"choices": opts})
 
 func _stranger_talk(n: NPC) -> void:
-	var who := n.role.capitalize()
-	var greet := "Hey." if Game.night_factor() < 0.5 else "Evening."
+	var who = n.role.capitalize()
+	var greet = "Hey." if Game.night_factor() < 0.5 else "Evening."
 	if player and player.held:
 		greet = "Nice %s." % player.held.display_name
 	elif player and player.state == Player.State.SWIM:
@@ -92,8 +92,8 @@ func _c_bye(who: String, n: NPC) -> void:
 	line(who, "Okay then.", n.model.female)
 
 func _recommend(n: NPC) -> String:
-	var kinds := ["restaurant", "cafe", "bar", "ice_cream", "clothes"]
-	var options := n.data.pois_of(kinds)
+	var kinds = ["restaurant", "cafe", "bar", "ice_cream", "clothes"]
+	var options = n.data.pois_of(kinds)
 	if options.is_empty():
 		return "Just walk Ocean Drive, you'll find something."
 	var near: Array = []
@@ -105,18 +105,18 @@ func _recommend(n: NPC) -> String:
 	if near.is_empty():
 		near = options
 	var pick: Dictionary = near[rng.randi() % near.size()]
-	var hud := Game.hud
+	var hud = Game.hud
 	if hud and hud.has_method("set_waypoint"):
 		hud.set_waypoint(Vector3(float(pick["x"]), 0, float(pick["z"])), String(pick.get("n", "")))
-	var what := {"restaurant": "eat at", "cafe": "get a cafecito at", "bar": "grab a drink at", "ice_cream": "get helado at", "clothes": "shop at"}.get(String(pick["k"]), "check out")
+	var what = {"restaurant": "eat at", "cafe": "get a cafecito at", "bar": "grab a drink at", "ice_cream": "get helado at", "clothes": "shop at"}.get(String(pick["k"]), "check out")
 	return "You should %s %s. I'll mark it for you." % [what, String(pick.get("n", "the place on the corner"))]
 
 func _friend_talk(n: NPC) -> void:
-	var fid := n.friend_id
-	var rel := Game.relationship(fid)
-	var nm := n.npc_name
-	var f := n.model.female
-	var warmth := "Hey, you."
+	var fid = n.friend_id
+	var rel = Game.relationship(fid)
+	var nm = n.npc_name
+	var f = n.model.female
+	var warmth: String = "Hey, you."
 	if rel >= 60:
 		warmth = "My favourite person in Miami Beach!"
 	elif rel >= 20:
@@ -143,7 +143,7 @@ func _c_friend_bye(n: NPC, fid: String, rel: int) -> void:
 	Game.add_relationship(fid, 1)
 
 func _friend_chat(fid: String, rel: int) -> Array:
-	var deep := rel >= 40
+	var deep = rel >= 40
 	match fid:
 		"nico":
 			return ["Business is slow, but the races on Collins are picking up.", "I'm thinking of opening my own garage someday." if deep else "You ever drive a Mako? Pure fire."]

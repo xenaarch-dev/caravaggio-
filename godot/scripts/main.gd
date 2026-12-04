@@ -13,7 +13,7 @@ var missions: Missions
 var wanted: Wanted
 var dialogue: Dialogue
 var hud: HUD
-var ready_to_play := false
+var ready_to_play: bool = false
 
 func _ready() -> void:
 	hud = HUD.new()
@@ -48,7 +48,7 @@ func _boot() -> void:
 	player.setup(data, cam, "frida")
 	cam.target = player
 	Game.player = player
-	var start := data.spawn_point("washington", Vector2(211, -12)) + Vector2(14, 6)
+	var start = data.spawn_point("washington", Vector2(211, -12)) + Vector2(14, 6)
 	player.global_position = Vector3(start.x, 1.0, start.y)
 	if Game.has_meta("player_state"):
 		player.load_state(Game.get_meta("player_state"))
@@ -73,7 +73,7 @@ func _boot() -> void:
 	dialogue.missions = missions
 	_make_shops()
 	# the sandbox set piece from the brief: a ladder and a pickup next to a building too tall for the ladder alone
-	var sp := missions.make_ladder_set_piece(Vector2(player.global_position.x, player.global_position.z))
+	var sp = missions.make_ladder_set_piece(Vector2(player.global_position.x, player.global_position.z))
 	if not sp.is_empty():
 		Game.set_meta("set_piece", sp)
 	missions.scatter_props(Vector2(player.global_position.x, player.global_position.z))
@@ -84,7 +84,7 @@ func _boot() -> void:
 	hud.hide_loading()
 	ready_to_play = true
 	if Game.qa_mode:
-		var qa := QARunner.new()
+		var qa: QARunner = QARunner.new()
 		qa.name = "QA"
 		add_child(qa)
 		qa.run(self)
@@ -94,14 +94,14 @@ func _boot() -> void:
 	Game.notify("Welcome to South Beach. WASD to move, Shift to sprint, M for the map, Esc for settings.", "info")
 
 func _make_shops() -> void:
-	var root := Node3D.new()
+	var root: Node3D = Node3D.new()
 	root.name = "Shops"
 	add_child(root)
 	for p: Dictionary in data.pois:
-		var k := String(p.get("k", ""))
+		var k: String = String(p.get("k", ""))
 		if not ShopMarker.MENU.has(k):
 			continue
-		var s := ShopMarker.new()
+		var s: ShopMarker = ShopMarker.new()
 		root.add_child(s)
 		s.setup(k, String(p.get("n", "")))
 		s.global_position = Vector3(float(p["x"]), data.walk_y + 1.0, float(p["z"]))
@@ -109,7 +109,7 @@ func _make_shops() -> void:
 func _process(delta: float) -> void:
 	if not ready_to_play:
 		return
-	var cp := cam.camera.global_position if cam and cam.camera else Vector3.ZERO
+	var cp = cam.camera.global_position if cam and cam.camera else Vector3.ZERO
 	world.tick(delta, cp)
 	Audio.update_ambience(cp, data)
 

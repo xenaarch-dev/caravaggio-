@@ -14,16 +14,16 @@ var crowd: Crowd
 var traffic: Traffic
 var animals: Animals
 var props_root: Node3D
-var active := ""
-var step := -1
+var active: String = ""
+var step: int = -1
 var steps: Array = []
-var marker := Vector3.ZERO
-var marker_label := ""
+var marker = Vector3.ZERO
+var marker_label: String = ""
 var defs: Dictionary = {}
-var rng := RandomNumberGenerator.new()
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var ctx: Dictionary = {}              # per-mission scratch (vehicles, props, targets)
 var flamingos: Array = []
-var _celebrate_t := 0.0
+var _celebrate_t: float = 0.0
 
 func setup(d: WorldData, w: WorldBuilder, p: Player, c: Crowd, t: Traffic, a: Animals) -> void:
 	data = d
@@ -41,7 +41,7 @@ func setup(d: WorldData, w: WorldBuilder, p: Player, c: Crowd, t: Traffic, a: An
 
 # ---------------------------------------------------------------------------- sandbox props
 func spawn_prop(kind: String, pos: Vector3, yaw: float = 0.0, length: float = 7.0) -> Prop:
-	var p := Prop.make(kind, length)
+	var p = Prop.make(kind, length)
 	props_root.add_child(p)
 	p.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 	return p
@@ -49,30 +49,30 @@ func spawn_prop(kind: String, pos: Vector3, yaw: float = 0.0, length: float = 7.
 ## A building wall next to the street with a roof height in [hmin, hmax]; returns {pos, normal, edge_dir, b}.
 func find_wall(near: Vector2, hmin: float, hmax: float, radius: float = 300.0) -> Dictionary:
 	var best: Dictionary = {}
-	var bd := INF
+	var bd = INF
 	for b: Dictionary in data.buildings_near(near, radius):
-		var h := float(b["h"])
+		var h: float = float(b["h"])
 		if h < hmin or h > hmax or b.get("fp") == null:
 			continue
 		var fp: Array = b["fp"]
 		var c: Array = b["c"]
-		var cen := Vector2(float(c[0]), float(c[1]))
+		var cen: Vector2 = Vector2(float(c[0]), float(c[1]))
 		for i in fp.size():
-			var a := Vector2(float(fp[i][0]), float(fp[i][1]))
-			var bb := Vector2(float(fp[(i + 1) % fp.size()][0]), float(fp[(i + 1) % fp.size()][1]))
-			var L := a.distance_to(bb)
+			var a: Vector2 = Vector2(float(fp[i][0]), float(fp[i][1]))
+			var bb: Vector2 = Vector2(float(fp[(i + 1) % fp.size()][0]), float(fp[(i + 1) % fp.size()][1]))
+			var L = a.distance_to(bb)
 			if L < 9.0:
 				continue
-			var mid := (a + bb) * 0.5
-			var dir := (bb - a).normalized()
-			var n := Vector2(-dir.y, dir.x)
+			var mid = (a + bb) * 0.5
+			var dir = (bb - a).normalized()
+			var n: Vector2 = Vector2(-dir.y, dir.x)
 			if n.dot(mid - cen) < 0.0:
 				n = -n
 			# the spot in front of the wall must be outdoors and on land (not inside another building)
-			var probe := mid + n * 2.4
+			var probe = mid + n * 2.4
 			if not data.building_at(probe).is_empty() or data.is_water(probe.x, probe.y):
 				continue
-			var d := mid.distance_to(near)
+			var d = mid.distance_to(near)
 			if d < bd:
 				bd = d
 				best = {"pos": mid, "normal": n, "edge_dir": dir, "b": b, "len": L}
@@ -82,7 +82,7 @@ func make_ladder_set_piece(near: Vector2) -> Dictionary:
 	# a pickup parked against a wall whose roof is too high for the ladder alone (~7.7-9.6 m)
 	# pick a 3-4 storey wall, then size the extension ladder so it is ~0.4 m too short from the ground but
 	# reaches the roof when it stands on the pickup's bed (bed floor ~1.1 m up; you can pull up 1 m at the top)
-	var w := find_wall(near, 8.0, 14.0, 300.0)
+	var w = find_wall(near, 8.0, 14.0, 300.0)
 	if w.is_empty():
 		w = find_wall(near, 6.0, 20.0, 700.0)
 	if w.is_empty():
@@ -90,49 +90,49 @@ func make_ladder_set_piece(near: Vector2) -> Dictionary:
 	var pos: Vector2 = w["pos"]
 	var n: Vector2 = w["normal"]
 	var dir: Vector2 = w["edge_dir"]
-	var truck_p := pos + n * 1.55
-	var y := data.walk_y if data.terrain_height(truck_p.x, truck_p.y) > -0.05 else data.terrain_height(truck_p.x, truck_p.y)
-	var truck := traffic.park("pickup", Vector3(truck_p.x, y + 0.2, truck_p.y), atan2(-dir.x, -dir.y))
-	var roof_h := float((w["b"] as Dictionary)["h"])
-	var L := clampf((roof_h - 1.05 - 0.6) / 0.968, 4.5, 13.0)
-	var lad_p := pos + n * 3.6 + dir * 4.5
-	var ladder := spawn_prop("ladder", Vector3(lad_p.x, y + 0.3, lad_p.y), atan2(-dir.x, -dir.y), L)
+	var truck_p = pos + n * 1.55
+	var y = data.walk_y if data.terrain_height(truck_p.x, truck_p.y) > -0.05 else data.terrain_height(truck_p.x, truck_p.y)
+	var truck = traffic.park("pickup", Vector3(truck_p.x, y + 0.2, truck_p.y), atan2(-dir.x, -dir.y))
+	var roof_h: float = float((w["b"] as Dictionary)["h"])
+	var L: float = clampf((roof_h - 1.05 - 0.6) / 0.968, 4.5, 13.0)
+	var lad_p = pos + n * 3.6 + dir * 4.5
+	var ladder = spawn_prop("ladder", Vector3(lad_p.x, y + 0.3, lad_p.y), atan2(-dir.x, -dir.y), L)
 	ladder.rotation = Vector3(-PI * 0.5, atan2(-dir.x, -dir.y), 0)
 	return {"truck": truck, "ladder": ladder, "wall": w}
 
 func scatter_props(center: Vector2) -> void:
 	for i in 14:
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(20.0, 140.0)
-		var p := center + Vector2(cos(a), sin(a)) * r
+		var a = rng.randf() * TAU
+		var r = rng.randf_range(20.0, 140.0)
+		var p = center + Vector2(cos(a), sin(a)) * r
 		if not data.building_at(p).is_empty() or data.is_water(p.x, p.y):
 			continue
-		var y := data.walk_y if data.terrain_height(p.x, p.y) > -0.05 else data.terrain_height(p.x, p.y)
-		var kinds := ["crate", "cone", "cone", "ball", "bottle", "crate", "beachball"]
+		var y = data.walk_y if data.terrain_height(p.x, p.y) > -0.05 else data.terrain_height(p.x, p.y)
+		var kinds = ["crate", "cone", "cone", "ball", "bottle", "crate", "beachball"]
 		spawn_prop(kinds[i % kinds.size()], Vector3(p.x, y + 0.5, p.y), rng.randf() * TAU)
 
 func place_flamingos() -> void:
-	var spots := world.rooftop_spots.duplicate()
+	var spots = world.rooftop_spots.duplicate()
 	spots.shuffle()
-	var od := data.spawn_point("ocean_drive", Vector2(465, -133))
+	var od = data.spawn_point("ocean_drive", Vector2(465, -133))
 	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return Vector2(a.x, a.z).distance_to(od) < Vector2(b.x, b.z).distance_to(od))
-	var placed := 0
+	var placed: int = 0
 	var used: Array = []
 	for s: Vector3 in spots:
 		if placed >= 12:
 			break
-		var ok := true
+		var ok: bool = true
 		for u: Vector3 in used:
 			if u.distance_to(s) < 120.0:
 				ok = false
 		if not ok:
 			continue
-		var key := "flamingo_%d" % placed
+		var key = "flamingo_%d" % placed
 		used.append(s)
 		if Game.flags.get(key, false):
 			placed += 1
 			continue
-		var f := Flamingo.new()
+		var f: Flamingo = Flamingo.new()
 		f.key = key
 		props_root.add_child(f)
 		f.global_position = s
@@ -147,7 +147,7 @@ func _near(p: Vector3, r: float) -> bool:
 	return player.global_position.distance_to(p) < r or (player.vehicle and (player.vehicle as Node3D).global_position.distance_to(p) < r + 3.0)
 
 func _od() -> Vector3:
-	var od := data.spawn_point("ocean_drive", Vector2(465, -133))
+	var od = data.spawn_point("ocean_drive", Vector2(465, -133))
 	return Vector3(od.x, 0, od.y)
 
 func _node_pos(key: String) -> Vector3:
@@ -211,9 +211,9 @@ func _s1a_done() -> void:
 	Game.say("Nico", "I got a truck for you. Bison pickup, parked on the next block. Take it for a spin.", false)
 
 func _s1b_start() -> void:
-	var np := _friend_pos("nico")
-	var node := data.nearest_node(Vector2(np.x + 40.0, np.z), true)
-	var p2 := data.nodes[node] if node >= 0 else Vector2(np.x + 40.0, np.z)
+	var np = _friend_pos("nico")
+	var node = data.nearest_node(Vector2(np.x + 40.0, np.z), true)
+	var p2 = data.nodes[node] if node >= 0 else Vector2(np.x + 40.0, np.z)
 	ctx["truck"] = traffic.park("pickup", Vector3(p2.x + 3.0, data.road_y, p2.y), 0.0)
 
 func _s1b_marker() -> Vector3:
@@ -227,8 +227,8 @@ func _s1c_check() -> bool:
 
 # ---- story 2: the ladder + truck rooftop job
 func _s2a_start() -> void:
-	var np := _friend_pos("nico")
-	var sp := make_ladder_set_piece(Vector2(np.x, np.z))
+	var np = _friend_pos("nico")
+	var sp = make_ladder_set_piece(Vector2(np.x, np.z))
 	ctx.merge(sp, true)
 	if sp.has("wall"):
 		var b: Dictionary = (sp["wall"] as Dictionary)["b"]
@@ -264,7 +264,7 @@ func _s2d_check() -> bool:
 func _s2e_check() -> bool:
 	if not ctx.has("package") or not is_instance_valid(ctx["package"]):
 		return false
-	var near := _near(_friend_pos("nico"), 4.0)
+	var near = _near(_friend_pos("nico"), 4.0)
 	return near and (player.held == ctx["package"] or _node_pos("package").distance_to(_friend_pos("nico")) < 5.0)
 
 func _s2e_done() -> void:
@@ -272,7 +272,7 @@ func _s2e_done() -> void:
 
 # ---- story 3
 func _s3a_start() -> void:
-	var mp := _friend_pos("marisol")
+	var mp = _friend_pos("marisol")
 	ctx["crate"] = spawn_prop("crate", mp + Vector3(2.0, 0.5, 1.0))
 	ctx["buyers"] = _random_doors(Vector2(mp.x, mp.z), 1)
 
@@ -310,9 +310,9 @@ func _s4b_check() -> bool:
 		Game.set_flag("truce", true)
 		Game.unlock("truce")
 		return true
-	var hostile_alive := 0
+	var hostile_alive: int = 0
 	for n: Node in get_tree().get_nodes_in_group("npc"):
-		var npc := n as NPC
+		var npc: NPC = n as NPC
 		if npc and npc.faction == "ocean_kings" and npc.state != NPC.S.DEAD and npc.hostile:
 			hostile_alive += 1
 	if hostile_alive > 0:
@@ -336,9 +336,9 @@ func _s5b_check() -> bool:
 	return ctx.get("bag") != null and player.held == ctx.get("bag")
 
 func _s5c_check() -> bool:
-	var chasing := 0
+	var chasing: int = 0
 	for n: Node in get_tree().get_nodes_in_group("npc"):
-		var npc := n as NPC
+		var npc: NPC = n as NPC
 		if npc and npc.faction == "manglares" and npc.hostile and npc.state != NPC.S.DEAD and npc.global_position.distance_to(player.global_position) < 60.0:
 			chasing += 1
 	return _near(_od(), 30.0) and chasing == 0 and (player.wanted == null or player.wanted.level == 0)
@@ -348,7 +348,7 @@ func _s5c_done() -> void:
 
 # ---- side quests
 func _rosa_start() -> void:
-	var rp := _friend_pos("rosa")
+	var rp = _friend_pos("rosa")
 	ctx["food"] = spawn_prop("package", rp + Vector3(1.5, 0.5, 0))
 	ctx["doors"] = _random_doors(Vector2(rp.x, rp.z), 1)
 
@@ -367,10 +367,10 @@ func _rosa_check_door() -> bool:
 	return not d.is_empty() and player.held == null and _node_pos("food").distance_to(d[0]) < 4.0
 
 func _ines_start() -> void:
-	var ip := _friend_pos("ines")
+	var ip = _friend_pos("ines")
 	var list: Array = []
 	for i in 6:
-		var p := ip + Vector3(rng.randf_range(-30, 30), 0.0, rng.randf_range(-60, 60))
+		var p = ip + Vector3(rng.randf_range(-30, 30), 0.0, rng.randf_range(-60, 60))
 		p.y = maxf(data.terrain_height(p.x, p.z), data.water_y + 0.1) + 0.3
 		list.append(spawn_prop("bottle", p))
 	ctx["bottles"] = list
@@ -379,8 +379,8 @@ func _ines_marker() -> Vector3:
 	return _friend_pos("ines")
 
 func _ines_check() -> bool:
-	var ip := _friend_pos("ines")
-	var n := 0
+	var ip = _friend_pos("ines")
+	var n: int = 0
 	for b: Variant in ctx.get("bottles", []):
 		if b == null or not is_instance_valid(b):
 			n += 1
@@ -410,7 +410,7 @@ func _race_check() -> bool:
 		Audio.play_ui("cash")
 	objective_changed.emit("Checkpoint %d / %d    %.1f s" % [int(ctx["cp"]), cps.size(), float(ctx["race_t"])])
 	if int(ctx["cp"]) >= cps.size():
-		var bonus := maxi(0, int((90.0 - float(ctx["race_t"])) * 25.0))
+		var bonus: int = maxi(0, int((90.0 - float(ctx["race_t"])) * 25.0))
 		Game.add_cash(bonus, "Race time bonus")
 		return true
 	return false
@@ -435,12 +435,12 @@ func _hotspot(id: String) -> Vector3:
 
 func _random_doors(near: Vector2, n: int) -> Array:
 	var out: Array = []
-	var bs := data.buildings_near(near, 350.0)
+	var bs = data.buildings_near(near, 350.0)
 	bs.shuffle()
 	for b: Dictionary in bs:
 		var door: Variant = b.get("door")
 		if door is Array and Vector2(float(door[0]), float(door[1])).distance_to(near) > 120.0:
-			var a := float(door[2])
+			var a: float = float(door[2])
 			out.append(Vector3(float(door[0]) + sin(a) * 1.5, data.walk_y, float(door[1]) + cos(a) * 1.5))
 			if out.size() >= n:
 				break
@@ -467,7 +467,7 @@ func available(fid: String) -> String:
 		var d: Dictionary = defs[id]
 		if String(d["giver"]) != fid or Game.flags.get("done_" + id, false) or id == active:
 			continue
-		var req := String(d.get("requires", ""))
+		var req: String = String(d.get("requires", ""))
 		if req != "" and not Game.flags.get("done_" + req, false):
 			continue
 		return id
@@ -475,10 +475,10 @@ func available(fid: String) -> String:
 
 ## Dialogue hook: a [label, callable] choice if this friend has work for you.
 func friend_offer(fid: String) -> Array:
-	var id := available(fid)
+	var id = available(fid)
 	if id == "" or active != "":
 		return []
-	var title := String(defs[id]["title"])
+	var title: String = String(defs[id]["title"])
 	return ["Got any work for me? (%s)" % title, start.bind(id)]
 
 func start(id: String) -> void:
@@ -550,7 +550,7 @@ func giver_blips() -> Array:
 	if active != "":
 		return out
 	for fid: String in Crowd.FRIENDS:
-		var id := available(fid)
+		var id = available(fid)
 		if id != "":
 			out.append({"pos": _friend_pos(fid), "story": not defs[id].get("side", false), "label": String(Crowd.FRIENDS[fid]["name"])})
 	return out

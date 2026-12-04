@@ -21,12 +21,12 @@ var relationships: Dictionary = {}     # npc id -> int (0..100)
 var hours: float = 9.5                 # time of day, 0..24
 var day: int = 1
 var time_scale: float = 1.0 / 2.0      # game minutes per real second / 60 -> 1 day = 48 real minutes
-var paused_by_menu := false
-var qa_mode := false
+var paused_by_menu: bool = false
+var qa_mode: bool = false
 var world: Node = null                 # set by main.gd
 var player: Node = null
 var hud: Node = null
-var settings := {
+var settings = {
 	"fps_cap": 0, "vsync": false, "quality": "high", "police": "few", "volume": 0.8, "voice_volume": 0.85,
 	"show_fps": true, "mouse_sens": 0.0025, "invert_y": false, "ragdoll": true, "traffic": 14, "crowd": 36,
 	"fov": 70.0, "difficulty": "relaxed",
@@ -89,28 +89,28 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------------------- input
 func _key(code: Key) -> InputEventKey:
-	var e := InputEventKey.new()
+	var e: InputEventKey = InputEventKey.new()
 	e.physical_keycode = code
 	return e
 
 func _mouse(button: MouseButton) -> InputEventMouseButton:
-	var e := InputEventMouseButton.new()
+	var e: InputEventMouseButton = InputEventMouseButton.new()
 	e.button_index = button
 	return e
 
 func _joy(button: JoyButton) -> InputEventJoypadButton:
-	var e := InputEventJoypadButton.new()
+	var e: InputEventJoypadButton = InputEventJoypadButton.new()
 	e.button_index = button
 	return e
 
 func _axis(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
-	var e := InputEventJoypadMotion.new()
+	var e: InputEventJoypadMotion = InputEventJoypadMotion.new()
 	e.axis = axis
 	e.axis_value = value
 	return e
 
 func _setup_input() -> void:
-	var map := {
+	var map = {
 		"move_forward": [_key(KEY_W), _key(KEY_UP), _axis(JOY_AXIS_LEFT_Y, -1.0)],
 		"move_back": [_key(KEY_S), _key(KEY_DOWN), _axis(JOY_AXIS_LEFT_Y, 1.0)],
 		"move_left": [_key(KEY_A), _key(KEY_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0)],
@@ -158,7 +158,7 @@ func _setup_input() -> void:
 func load_settings() -> void:
 	if not FileAccess.file_exists(SETTINGS_PATH):
 		return
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	var f = FileAccess.open(SETTINGS_PATH, FileAccess.READ)
 	if f == null:
 		return
 	var d: Variant = JSON.parse_string(f.get_as_text())
@@ -168,14 +168,14 @@ func load_settings() -> void:
 				settings[k] = d[k]
 
 func save_settings() -> void:
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	var f = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(settings, "\t"))
 
 func apply_settings() -> void:
 	Engine.max_fps = int(settings.fps_cap)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
-	var vp := get_viewport()
+	var vp = get_viewport()
 	match String(settings.quality):
 		"low":
 			vp.scaling_3d_scale = 0.67
@@ -220,7 +220,7 @@ func stat(name: String) -> float:
 	return float(stats.get(name, 0.0))
 
 func stat_add(name: String, amount: float = 1.0) -> float:
-	var v := stat(name) + amount
+	var v = stat(name) + amount
 	stats[name] = v
 	stat_changed.emit(name, v)
 	_check_stat_achievements(name, v)
@@ -287,8 +287,8 @@ func relationship(id: String) -> int:
 	return int(relationships.get(id, 0))
 
 func add_relationship(id: String, amount: int) -> int:
-	var before := relationship(id)
-	var v := clampi(before + amount, 0, 100)
+	var before = relationship(id)
+	var v: int = clampi(before + amount, 0, 100)
 	relationships[id] = v
 	if before < 40 and v >= 40:
 		unlock("new_friend")
@@ -300,7 +300,7 @@ func add_relationship(id: String, amount: int) -> int:
 # ---------------------------------------------------------------------------- voices (OS text to speech)
 var _voices: PackedStringArray = []
 var _voice_of: Dictionary = {}
-var _utterance := 0
+var _utterance: int = 0
 
 func voices() -> PackedStringArray:
 	if _voices.is_empty() and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
@@ -310,15 +310,15 @@ func voices() -> PackedStringArray:
 func voice_for(speaker: String, female: bool) -> String:
 	if _voice_of.has(speaker):
 		return _voice_of[speaker]
-	var all := DisplayServer.tts_get_voices() if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) else []
-	var pick := ""
+	var all = DisplayServer.tts_get_voices() if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) else []
+	var pick: String = ""
 	var candidates: Array[String] = []
 	for v: Dictionary in all:
-		var lang := String(v.get("language", ""))
+		var lang: String = String(v.get("language", ""))
 		if not lang.begins_with("en"):
 			continue
-		var nm := String(v.get("name", "")).to_lower()
-		var is_f := nm.contains("zira") or nm.contains("aria") or nm.contains("jenny") or nm.contains("susan") or nm.contains("hazel") or nm.contains("eva") or nm.contains("female") or nm.contains("ava") or nm.contains("emma") or nm.contains("michelle") or nm.contains("libby") or nm.contains("sonia")
+		var nm = String(v.get("name", "")).to_lower()
+		var is_f = nm.contains("zira") or nm.contains("aria") or nm.contains("jenny") or nm.contains("susan") or nm.contains("hazel") or nm.contains("eva") or nm.contains("female") or nm.contains("ava") or nm.contains("emma") or nm.contains("michelle") or nm.contains("libby") or nm.contains("sonia")
 		if is_f == female:
 			candidates.append(String(v.get("id", "")))
 	if candidates.is_empty():
@@ -332,11 +332,11 @@ func voice_for(speaker: String, female: bool) -> String:
 
 ## Speak a line out loud (OS voices) and show it as a subtitle.
 func say(speaker: String, text: String, female: bool = false, interrupt: bool = false, pitch: float = 1.0, rate: float = 1.0) -> void:
-	var secs := clampf(0.6 + text.length() * 0.062 / rate, 1.6, 9.0)
+	var secs: float = clampf(0.6 + text.length() * 0.062 / rate, 1.6, 9.0)
 	subtitle.emit(speaker, text, secs)
 	if qa_mode or not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
-	var v := voice_for(speaker, female)
+	var v = voice_for(speaker, female)
 	if v == "":
 		return
 	_utterance += 1
@@ -349,20 +349,20 @@ func is_speaking() -> bool:
 func save_game() -> void:
 	if qa_mode:
 		return
-	var d := {
+	var d = {
 		"v": 2, "cash": cash, "bank": bank, "stats": stats, "unlocked": unlocked, "flags": flags,
 		"relationships": relationships, "hours": hours, "day": day,
 	}
 	if player != null and is_instance_valid(player) and player.has_method("save_state"):
 		d["player"] = player.save_state()
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
 
 func load_game() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f = FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if f == null:
 		return
 	var d: Variant = JSON.parse_string(f.get_as_text())
@@ -386,7 +386,7 @@ func set_flag(name: String, value: Variant = true) -> void:
 
 func night_factor() -> float:
 	# 0 at day, 1 at deep night, smooth around dusk/dawn
-	var h := hours
+	var h = hours
 	if h >= 7.0 and h <= 18.0:
 		return 0.0
 	if h > 18.0 and h < 20.0:

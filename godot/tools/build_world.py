@@ -492,14 +492,109 @@ for x, z, name, kind, cuisine in D['p']:
 print('pois', len(pois))
 
 # ---------------------------------------------------------------- buildings: meshes + metadata
+# Miami Beach architecture. Styles (index packed into UV2 for the facade shader):
+#   0 Art Deco apartment   1 Art Deco hotel (fin + neon)   2 glass condo tower   3 parking garage
+#   4 commercial storefront 5 Mediterranean house (hip tile roof)   6 Streamline Moderne (rounded corners)
+#   7 Mediterranean Revival apartment/shops   8 MiMo slab with balcony bands   9 church
 COMMERCIAL_STREETS = ('Washington Avenue', 'Lincoln Road', 'Collins Avenue', 'Ocean Drive', 'Española Way', '5th Street', 'Alton Road', 'Lenox Avenue', 'Espanola Way')
+DECO_STREETS = ('Ocean Drive', 'Collins Avenue', 'Washington Avenue')
 street_lines = [r for r in roads if r['name'] in COMMERCIAL_STREETS]
 st_tree = STRtree([r['line'] for r in street_lines]) if street_lines else None
 poi_pts = [(Point(p['x'], p['z']), p) for p in pois if p['k'] not in ('bench',)]
 poi_tree = STRtree([pp for pp, _ in poi_pts])
 all_road_tree = STRtree([r['line'] for r in roads])
-PALETTE = 12
+road_near = road_area.buffer(SIDEWALK + 2.5)
+DECO_PAL = list(range(0, 16)); MED_PAL = list(range(16, 22)); MODERN_PAL = [6, 14, 15, 22, 23, 4]
 buildings = []
+GEO_STATS = defaultdict(int)
+
+def quad(mesh, p0, p1, p2, p3, n, uv2, uvs=None):
+    """Add a quad p0-p1-p2-p3 whose front face points along normal n (glTF CCW)."""
+    uvs = uvs or [(0, 0), (1, 0), (1, 1), (0, 1)]
+    ids = [mesh.vert(tuple(p), tuple(n), uvs[k], uv2) for k, p in enumerate((p0, p1, p2, p3))]
+    e1 = np.subtract(p1, p0); e2 = np.subtract(p2, p0)
+    if np.dot(np.cross(e1, e2), n) >= 0: mesh.tri(ids[0], ids[1], ids[2]); mesh.tri(ids[0], ids[2], ids[3])
+    else: mesh.tri(ids[0], ids[2], ids[1]); mesh.tri(ids[0], ids[3], ids[2])
+
+def box(mesh, center, half, yaw, uv2, top=True, bottom=True):
+    """Oriented box: center (x,y,z), half extents (hx along edge, hy up, hz out), rotated by yaw around Y."""
+    cx, cy, cz = center; hx, hy, hz = half
+    ux = (math.cos(yaw), 0, -math.sin(yaw)); uz = (math.sin(yaw), 0, math.cos(yaw))
+    def P(sx, sy, sz):
+        return (cx + ux[0] * sx * hx + uz[0] * sz * hz, cy + sy * hy, cz + ux[2] * sx * hx + uz[2] * sz * hz)
+    faces = [((1, 0, 0), [(1, -1, -1), (1, -1, 1), (1, 1, 1), (1, 1, -1)]), ((-1, 0, 0), [(-1, -1, 1), (-1, -1, -1), (-1, 1, -1), (-1, 1, 1)]),
+             ((0, 0, 1), [(1, -1, 1), (-1, -1, 1), (-1, 1, 1), (1, 1, 1)]), ((0, 0, -1), [(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1)])]
+    if top: faces.append(((0, 1, 0), [(-1, 1, -1), (1, 1, -1), (1, 1, 1), (-1, 1, 1)]))
+    if bottom: faces.append(((0, -1, 0), [(-1, -1, 1), (1, -1, 1), (1, -1, -1), (-1, -1, -1)]))
+    for (nx, ny, nz), cs in faces:
+        n = (ux[0] * nx + uz[0] * nz, ny, ux[2] * nx + uz[2] * nz)
+        pts = [P(*c) for c in cs]
+        w = 2 * (hx if nx == 0 else hz); hgt = 2 * (hy if ny == 0 else hz)
+        quad(mesh, *pts, n, uv2, [(0, 0), (w, 0), (w, hgt), (0, hgt)])
+
+def street_edges(q):
+    """Exterior edges whose outside faces a street: [(a, b, length, outward normal (nx,nz), yaw)]."""
+    out = []
+    ring = list(q.exterior.coords)
+    from shapely.geometry import LinearRing
+    ccw = LinearRing(ring).is_ccw
+    for i in range(len(ring) - 1):
+        (x0, z0), (x1, z1) = ring[i], ring[i + 1]
+        L = math.hypot(x1 - x0, z1 - z0)
+        if L < 3.0: continue
+        dx, dz = (x1 - x0) / L, (z1 - z0) / L
+        nx, nz = (dz, -dx) if ccw else (-dz, dx)
+        mx, mz = (x0 + x1) / 2 + nx * 3.0, (z0 + z1) / 2 + nz * 3.0
+        if road_near.contains(Point(mx, mz)):
+            out.append(((x0, z0), (x1, z1), L, (nx, nz), math.atan2(dx, dz) - math.pi / 2))
+    return out
+
+def hip_roof(mesh, rect, eave, rise_ang, uv2, overhang=0.45):
+    """Hip roof over a rectangle (shapely polygon with 4 corners). Ridge runs along the long side."""
+    c = list(rect.exterior.coords)[:4]
+    e0 = math.dist(c[0], c[1]); e1 = math.dist(c[1], c[2])
+    if e0 < e1: c = c[1:] + c[:1]; e0, e1 = e1, e0
+    # c0->c1 is a long side; expand by overhang
+    cx = sum(p[0] for p in c) / 4; cz = sum(p[1] for p in c) / 4
+    ux = ((c[1][0] - c[0][0]) / e0, (c[1][1] - c[0][1]) / e0); uz = ((c[2][0] - c[1][0]) / e1, (c[2][1] - c[1][1]) / e1)
+    hl = e0 / 2 + overhang; hs = e1 / 2 + overhang
+    rise = hs * math.tan(math.radians(rise_ang))
+    def W(a, b, y): return (cx + ux[0] * a + uz[0] * b, y, cz + ux[1] * a + uz[1] * b)
+    y0 = eave - 0.05; y1 = eave + rise
+    r = max(0.0, hl - hs)      # half ridge length (0 = pyramid)
+    A, B, C, D = W(-hl, -hs, y0), W(hl, -hs, y0), W(hl, hs, y0), W(-hl, hs, y0)
+    R0, R1 = W(-r, 0, y1), W(r, 0, y1)
+    def facen(p, q, s):
+        n = np.cross(np.subtract(q, p), np.subtract(s, p)); n = n / (np.linalg.norm(n) or 1)
+        return tuple(n if n[1] >= 0 else -n)
+    quad(mesh, A, B, R1, R0, facen(A, B, R1), uv2, [(0, 0), (2 * hl, 0), (hl + r, hs * 1.2), (hl - r, hs * 1.2)])
+    quad(mesh, C, D, R0, R1, facen(C, D, R0), uv2, [(0, 0), (2 * hl, 0), (hl + r, hs * 1.2), (hl - r, hs * 1.2)])
+    for P1, P2, Rr in ((B, C, R1), (D, A, R0)):
+        n = facen(P1, P2, Rr)
+        ids = [mesh.vert(P1, n, (0, 0), uv2), mesh.vert(P2, n, (2 * hs, 0), uv2), mesh.vert(Rr, n, (hs, hs * 1.2), uv2)]
+        e1v = np.subtract(P2, P1); e2v = np.subtract(Rr, P1)
+        if np.dot(np.cross(e1v, e2v), n) >= 0: mesh.tri(ids[0], ids[1], ids[2])
+        else: mesh.tri(ids[0], ids[2], ids[1])
+    # soffit (underside of the overhang) so eaves are not see-through
+    quad(mesh, D, C, B, A, (0, -1, 0), uv2)
+    return y1
+
+def pick_style(rnd, h, a, is_hotel, is_garage, commercial, street_names, church, q):
+    on = lambda names: any(n in street_names for n in names)
+    if church: return 9
+    if is_garage: return 3
+    if h > 42: return 2
+    if on(('Española Way', 'Espanola Way')): return 7
+    if is_hotel:
+        if h > 22: return 8 if rnd.random() < 0.7 else 2
+        return 1
+    if h > 22: return 8 if rnd.random() < 0.6 else 2
+    if h < 8.2 and a < 320: return 5 if rnd.random() < 0.7 else (6 if rnd.random() < 0.5 else 0)
+    if commercial and on(('Lincoln Road', 'Washington Avenue', '5th Street', 'Alton Road')):
+        return [4, 4, 0, 6, 7][rnd.randrange(5)]
+    if on(DECO_STREETS): return [0, 0, 6, 1][rnd.randrange(4)]
+    return [0, 0, 0, 6, 6, 7, 7, 8][rnd.randrange(8)]
+
 for bi, (q, m) in enumerate(bpolys):
     c = q.representative_point()
     tag_h = m.get('h')
@@ -507,15 +602,17 @@ for bi, (q, m) in enumerate(bpolys):
     near = poi_tree.query(q.buffer(3))
     near_pois = [poi_pts[i][1] for i in near]
     kinds_near = [p['k'] for p in near_pois]
-    on_comm = False
+    street_names = set()
     if st_tree is not None:
-        cand = st_tree.query(q.buffer(14))
-        on_comm = len(cand) > 0
+        for i in st_tree.query(q.buffer(14)): street_names.add(street_lines[i]['name'])
+    on_comm = bool(street_names)
     nm = (m.get('n') or '')
     is_hotel = 'hotel' in kinds_near or m.get('k') == 'hotel' or any(w in nm for w in ('Hotel', 'Inn', 'Suites', 'Resort'))
     is_garage = 'Garage' in nm or 'Parking' in nm or m.get('t') == 'parking' or m.get('k') == 'parking'
     is_bank = 'bank' in kinds_near or 'Bank' in nm
+    church = 'place_of_worship' in kinds_near or m.get('t') in ('church', 'chapel') or m.get('k') == 'place_of_worship'
     commercial = on_comm or any(k in ('restaurant', 'cafe', 'clothes', 'shoes', 'bar', 'fast_food', 'convenience', 'supermarket', 'ice_cream', 'bank', 'beauty', 'gift') for k in kinds_near) or m.get('t') in ('retail', 'commercial')
+    rnd = random.Random(bi * 7919 + 13)
     if tag_h: h = max(3.5, float(tag_h))
     else:
         if a < 120: h = 6.8
@@ -523,40 +620,133 @@ for bi, (q, m) in enumerate(bpolys):
         elif a < 1500: h = 13.5 if (is_hotel or commercial) else 10.5
         elif a < 5000: h = 16.0
         else: h = 19.0
-        h *= 0.92 + 0.16 * random.random()
+        h *= 0.92 + 0.16 * rnd.random()
     mh = float(m.get('mh', 0) or 0)
-    if h > 40: style = 2
-    elif is_garage: style = 3
-    elif is_hotel: style = 1
-    elif commercial: style = 4
-    elif h < 8 and a < 260: style = 5
-    else: style = 0
-    rnd = random.Random(bi * 7919)
-    pal = rnd.randrange(PALETTE)
+    style = pick_style(rnd, h, a, is_hotel, is_garage, commercial, street_names, church, q)
+    # Streamline Moderne: round the convex corners of the footprint
+    if style == 6 and a > 80:
+        rq = q.buffer(-1.6, join_style=2).buffer(1.6, join_style=1, resolution=4)
+        if not rq.is_empty and rq.geom_type == 'Polygon' and rq.area > 0.88 * a:
+            q = rq
+    if style in (5, 7, 9): pal = MED_PAL[rnd.randrange(len(MED_PAL))]
+    elif style in (2, 8): pal = MODERN_PAL[rnd.randrange(len(MODERN_PAL))]
+    elif style == 3: pal = 15
+    else: pal = DECO_PAL[rnd.randrange(len(DECO_PAL))]
+    variant = rnd.randrange(8)
     seed = rnd.randrange(256)
-    col = (int(pal * 255 / (PALETTE - 1)), int(style * 255 / 7), int(min(255, h)), seed)
-    # UV2.y packs flags exactly in a float: commercial + 2*style + 16*palette + 256*seed (vertex colours could be colour-converted)
-    uv2 = (h, float((1 if (commercial or is_hotel) else 0) + 2 * style + 16 * pal + 256 * seed))
+    is_comm = 1 if (commercial or is_hotel or style in (4, 7)) else 0
+    # UV2 = (height, flags) with flags = commercial + 2*style + 32*palette + 1024*variant + 8192*seed (exact in a float)
+    uv2 = (h, float(is_comm + 2 * style + 32 * pal + 1024 * variant + 8192 * seed))
     key = chunk_of(c.x, c.y)
-    # facade walls (exterior + courtyards)
-    add_wall_ring(q.exterior.coords, mh, h, 'facade', outward=True, col=col, uv2=uv2, key=key)
+    add_wall_ring(q.exterior.coords, mh, h, 'facade', outward=True, uv2=uv2, key=key)
     for hole in q.interiors:
-        add_wall_ring(hole.coords, mh, h, 'facade', outward=False, col=col, uv2=uv2, key=key)
-    # roof + parapet
+        add_wall_ring(hole.coords, mh, h, 'facade', outward=False, uv2=uv2, key=key)
+    # ---- roof
+    roof_top = h
+    rect = q.minimum_rotated_rectangle
+    hip_ok = style in (5, 7, 9) and h < 16 and rect.geom_type == 'Polygon' and a / max(rect.area, 1) > 0.8 and min(
+        math.dist(*list(rect.exterior.coords)[0:2]), math.dist(*list(rect.exterior.coords)[1:3])) < 24
     inner = q.buffer(-0.32, join_style=2)
-    roof_mat = 'roof_tile' if style == 5 else 'roof'
-    if style != 5 and not inner.is_empty and inner.area > 4:
-        add_flat_polygon(inner, h, roof_mat, col=col, uv2=uv2)
+    if hip_ok:
+        add_flat_polygon(q, h - 0.02, 'roof', uv2=uv2)      # attic floor (walkable under the eaves)
+        roof_top = hip_roof(M(key, 'roof_tile'), rect, h, 24 if style == 5 else 20, uv2)
+        GEO_STATS['hip_roofs'] += 1
+    elif not inner.is_empty and inner.area > 4:
+        par = 0.95 if style != 2 else 1.2
+        add_flat_polygon(inner, h, 'roof', uv2=uv2)
         cap = fixpoly(q.difference(inner))
-        add_flat_polygon(cap, h + 0.95, 'parapet', col=col, uv2=uv2)
-        add_wall_ring(q.exterior.coords, h, h + 0.95, 'facade', outward=True, col=col, uv2=uv2, key=key)
-        for hole in q.interiors: add_wall_ring(hole.coords, h, h + 0.95, 'facade', outward=False, col=col, uv2=uv2, key=key)
+        add_flat_polygon(cap, h + par, 'roof_tile' if style in (7, 9) else 'parapet', uv2=uv2)
+        add_wall_ring(q.exterior.coords, h, h + par, 'facade', outward=True, uv2=uv2, key=key)
+        for hole in q.interiors: add_wall_ring(hole.coords, h, h + par, 'facade', outward=False, uv2=uv2, key=key)
         for qi in polys(inner):
-            add_wall_ring(qi.exterior.coords, h, h + 0.95, 'parapet', outward=False, col=col, uv2=uv2, key=key)
-            for hole in qi.interiors: add_wall_ring(hole.coords, h, h + 0.95, 'parapet', outward=True, col=col, uv2=uv2, key=key)
+            add_wall_ring(qi.exterior.coords, h, h + par, 'parapet', outward=False, uv2=uv2, key=key)
+            for hole in qi.interiors: add_wall_ring(hole.coords, h, h + par, 'parapet', outward=True, uv2=uv2, key=key)
+        roof_top = h + par
+        # Deco stepped crown / glass tower setback: a smaller block on top
+        if style in (0, 1, 2, 8) and a > 220 and h > 9:
+            step = q.buffer(-(2.8 if style != 2 else 1.6), join_style=2)
+            if not step.is_empty and step.geom_type == 'Polygon' and step.area > 30:
+                sh = {0: 1.8, 1: 2.4, 2: 5.0, 8: 3.0}[style]
+                add_wall_ring(step.exterior.coords, h, h + sh, 'facade', outward=True, uv2=(h + sh, uv2[1]), key=key)
+                add_flat_polygon(step, h + sh, 'parapet' if style != 2 else 'roof', uv2=uv2)
+                roof_top = h + sh
+                GEO_STATS['crowns'] += 1
     else:
-        add_flat_polygon(q, h, roof_mat, col=col, uv2=uv2)
-    # frontage: nearest road side for door placement
+        add_flat_polygon(q, h, 'roof', uv2=uv2)
+    # ---- facade details on street-facing walls (real geometry: they cast shadows)
+    edges = street_edges(q) if style not in (3,) else []
+    trim = M(key, 'trim')
+    # storey layout: must match shaders/facade.gdshader exactly so ledges and balconies line up with windows
+    floor_h = 3.5 if style == 2 else (3.0 if style == 8 else 3.25 + 0.2 * (variant & 1))
+    ground_h = 4.2 if (is_comm or style == 4) else floor_h
+    upper = max(h - ground_h - 0.9, 1.0)
+    storeys = max(1, int(math.floor(upper / floor_h + 0.4)))
+    floor_h = upper / storeys
+    sign = None
+    if edges and a > 40:
+        longest = max(edges, key=lambda e: e[2])
+        for (p0, p1, L, (nx, nz), yaw) in edges:
+            if L > 70: continue
+            ex, ez = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
+            mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+            if style in (0, 1, 6, 7) and h < 30:
+                # eyebrow ledges over each row of windows (Art Deco / Streamline signature)
+                proj = 0.55 if style != 7 else 0.35
+                for k in range(storeys):
+                    y = ground_h + floor_h * (k + 0.85)
+                    cx_, cz_ = mid[0] + nx * proj * 0.5, mid[1] + nz * proj * 0.5
+                    box(trim, (cx_, y, cz_), (L / 2 - 0.25, 0.06, proj / 2), -math.atan2(ez, ex), uv2)
+                    GEO_STATS['eyebrows'] += 1
+            if style == 6 and h < 25:
+                # streamline speed bands: three thin horizontal ribs near a corner
+                for k in range(3):
+                    box(trim, (mid[0] + nx * 0.08, ground_h + 0.6 + k * 0.35, mid[1] + nz * 0.08), (L / 2, 0.04, 0.08), -math.atan2(ez, ex), uv2)
+            if style in (8, 2) and h > 9:
+                # balcony slabs with glass rails on every floor
+                depth = 1.4 if style == 8 else 1.1
+                for k in range(storeys):
+                    y = ground_h + floor_h * k + 0.02
+                    cx_, cz_ = mid[0] + nx * depth * 0.5, mid[1] + nz * depth * 0.5
+                    box(trim, (cx_, y, cz_), (L / 2 - 0.3, 0.09, depth / 2), -math.atan2(ez, ex), uv2)
+                    box(M(key, 'rail'), (mid[0] + nx * (depth - 0.03), y + 0.55, mid[1] + nz * (depth - 0.03)), (L / 2 - 0.3, 0.46, 0.02), -math.atan2(ez, ex), uv2, top=True, bottom=False)
+                    GEO_STATS['balconies'] += 1
+            if is_comm and style in (1, 4, 6, 7, 0) and L > 4:
+                # storefront awning: sloped canopy over the ground floor
+                aw = M(key, 'awning')
+                out = 1.5
+                w = L / 2 - 0.4
+                b0 = (mid[0] - ex * w, 3.45, mid[1] - ez * w); b1 = (mid[0] + ex * w, 3.45, mid[1] + ez * w)
+                f1 = (b1[0] + nx * out, 2.85, b1[2] + nz * out); f0 = (b0[0] + nx * out, 2.85, b0[2] + nz * out)
+                n_up = (nx * 0.37, 0.93, nz * 0.37)
+                quad(aw, b0, b1, f1, f0, n_up, uv2, [(0, 0), (2 * w, 0), (2 * w, out), (0, out)])
+                quad(aw, f0, f1, b1, b0, (-n_up[0], -n_up[1], -n_up[2]), uv2, [(0, 0), (2 * w, 0), (2 * w, out), (0, out)])
+                # valance (front skirt)
+                quad(aw, f0, f1, (f1[0], 2.55, f1[2]), (f0[0], 2.55, f0[2]), (nx, 0, nz), uv2, [(0, 0), (2 * w, 0), (2 * w, 0.3), (0, 0.3)])
+                GEO_STATS['awnings'] += 1
+        # Art Deco hotels: a vertical fin (pylon) rising above the roof in the middle of the main facade
+        p0, p1, L, (nx, nz), yaw = longest
+        if style == 1 or (style == 0 and h > 9.5 and rnd.random() < 0.45):
+            ex, ez = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
+            mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+            top = roof_top + (3.8 if style == 1 else 2.2)
+            fy0 = ground_h + 0.3
+            box(trim, (mid[0] + nx * 0.45, (fy0 + top) / 2, mid[1] + nz * 0.45), (0.32, (top - fy0) / 2, 0.45), -math.atan2(ez, ex), uv2)
+            # spire / finial
+            box(trim, (mid[0] + nx * 0.45, top + 0.6, mid[1] + nz * 0.45), (0.12, 0.6, 0.18), -math.atan2(ez, ex), uv2)
+            GEO_STATS['fins'] += 1
+            sign = {'x': round(mid[0] + nx * 0.95, 2), 'y': round((fy0 + top) / 2 + 0.6, 2), 'z': round(mid[1] + nz * 0.95, 2),
+                    'yaw': round(math.atan2(nx, nz), 3), 'vertical': True, 'len': round(top - fy0, 1)}
+        elif is_comm and style in (4, 7, 6) and h > 6:
+            mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+            sign = {'x': round(mid[0] + nx * 0.12, 2), 'y': round(min(h - 0.9, ground_h + 0.55), 2), 'z': round(mid[1] + nz * 0.12, 2),
+                    'yaw': round(math.atan2(nx, nz), 3), 'vertical': False, 'len': round(min(L * 0.7, 12.0), 1)}
+    if style == 9:
+        # church bell tower at the corner nearest the street
+        cc = list(q.exterior.coords)[0]
+        box(M(key, 'facade'), (cc[0], (h + 9) / 2, cc[1]), (1.7, (h + 9) / 2, 1.7), 0.0, (h + 9, uv2[1]))
+        GEO_STATS['bell_towers'] += 1
+    GEO_STATS['style_%d' % style] += 1
+    # ---- frontage / door
     door = None
     best = None
     for i in all_road_tree.query(q.buffer(25)):
@@ -566,20 +756,22 @@ for bi, (q, m) in enumerate(bpolys):
     if best:
         r = best[1]
         pr = r['line'].interpolate(r['line'].project(c))
-        # door = point on the footprint boundary closest to the road
         bp = q.exterior.interpolate(q.exterior.project(pr))
         dx, dz = pr.x - bp.x, pr.y - bp.y; L = math.hypot(dx, dz) or 1
         door = [round(bp.x, 2), round(bp.y, 2), round(math.atan2(dx / L, dz / L), 3), r['name']]
     name = ''
-    kind = 'bank' if is_bank else 'hotel' if is_hotel else 'garage' if is_garage else ('shop' if commercial else 'home')
+    kind = 'bank' if is_bank else 'hotel' if is_hotel else 'garage' if is_garage else ('church' if church else ('shop' if commercial else 'home'))
     shop_kind = next((k for k in kinds_near if k not in ('bench',)), '')
-    if nm or near_pois:
-        base_kind = 'hotel' if is_hotel else 'bank' if is_bank else (shop_kind or 'clothes')
+    if nm or near_pois or style == 1:
+        base_kind = 'hotel' if (is_hotel or style == 1) else 'bank' if is_bank else (shop_kind or 'clothes')
         name = invent(base_kind, nm + str(bi))
     minx, minz, maxx, maxz = q.bounds
-    buildings.append({'i': bi, 'c': [round(c.x, 1), round(c.y, 1)], 'h': round(h, 1), 'a': int(a), 's': style, 'p': pal, 'k': kind, 'sk': shop_kind,
-                      'n': name, 'door': door, 'bb': [round(minx, 1), round(minz, 1), round(maxx, 1), round(maxz, 1)],
-                      'fp': [[round(x, 1), round(z, 1)] for x, z in list(q.exterior.coords)[:-1]] if a < 4000 else None})
+    entry = {'i': bi, 'c': [round(c.x, 1), round(c.y, 1)], 'h': round(h, 1), 'top': round(roof_top, 1), 'a': int(a), 's': style, 'p': pal, 'k': kind, 'sk': shop_kind,
+             'n': name, 'door': door, 'bb': [round(minx, 1), round(minz, 1), round(maxx, 1), round(maxz, 1)],
+             'fp': [[round(x, 1), round(z, 1)] for x, z in list(q.exterior.coords)[:-1]] if a < 4000 else None}
+    if sign and name: entry['sign'] = sign; entry['neon'] = seed % 6
+    buildings.append(entry)
+print('building styles', dict(sorted(GEO_STATS.items())))
 print('building meshes done')
 
 # ---------------------------------------------------------------- trees, palms, lamps
@@ -691,7 +883,7 @@ def write_glb(path, chunks):
             UV = np.array(mesh.uv, np.float32); UV2 = np.array(mesh.uv2, np.float32); C = np.array(mesh.col, np.uint8)
             I = np.array(mesh.idx, np.uint32)
             attrs = {'POSITION': acc(P, 5126, 'VEC3', 34962, minmax=True), 'NORMAL': acc(N, 5126, 'VEC3', 34962), 'TEXCOORD_0': acc(UV, 5126, 'VEC2', 34962)}
-            if mat in ('facade', 'roof', 'roof_tile', 'parapet'):
+            if mat in ('facade', 'roof', 'roof_tile', 'parapet', 'trim', 'awning', 'rail'):
                 attrs['TEXCOORD_1'] = acc(UV2, 5126, 'VEC2', 34962)
             prim = {'attributes': attrs, 'indices': acc(I, 5125, 'SCALAR', 34963), 'material': matidx[mat]}
             meshes.append({'name': f'{mat}_{cx}_{cz}', 'primitives': [prim]})

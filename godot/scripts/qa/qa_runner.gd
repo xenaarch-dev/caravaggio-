@@ -8,9 +8,9 @@ extends Node
 var main: Node
 var p: Player
 var results: Array = []
-var shots := 0
+var shots: int = 0
 var only: PackedStringArray = []
-var _t0 := 0
+var _t0: int = 0
 
 func run(m: Node) -> void:
 	main = m
@@ -22,7 +22,7 @@ func run(m: Node) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://qa"))
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await _wait(1.0)
-	var scenarios := [
+	var scenarios = [
 		["boot", _boot], ["walk", _walk], ["curb", _curb], ["jump", _jump], ["ladder_truck", _ladder_truck], ["drive", _drive],
 		["swim", _swim], ["cat", _cat], ["dog", _dog], ["crowd", _crowd], ["talk", _talk], ["traffic", _traffic],
 		["mission", _mission], ["night", _night], ["perf", _perf],
@@ -30,9 +30,9 @@ func run(m: Node) -> void:
 	for sc: Array in scenarios:
 		if not only.is_empty() and not only.has(sc[0]):
 			continue
-		var ok := false
-		var note := ""
-		var t := Time.get_ticks_msec()
+		var ok: bool = false
+		var note: String = ""
+		var t = Time.get_ticks_msec()
 		var r: Variant = await (sc[1] as Callable).call()
 		if r is Array:
 			ok = bool(r[0])
@@ -40,13 +40,13 @@ func run(m: Node) -> void:
 		_release_all()
 		results.append({"name": sc[0], "ok": ok, "note": note, "ms": Time.get_ticks_msec() - t})
 		print("[QA] %s %s  %s" % ["PASS" if ok else "FAIL", sc[0], note])
-	var fails := 0
+	var fails: int = 0
 	for r2: Dictionary in results:
 		if not r2["ok"]:
 			fails += 1
-	var report := {"date": Time.get_datetime_string_from_system(), "passed": results.size() - fails, "failed": fails, "results": results,
+	var report = {"date": Time.get_datetime_string_from_system(), "passed": results.size() - fails, "failed": fails, "results": results,
 		"gpu": RenderingServer.get_video_adapter_name(), "secs": (Time.get_ticks_msec() - _t0) / 1000.0}
-	var f := FileAccess.open("user://qa/report.json", FileAccess.WRITE)
+	var f = FileAccess.open("user://qa/report.json", FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(report, "\t"))
 	print("[QA] %d passed, %d failed. Report: %s" % [results.size() - fails, fails, ProjectSettings.globalize_path("user://qa/report.json")])
@@ -79,7 +79,7 @@ func _release_all() -> void:
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	shots += 1
-	var img := get_viewport().get_texture().get_image()
+	var img = get_viewport().get_texture().get_image()
 	img.save_png("user://qa/%02d_%s.png" % [shots, name])
 
 func _teleport(pos: Vector3, yaw: float = 0.0) -> void:
@@ -93,27 +93,27 @@ func _teleport(pos: Vector3, yaw: float = 0.0) -> void:
 	await _frames(6)
 
 func _ground_y(x: float, z: float) -> float:
-	var space := p.get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 200, z), Vector3(x, -20, z), 1)
-	var hit := space.intersect_ray(q)
+	var space = p.get_world_3d().direct_space_state
+	var q = PhysicsRayQueryParameters3D.create(Vector3(x, 200, z), Vector3(x, -20, z), 1)
+	var hit = space.intersect_ray(q)
 	return (hit.position as Vector3).y if not hit.is_empty() else 0.0
 
 # ---------------------------------------------------------------------------- scenarios
 func _boot() -> Array:
-	var meshes := main.world.chunk_root.find_children("*", "MeshInstance3D", true, false).size()
+	var meshes = main.world.chunk_root.find_children("*", "MeshInstance3D", true, false).size()
 	await _wait(1.5)
 	await _shot("boot")
-	var on_floor := p.is_on_floor()
+	var on_floor = p.is_on_floor()
 	return [meshes > 200 and on_floor, "city meshes %d, on floor %s, y %.2f" % [meshes, on_floor, p.global_position.y]]
 
 func _walk() -> Array:
-	var a := p.global_position
+	var a = p.global_position
 	await _hold("move_forward", 2.0)
-	var d1 := Vector2(p.global_position.x - a.x, p.global_position.z - a.z).length()
+	var d1 = Vector2(p.global_position.x - a.x, p.global_position.z - a.z).length()
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
 	await _wait(1.2)
-	var sp := p.model.speed
+	var sp = p.model.speed
 	await _shot("sprint")
 	Input.action_release("sprint")
 	Input.action_release("move_forward")
@@ -129,24 +129,24 @@ func _curb() -> Array:
 	if e.is_empty():
 		return [false, "no residential street"]
 	var poly: PackedVector2Array = e["poly"]
-	var r := WorldData.along(poly, float(e["len"]) * 0.5)
+	var r = WorldData.along(poly, float(e["len"]) * 0.5)
 	var c: Vector2 = r[0]
 	var dir: Vector2 = r[1]
-	var right := Vector2(-dir.y, dir.x)
-	var start := c + right * (float(e["w"]) * 0.5 - 1.2)
-	var yaw := atan2(-right.x, -right.y)
+	var right: Vector2 = Vector2(-dir.y, dir.x)
+	var start = c + right * (float(e["w"]) * 0.5 - 1.2)
+	var yaw: float = atan2(-right.x, -right.y)
 	await _teleport(Vector3(start.x, 0.6, start.y), yaw)
 	await _hold("move_forward", 1.6)
-	var y := p.global_position.y
+	var y = p.global_position.y
 	return [y > main.data.walk_y - 0.06, "after crossing curb y=%.2f (sidewalk %.2f)" % [y, main.data.walk_y]]
 
 func _jump() -> Array:
 	await _frames(10)
-	var y0 := p.global_position.y
+	var y0 = p.global_position.y
 	Input.action_press("jump")
 	await _frames(3)
 	Input.action_release("jump")
-	var peak := y0
+	var peak = y0
 	for i in 40:
 		await get_tree().physics_frame
 		peak = maxf(peak, p.global_position.y)
@@ -160,8 +160,8 @@ func _ladder_truck() -> Array:
 	var ladder: Prop = sp["ladder"]
 	var wall: Dictionary = sp["wall"]
 	var b: Dictionary = wall["b"]
-	var roof_h := float(b["h"])
-	var notes := []
+	var roof_h: float = float(b["h"])
+	var notes = []
 	# 1. pick up the ladder
 	await _teleport(ladder.global_position + Vector3(0.0, 0.3, 1.0), 0.0)
 	p.pick_up(ladder)
@@ -169,18 +169,18 @@ func _ladder_truck() -> Array:
 	notes.append("carry=%s" % (p.held == ladder))
 	await _shot("carry_ladder")
 	# 2. stand beside the truck bed and drop it in
-	var bed_world := truck.global_transform * (truck.bed.get_center() + Vector3(0, 0.6, 0))
+	var bed_world = truck.global_transform * (truck.bed.get_center() + Vector3(0, 0.6, 0))
 	await _teleport(bed_world + truck.global_transform.basis.x * 0.0 + Vector3(0, 0.6, 0), truck.rotation.y)
 	await _tap("drop")
 	await _frames(10)
-	var on_bed := ladder.get_parent() == truck
+	var on_bed = ladder.get_parent() == truck
 	notes.append("on_bed=%s" % on_bed)
 	if not on_bed:
 		# drop placed it upright or on the ground: strap it explicitly so the climb test can continue
 		truck.add_cargo(ladder)
 	# 3. stand on the bed facing the wall and put the ladder up
 	var n: Vector2 = wall["normal"]
-	var face_yaw := atan2(n.x, n.y)      # facing -n (toward the wall)
+	var face_yaw = atan2(n.x, n.y)      # facing -n (toward the wall)
 	await _teleport(truck.global_transform * Vector3(0, truck.bed.position.y + 0.15, truck.bed.get_center().z), face_yaw)
 	p.pick_up(ladder)
 	await _frames(4)
@@ -200,7 +200,7 @@ func _ladder_truck() -> Array:
 	Input.action_release("move_forward")
 	await _frames(20)
 	await _shot("on_roof")
-	var on_roof := p.global_position.y > roof_h - 0.6
+	var on_roof = p.global_position.y > roof_h - 0.6
 	notes.append("roof_h=%.1f y=%.1f ach=%s" % [roof_h, p.global_position.y, Game.unlocked.has("ladder_logic")])
 	return [on_roof and Game.unlocked.has("ladder_logic"), " ".join(notes)]
 
@@ -221,38 +221,38 @@ func _drive() -> Array:
 	await _frames(5)
 	if p.vehicle != truck:
 		return [false, "could not get in (vehicle=%s)" % p.vehicle]
-	var a := truck.global_position
+	var a = truck.global_position
 	await _hold("accelerate", 3.0)
 	await _shot("driving")
 	await _hold("brake", 1.5)
-	var moved := truck.global_position.distance_to(a)
-	var cargo_ok := ladder.get_parent() == truck
+	var moved = truck.global_position.distance_to(a)
+	var cargo_ok = ladder.get_parent() == truck
 	await _tap("vehicle")
 	await _frames(5)
 	return [moved > 8.0 and cargo_ok and p.vehicle == null, "moved %.1f m, ladder still on bed %s, top speed %.0f km/h" % [moved, cargo_ok, Game.stat("max_speed_kmh")]]
 
 func _swim() -> Array:
-	var od := main.data.spawn_point("ocean_drive", Vector2(465, -133))
-	var x := od.x
+	var od = main.data.spawn_point("ocean_drive", Vector2(465, -133))
+	var x = od.x
 	for i in 120:
 		x += 5.0
 		if main.data.terrain_height(x, od.y) < main.data.water_y - 2.5:
 			break
 	await _teleport(Vector3(x, main.data.water_y - 1.0, od.y), -PI * 0.5)
 	await _frames(20)
-	var swimming := p.state == Player.State.SWIM
-	var a := p.global_position
+	var swimming = p.state == Player.State.SWIM
+	var a = p.global_position
 	await _hold("move_forward", 2.0)
 	await _shot("swimming")
-	var d := p.global_position.distance_to(a)
+	var d = p.global_position.distance_to(a)
 	Input.action_press("dive")
 	await _wait(1.2)
 	Input.action_release("dive")
-	var depth := Game.stat("max_depth")
+	var depth = Game.stat("max_depth")
 	return [swimming and d > 2.0, "swimming %s, moved %.1f m, max depth %.1f m" % [swimming, d, depth]]
 
 func _cat() -> Array:
-	var od := main.data.spawn_point("ocean_drive", Vector2(465, -133))
+	var od = main.data.spawn_point("ocean_drive", Vector2(465, -133))
 	await _teleport(Vector3(od.x - 9.0, main.data.walk_y + 0.3, od.y), 0.0)
 	var cat: Animal = main.animals.spawn_at("cat", p.global_position + Vector3(0, 0.1, -1.4))
 	await _frames(30)
@@ -260,7 +260,7 @@ func _cat() -> Array:
 	cat.interact(p)
 	await _wait(2.5)
 	await _shot("petting_cat")
-	var ok := cat.behaviour == Animal.B.PETTED and cat._purr.playing
+	var ok = cat.behaviour == Animal.B.PETTED and cat._purr.playing
 	return [ok, "cat %s (%s) behaviour %d purring %s" % [cat.pet_name, cat.breed, cat.behaviour, cat._purr.playing]]
 
 func _dog() -> Array:
@@ -272,9 +272,9 @@ func _dog() -> Array:
 	p.cam.yaw = 0.0
 	await _tap("throw")
 	await _wait(0.6)
-	var fetching := dog.behaviour == Animal.B.FETCH
+	var fetching = dog.behaviour == Animal.B.FETCH
 	await _shot("dog_fetch")
-	var got := false
+	var got: bool = false
 	for i in 300:
 		await get_tree().physics_frame
 		if Game.unlocked.has("good_boy"):
@@ -283,23 +283,23 @@ func _dog() -> Array:
 	return [fetching, "dog %s (%s) fetching %s, brought it back %s" % [dog.pet_name, dog.breed, fetching, got]]
 
 func _crowd() -> Array:
-	var wd := main.data.spawn_point("washington", Vector2(211, -12))
+	var wd = main.data.spawn_point("washington", Vector2(211, -12))
 	await _teleport(Vector3(wd.x, main.data.walk_y + 0.5, wd.y), 0.0)
 	await _wait(6.0)
 	await _shot("crowd")
-	var roles := {}
+	var roles = {}
 	for n: Node in get_tree().get_nodes_in_group("npc"):
 		roles[String(n.get("role"))] = int(roles.get(String(n.get("role")), 0)) + 1
-	var total := get_tree().get_nodes_in_group("npc").size()
+	var total = get_tree().get_nodes_in_group("npc").size()
 	return [total >= 10, "npcs %d roles %s" % [total, JSON.stringify(roles)]]
 
 func _talk() -> Array:
 	var best: NPC = null
-	var bd := INF
+	var bd = INF
 	for n: Node in get_tree().get_nodes_in_group("npc"):
-		var npc := n as NPC
+		var npc: NPC = n as NPC
 		if npc and npc.state in [NPC.S.WALK, NPC.S.HANG] and npc.role != "cop":
-			var d := npc.global_position.distance_to(p.global_position)
+			var d = npc.global_position.distance_to(p.global_position)
 			if d < bd:
 				bd = d
 				best = npc
@@ -318,12 +318,12 @@ func _talk() -> Array:
 func _traffic() -> Array:
 	await _wait(3.0)
 	var cars: Array = main.traffic.cars
-	var pos := {}
+	var pos = {}
 	for c: Car in cars:
 		if is_instance_valid(c):
 			pos[c] = c.global_position
 	await _wait(5.0)
-	var moving := 0
+	var moving: int = 0
 	for c: Variant in pos:
 		if is_instance_valid(c) and (c as Car).global_position.distance_to(pos[c]) > 5.0:
 			moving += 1
@@ -347,20 +347,20 @@ func _night() -> Array:
 	main.world.update_time_of_day(Game.hours)
 	await _wait(1.5)
 	await _shot("night")
-	var n := Game.night_factor()
+	var n = Game.night_factor()
 	Game.hours = 10.0
 	main.world.update_time_of_day(Game.hours)
 	return [n > 0.9, "night factor %.2f" % n]
 
 func _perf() -> Array:
-	var od := main.data.spawn_point("ocean_drive", Vector2(465, -133))
+	var od = main.data.spawn_point("ocean_drive", Vector2(465, -133))
 	await _teleport(Vector3(od.x - 8.0, main.data.walk_y + 0.4, od.y), PI * 0.5)
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _wait(2.0)
-	var frames := Engine.get_frames_drawn()
-	var t := Time.get_ticks_msec()
+	var frames = Engine.get_frames_drawn()
+	var t = Time.get_ticks_msec()
 	await _wait(5.0)
-	var fps := float(Engine.get_frames_drawn() - frames) / ((Time.get_ticks_msec() - t) / 1000.0)
+	var fps = float(Engine.get_frames_drawn() - frames) / ((Time.get_ticks_msec() - t) / 1000.0)
 	await _shot("perf_ocean_drive")
 	return [fps >= 45.0, "average %.0f FPS uncapped on Ocean Drive (%s)" % [fps, RenderingServer.get_video_adapter_name()]]

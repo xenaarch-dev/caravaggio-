@@ -35,15 +35,15 @@ var pause_menu: Control
 var loading: Control
 var loading_bar: ProgressBar
 var loading_lbl: Label
-var waypoint := Vector3.ZERO
-var waypoint_label := ""
+var waypoint = Vector3.ZERO
+var waypoint_label: String = ""
 var route: PackedVector2Array = PackedVector2Array()
-var _route_t := 0.0
-var _sub_t := 0.0
-var _map_zoom := 1.0
-var _map_center := Vector2.ZERO
-var _dragging := false
-var big_open := false
+var _route_t: float = 0.0
+var _sub_t: float = 0.0
+var _map_zoom: float = 1.0
+var _map_center = Vector2.ZERO
+var _dragging: bool = false
+var big_open: bool = false
 const MINI_R := 118.0
 const MINI_SCALE := 1.6   # pixels per metre on the minimap
 
@@ -58,7 +58,7 @@ func _ready() -> void:
 	Game.hud = self
 
 func _font_label(size: int, color: Color = Color.WHITE, outline: int = 6) -> Label:
-	var l := Label.new()
+	var l: Label = Label.new()
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -72,12 +72,12 @@ func _build_loading() -> void:
 	(loading as ColorRect).color = Color(0.06, 0.03, 0.1)
 	loading.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(loading)
-	var title := _font_label(96, Color(1.0, 0.42, 0.7), 0)
+	var title = _font_label(96, Color(1.0, 0.42, 0.7), 0)
 	title.text = "CARAVAGGIO"
 	title.set_anchors_preset(Control.PRESET_CENTER)
 	title.position = Vector2(-330, -160)
 	loading.add_child(title)
-	var sub := _font_label(26, Color(0.4, 0.95, 0.92), 0)
+	var sub = _font_label(26, Color(0.4, 0.95, 0.92), 0)
 	sub.text = "SOUTH BEACH  ·  MIAMI BEACH, FLORIDA"
 	sub.set_anchors_preset(Control.PRESET_CENTER)
 	sub.position = Vector2(-250, -40)
@@ -92,7 +92,7 @@ func _build_loading() -> void:
 	loading_lbl.set_anchors_preset(Control.PRESET_CENTER)
 	loading_lbl.position = Vector2(-300, 66)
 	loading.add_child(loading_lbl)
-	var credit := _font_label(14, Color(0.6, 0.6, 0.65), 0)
+	var credit = _font_label(14, Color(0.6, 0.6, 0.65), 0)
 	credit.text = "Streets and buildings from OpenStreetMap (c) OpenStreetMap contributors, ODbL. Businesses are fictional."
 	credit.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	credit.position = Vector2(-380, -40)
@@ -105,7 +105,7 @@ func set_loading(step: String, frac: float) -> void:
 
 func hide_loading() -> void:
 	if loading:
-		var tw := create_tween()
+		var tw = create_tween()
 		tw.tween_property(loading, "modulate:a", 0.0, 0.8)
 		tw.tween_callback(loading.queue_free)
 
@@ -130,7 +130,7 @@ func build(d: WorldData, p: Player, m: Missions, w: Wanted, wb: WorldBuilder) ->
 	if missions:
 		missions.objective_changed.connect(_on_objective)
 		missions.mission_changed.connect(_on_mission)
-	var dlg := get_tree().get_first_node_in_group("dialogue")
+	var dlg = get_tree().get_first_node_in_group("dialogue")
 	if dlg:
 		dlg.choices_changed.connect(_on_choices)
 	_refresh_money()
@@ -174,7 +174,7 @@ func _build_minimap() -> void:
 	mini_rect.size = minimap.size
 	mini_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mini_mat = ShaderMaterial.new()
-	var sh := Shader.new()
+	var sh: Shader = Shader.new()
 	sh.code = MINI_SHADER
 	mini_mat.shader = sh
 	mini_mat.set_shader_parameter("map_tex", map_tex)
@@ -193,7 +193,7 @@ func _build_minimap() -> void:
 	bar_health.offset_right = 28 + MINI_R * 2
 	bar_health.offset_top = -38
 	bar_health.offset_bottom = -30
-	var sb := StyleBoxFlat.new()
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(0.35, 0.9, 0.45)
 	bar_health.add_theme_stylebox_override("fill", sb)
 	root.add_child(bar_health)
@@ -205,14 +205,14 @@ func _build_minimap() -> void:
 	bar_breath.offset_right = 28 + MINI_R * 2
 	bar_breath.offset_top = -26
 	bar_breath.offset_bottom = -20
-	var sb2 := StyleBoxFlat.new()
+	var sb2: StyleBoxFlat = StyleBoxFlat.new()
 	sb2.bg_color = Color(0.45, 0.8, 1.0)
 	bar_breath.add_theme_stylebox_override("fill", sb2)
 	bar_breath.max_value = 30.0
 	root.add_child(bar_breath)
 
 func _build_top_right() -> void:
-	var box := VBoxContainer.new()
+	var box: VBoxContainer = VBoxContainer.new()
 	box.anchor_left = 1.0
 	box.anchor_right = 1.0
 	box.offset_left = -420
@@ -296,11 +296,11 @@ func _build_texts() -> void:
 func _process(delta: float) -> void:
 	if player == null:
 		return
-	var h := int(Game.hours)
-	var m := int((Game.hours - h) * 60.0)
+	var h: int = int(Game.hours)
+	var m: int = int((Game.hours - h) * 60.0)
 	lbl_time.text = "%02d:%02d  ·  Day %d" % [h, m, Game.day]
-	var lvl := wanted.level if wanted else 0
-	var cap := wanted.cap() if wanted else 0
+	var lvl = wanted.level if wanted else 0
+	var cap = wanted.cap() if wanted else 0
 	lbl_stars.text = "★".repeat(lvl) + "☆".repeat(maxi(0, cap - lvl)) if lvl > 0 else ""
 	lbl_fps.visible = bool(Game.settings.show_fps)
 	if lbl_fps.visible:
@@ -334,37 +334,37 @@ func _process(delta: float) -> void:
 		bigmap_blips.queue_redraw()
 
 func _player_xz() -> Vector2:
-	var p := player.global_position
+	var p = player.global_position
 	if player.vehicle:
 		p = (player.vehicle as Node3D).global_position
 	return Vector2(p.x, p.z)
 
 func _world_to_uv(p: Vector2) -> Vector2:
-	var b := data.bounds
+	var b = data.bounds
 	return (p - b.position) / b.size
 
 func _update_minimap() -> void:
 	if mini_mat == null:
 		return
-	var cam_yaw := player.cam.yaw if player.cam else 0.0
-	var b := data.bounds
-	var span := Vector2(MINI_R * 2.0 / MINI_SCALE / b.size.x, MINI_R * 2.0 / MINI_SCALE / b.size.y)
+	var cam_yaw = player.cam.yaw if player.cam else 0.0
+	var b = data.bounds
+	var span: Vector2 = Vector2(MINI_R * 2.0 / MINI_SCALE / b.size.x, MINI_R * 2.0 / MINI_SCALE / b.size.y)
 	mini_mat.set_shader_parameter("center_uv", _world_to_uv(_player_xz()))
 	mini_mat.set_shader_parameter("rot", -cam_yaw)
 	mini_mat.set_shader_parameter("span", span)
 	blips.queue_redraw()
 
 func _mini_pos(world_xz: Vector2) -> Vector2:
-	var rel := (world_xz - _player_xz()) * MINI_SCALE
-	var yaw := player.cam.yaw if player.cam else 0.0
-	var c := cos(yaw)
-	var s := sin(yaw)
-	var r := Vector2(c * rel.x - s * rel.y, s * rel.x + c * rel.y)
+	var rel = (world_xz - _player_xz()) * MINI_SCALE
+	var yaw = player.cam.yaw if player.cam else 0.0
+	var c: float = cos(yaw)
+	var s: float = sin(yaw)
+	var r: Vector2 = Vector2(c * rel.x - s * rel.y, s * rel.x + c * rel.y)
 	return Vector2(MINI_R, MINI_R) + r
 
 func _clamp_r(p: Vector2, r: float) -> Vector2:
-	var c := Vector2(MINI_R, MINI_R)
-	var d := p - c
+	var c: Vector2 = Vector2(MINI_R, MINI_R)
+	var d = p - c
 	if d.length() > r:
 		return c + d.normalized() * r
 	return p
@@ -374,56 +374,56 @@ func _draw_blips() -> void:
 		return
 	# GPS route
 	if route.size() >= 2:
-		var pts := PackedVector2Array()
+		var pts: PackedVector2Array = PackedVector2Array()
 		for q in route:
 			pts.append(_mini_pos(q))
 		blips.draw_polyline(pts, Color(0.75, 0.45, 1.0, 0.95), 5.0, true)
 	# search zone
 	if wanted and wanted.level > 0:
-		var zc := _mini_pos(Vector2(wanted.search_center.x, wanted.search_center.z))
+		var zc = _mini_pos(Vector2(wanted.search_center.x, wanted.search_center.z))
 		blips.draw_circle(zc, wanted.search_radius * MINI_SCALE, Color(1, 0.1, 0.1, 0.18 + 0.08 * sin(Time.get_ticks_msec() * 0.008)))
 	# mission givers
 	if missions:
 		for gb: Dictionary in missions.giver_blips():
 			var gp: Vector3 = gb["pos"]
-			var p := _clamp_r(_mini_pos(Vector2(gp.x, gp.z)), MINI_R - 8)
+			var p = _clamp_r(_mini_pos(Vector2(gp.x, gp.z)), MINI_R - 8)
 			blips.draw_circle(p, 8, Color(1.0, 0.8, 0.2) if gb["story"] else Color(0.4, 0.85, 1.0))
 		if missions.marker != Vector3.ZERO:
-			var mp := _clamp_r(_mini_pos(Vector2(missions.marker.x, missions.marker.z)), MINI_R - 8)
+			var mp = _clamp_r(_mini_pos(Vector2(missions.marker.x, missions.marker.z)), MINI_R - 8)
 			blips.draw_circle(mp, 9, Color(1.0, 0.85, 0.15))
 			blips.draw_arc(mp, 12, 0, TAU, 24, Color(0, 0, 0), 2.0)
 	if waypoint != Vector3.ZERO:
-		var wp := _clamp_r(_mini_pos(Vector2(waypoint.x, waypoint.z)), MINI_R - 8)
+		var wp = _clamp_r(_mini_pos(Vector2(waypoint.x, waypoint.z)), MINI_R - 8)
 		blips.draw_circle(wp, 8, Color(0.8, 0.45, 1.0))
 	# vehicles and people nearby
 	for v: Node in get_tree().get_nodes_in_group("vehicle"):
-		var vp := _mini_pos(Vector2((v as Node3D).global_position.x, (v as Node3D).global_position.z))
+		var vp = _mini_pos(Vector2((v as Node3D).global_position.x, (v as Node3D).global_position.z))
 		if vp.distance_to(Vector2(MINI_R, MINI_R)) < MINI_R - 4 and v != player.vehicle:
-			var col := Color(0.3, 0.55, 1.0) if v.get("vid") == "police" else Color(0.85, 0.85, 0.85, 0.7)
+			var col = Color(0.3, 0.55, 1.0) if v.get("vid") == "police" else Color(0.85, 0.85, 0.85, 0.7)
 			blips.draw_rect(Rect2(vp - Vector2(3, 3), Vector2(6, 6)), col)
 	for n: Node in get_tree().get_nodes_in_group("npc"):
-		var npc := n as NPC
+		var npc: NPC = n as NPC
 		if npc == null or npc.state == NPC.S.DEAD:
 			continue
 		if npc.role in ["cop", "gang", "cartel", "friend"] or npc.hostile:
-			var np := _mini_pos(Vector2(npc.global_position.x, npc.global_position.z))
+			var np = _mini_pos(Vector2(npc.global_position.x, npc.global_position.z))
 			if np.distance_to(Vector2(MINI_R, MINI_R)) < MINI_R - 4:
-				var col2 := Color(0.25, 0.5, 1.0) if npc.role == "cop" else (Color(1, 0.25, 0.25) if npc.hostile else (Color(0.4, 1.0, 0.5) if npc.role == "friend" else Color(1.0, 0.6, 0.2)))
+				var col2 = Color(0.25, 0.5, 1.0) if npc.role == "cop" else (Color(1, 0.25, 0.25) if npc.hostile else (Color(0.4, 1.0, 0.5) if npc.role == "friend" else Color(1.0, 0.6, 0.2)))
 				blips.draw_circle(np, 4.5, col2)
 	# player arrow (points up = camera forward)
-	var c := Vector2(MINI_R, MINI_R)
-	var face := player.model.rotation.y if player.model else 0.0
-	var yaw := player.cam.yaw if player.cam else 0.0
-	var a := -(face - yaw)
-	var tri := PackedVector2Array([c + Vector2(0, -11).rotated(a), c + Vector2(7, 8).rotated(a), c + Vector2(-7, 8).rotated(a)])
+	var c: Vector2 = Vector2(MINI_R, MINI_R)
+	var face = player.model.rotation.y if player.model else 0.0
+	var yaw = player.cam.yaw if player.cam else 0.0
+	var a = -(face - yaw)
+	var tri: PackedVector2Array = PackedVector2Array([c + Vector2(0, -11).rotated(a), c + Vector2(7, 8).rotated(a), c + Vector2(-7, 8).rotated(a)])
 	blips.draw_colored_polygon(tri, Color(1, 1, 1))
 	blips.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color(0, 0, 0), 1.5)
 	# north marker
-	var n_dir := Vector2(0, -1).rotated(yaw)
+	var n_dir = Vector2(0, -1).rotated(yaw)
 	blips.draw_string(ThemeDB.fallback_font, c + n_dir * (MINI_R - 14) - Vector2(5, -6), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1))
 
 func _update_route() -> void:
-	var goal := Vector3.ZERO
+	var goal = Vector3.ZERO
 	if missions and missions.marker != Vector3.ZERO:
 		goal = missions.marker
 	elif waypoint != Vector3.ZERO:
@@ -431,13 +431,13 @@ func _update_route() -> void:
 	if goal == Vector3.ZERO:
 		route = PackedVector2Array()
 		return
-	var me := _player_xz()
-	var g2 := Vector2(goal.x, goal.z)
+	var me = _player_xz()
+	var g2: Vector2 = Vector2(goal.x, goal.z)
 	if me.distance_to(g2) < 30.0:
 		route = PackedVector2Array([me, g2])
 		return
-	var nodes := data.route(me, g2)
-	var pts := PackedVector2Array([me])
+	var nodes = data.route(me, g2)
+	var pts: PackedVector2Array = PackedVector2Array([me])
 	for i in nodes:
 		pts.append(data.nodes[i])
 	pts.append(g2)
@@ -463,8 +463,8 @@ func _refresh_money() -> void:
 	lbl_money.text = "$%s" % _commas(Game.cash)
 
 func _commas(n: int) -> String:
-	var s := str(absi(n))
-	var out := ""
+	var s: String = str(absi(n))
+	var out: String = ""
 	while s.length() > 3:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
@@ -476,25 +476,25 @@ func _on_subtitle(speaker: String, text: String, secs: float) -> void:
 	_sub_t = secs
 
 func _on_choices(options: Array) -> void:
-	var t := ""
+	var t: String = ""
 	for i in options.size():
 		t += "%d  %s\n" % [i + 1, options[i]]
 	lbl_choices.text = t
 
 func _on_notify(text: String, kind: String) -> void:
 	if kind == "wasted":
-		var w := _font_label(110, Color(0.85, 0.1, 0.12), 10)
+		var w = _font_label(110, Color(0.85, 0.1, 0.12), 10)
 		w.text = "WASTED"
 		w.set_anchors_preset(Control.PRESET_CENTER)
 		w.position = Vector2(-260, -90)
 		root.add_child(w)
-		var tw := create_tween()
+		var tw = create_tween()
 		tw.tween_interval(3.5)
 		tw.tween_property(w, "modulate:a", 0.0, 1.0)
 		tw.tween_callback(w.queue_free)
 		return
-	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
+	var panel: PanelContainer = PanelContainer.new()
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = {"mission": Color(0.25, 0.12, 0.02, 0.85), "money": Color(0.03, 0.2, 0.08, 0.8), "achievement": Color(0.2, 0.05, 0.25, 0.9),
 		"wanted": Color(0.3, 0.02, 0.02, 0.85), "friend": Color(0.03, 0.18, 0.2, 0.85)}.get(kind, Color(0.05, 0.05, 0.08, 0.75))
 	sb.corner_radius_top_left = 8
@@ -506,7 +506,7 @@ func _on_notify(text: String, kind: String) -> void:
 	sb.content_margin_top = 8
 	sb.content_margin_bottom = 8
 	panel.add_theme_stylebox_override("panel", sb)
-	var l := _font_label(22, Color.WHITE, 2)
+	var l = _font_label(22, Color.WHITE, 2)
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -514,7 +514,7 @@ func _on_notify(text: String, kind: String) -> void:
 	toast_box.add_child(panel)
 	if toast_box.get_child_count() > 4:
 		toast_box.get_child(0).queue_free()
-	var tw := create_tween()
+	var tw = create_tween()
 	tw.tween_interval(3.8 if kind != "achievement" else 6.0)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(panel.queue_free)
@@ -543,29 +543,29 @@ func _build_bigmap() -> void:
 	bigmap_blips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bigmap_blips.draw.connect(_draw_bigmap)
 	bigmap.add_child(bigmap_blips)
-	var help := _font_label(20, Color(0.9, 0.9, 0.95))
+	var help = _font_label(20, Color(0.9, 0.9, 0.95))
 	help.text = "SOUTH BEACH  ·  Click: set waypoint   Right click: clear   Wheel: zoom   Drag: pan   M / Esc: close"
 	help.position = Vector2(30, 20)
 	bigmap.add_child(help)
 	bigmap.gui_input.connect(_bigmap_input)
 
 func _map_px_per_m() -> float:
-	var vs := root.get_viewport_rect().size
-	var b := data.bounds
+	var vs = root.get_viewport_rect().size
+	var b = data.bounds
 	return minf(vs.x / b.size.x, vs.y / b.size.y) * _map_zoom
 
 func _map_to_screen(p: Vector2) -> Vector2:
-	var vs := root.get_viewport_rect().size
+	var vs = root.get_viewport_rect().size
 	return vs * 0.5 + (p - _map_center) * _map_px_per_m()
 
 func _screen_to_map(s: Vector2) -> Vector2:
-	var vs := root.get_viewport_rect().size
+	var vs = root.get_viewport_rect().size
 	return _map_center + (s - vs * 0.5) / _map_px_per_m()
 
 func _layout_bigmap() -> void:
-	var b := data.bounds
-	var tl := _map_to_screen(b.position)
-	var br := _map_to_screen(b.end)
+	var b = data.bounds
+	var tl = _map_to_screen(b.position)
+	var br = _map_to_screen(b.end)
 	bigmap_rect.position = tl
 	bigmap_rect.size = br - tl
 
@@ -586,7 +586,7 @@ func toggle_bigmap() -> void:
 
 func _bigmap_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
-		var mb := e as InputEventMouseButton
+		var mb: InputEventMouseButton = e as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_map_zoom = minf(_map_zoom * 1.15, 12.0)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -595,7 +595,7 @@ func _bigmap_input(e: InputEvent) -> void:
 			if mb.pressed:
 				_dragging = false
 			elif not _dragging:
-				var p := _screen_to_map(mb.position)
+				var p = _screen_to_map(mb.position)
 				set_waypoint(Vector3(p.x, 0, p.y), "marked on map")
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
 			waypoint = Vector3.ZERO
@@ -608,14 +608,14 @@ func _bigmap_input(e: InputEvent) -> void:
 
 func _draw_bigmap() -> void:
 	if route.size() >= 2:
-		var pts := PackedVector2Array()
+		var pts: PackedVector2Array = PackedVector2Array()
 		for q in route:
 			pts.append(_map_to_screen(q))
 		bigmap_blips.draw_polyline(pts, Color(0.75, 0.45, 1.0), 4.0, true)
 	if missions:
 		for gb: Dictionary in missions.giver_blips():
 			var gp: Vector3 = gb["pos"]
-			var sp := _map_to_screen(Vector2(gp.x, gp.z))
+			var sp = _map_to_screen(Vector2(gp.x, gp.z))
 			bigmap_blips.draw_circle(sp, 9, Color(1.0, 0.8, 0.2) if gb["story"] else Color(0.4, 0.85, 1.0))
 			bigmap_blips.draw_string(ThemeDB.fallback_font, sp + Vector2(12, 6), String(gb["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 		if missions.marker != Vector3.ZERO:
@@ -624,34 +624,34 @@ func _draw_bigmap() -> void:
 		bigmap_blips.draw_circle(_map_to_screen(Vector2(waypoint.x, waypoint.z)), 9, Color(0.8, 0.45, 1.0))
 	if wanted and wanted.level > 0:
 		bigmap_blips.draw_circle(_map_to_screen(Vector2(wanted.search_center.x, wanted.search_center.z)), wanted.search_radius * _map_px_per_m(), Color(1, 0.1, 0.1, 0.25))
-	var pp := _map_to_screen(_player_xz())
+	var pp = _map_to_screen(_player_xz())
 	bigmap_blips.draw_circle(pp, 8, Color.WHITE)
 	bigmap_blips.draw_arc(pp, 11, 0, TAU, 24, Color(0, 0, 0), 2.0)
 	# street names for the main roads
-	var named := {}
+	var named = {}
 	for e: Dictionary in data.edges:
-		var n := String(e.get("n", ""))
+		var n: String = String(e.get("n", ""))
 		if n == "" or named.has(n) or String(e.get("h", "")) not in ["trunk", "primary", "secondary", "tertiary"]:
 			continue
 		named[n] = true
 		var poly: PackedVector2Array = e["poly"]
-		var mid := poly[poly.size() / 2]
+		var mid = poly[poly.size() / 2]
 		bigmap_blips.draw_string(ThemeDB.fallback_font, _map_to_screen(mid), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 # ---------------------------------------------------------------------------- pause menu
 func _btn(text: String, cb: Callable, parent: Container, color: Color = Color(0.18, 0.12, 0.25)) -> Button:
-	var b := Button.new()
+	var b: Button = Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(420, 52)
 	b.add_theme_font_size_override("font_size", 22)
-	var sb := StyleBoxFlat.new()
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.corner_radius_top_left = 6
 	sb.corner_radius_top_right = 6
 	sb.corner_radius_bottom_left = 6
 	sb.corner_radius_bottom_right = 6
 	b.add_theme_stylebox_override("normal", sb)
-	var sbh := sb.duplicate() as StyleBoxFlat
+	var sbh: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
 	sbh.bg_color = color.lightened(0.25)
 	b.add_theme_stylebox_override("hover", sbh)
 	b.add_theme_stylebox_override("focus", sbh)
@@ -669,16 +669,16 @@ func _build_pause() -> void:
 	pause_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pause_menu.visible = false
 	root.add_child(pause_menu)
-	var hb := HBoxContainer.new()
+	var hb: HBoxContainer = HBoxContainer.new()
 	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hb.offset_left = 80
 	hb.offset_top = 80
 	hb.add_theme_constant_override("separation", 60)
 	pause_menu.add_child(hb)
-	var col := VBoxContainer.new()
+	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
 	hb.add_child(col)
-	var title := _font_label(64, Color(1.0, 0.42, 0.7), 0)
+	var title = _font_label(64, Color(1.0, 0.42, 0.7), 0)
 	title.text = "PAUSED"
 	col.add_child(title)
 	_btn("RESUME", toggle_pause, col, Color(0.1, 0.3, 0.2))
@@ -687,10 +687,10 @@ func _build_pause() -> void:
 	_btn("ACHIEVEMENTS", _show_panel.bind("achievements"), col)
 	_btn("CONTROLS", _show_panel.bind("controls"), col)
 	_btn("ABANDON MISSION", _abandon, col)
-	var right := ScrollContainer.new()
+	var right: ScrollContainer = ScrollContainer.new()
 	right.custom_minimum_size = Vector2(900, 860)
 	hb.add_child(right)
-	var stack := VBoxContainer.new()
+	var stack: VBoxContainer = VBoxContainer.new()
 	right.add_child(stack)
 	_settings_box = VBoxContainer.new()
 	_settings_box.add_theme_constant_override("separation", 8)
@@ -721,13 +721,13 @@ func _show_panel(which: String) -> void:
 		_build_achievements()
 
 func _cycle_row(label: String, key: String, values: Array, names: Array) -> void:
-	var hb := HBoxContainer.new()
-	var l := _font_label(22, Color.WHITE, 2)
+	var hb: HBoxContainer = HBoxContainer.new()
+	var l = _font_label(22, Color.WHITE, 2)
 	l.text = label
 	l.custom_minimum_size = Vector2(300, 0)
 	hb.add_child(l)
-	var b := Button.new()
-	var idx := values.find(Game.settings[key])
+	var b: Button = Button.new()
+	var idx = values.find(Game.settings[key])
 	b.text = String(names[maxi(idx, 0)])
 	b.custom_minimum_size = Vector2(300, 44)
 	b.add_theme_font_size_override("font_size", 20)
@@ -736,7 +736,7 @@ func _cycle_row(label: String, key: String, values: Array, names: Array) -> void
 	_settings_box.add_child(hb)
 
 func _cycle_pressed(b: Button, key: String, values: Array, names: Array) -> void:
-	var i := (values.find(Game.settings[key]) + 1) % values.size()
+	var i = (values.find(Game.settings[key]) + 1) % values.size()
 	Game.set_setting(key, values[i])
 	b.text = String(names[i])
 
@@ -748,7 +748,7 @@ func _abandon() -> void:
 func _build_settings() -> void:
 	for c in _settings_box.get_children():
 		c.queue_free()
-	var h := _font_label(36, Color(0.4, 0.95, 0.92), 0)
+	var h = _font_label(36, Color(0.4, 0.95, 0.92), 0)
 	h.text = "SETTINGS"
 	_settings_box.add_child(h)
 	_cycle_row("Frame rate cap", "fps_cap", [0, 60, 120, 144, 165, 240, 360], ["Unlimited", "60", "120", "144", "165", "240", "360"])
@@ -762,7 +762,7 @@ func _build_settings() -> void:
 	_cycle_row("FPS counter", "show_fps", [true, false], ["On", "Off"])
 	_cycle_row("Field of view", "fov", [60.0, 70.0, 80.0, 90.0], ["60", "70", "80", "90"])
 	_cycle_row("Volume", "volume", [0.0, 0.3, 0.6, 0.8, 1.0], ["Mute", "30%", "60%", "80%", "100%"])
-	var note := _font_label(16, Color(0.7, 0.7, 0.75), 0)
+	var note = _font_label(16, Color(0.7, 0.7, 0.75), 0)
 	note.text = "Smoothness: the game runs physics at 120 Hz with interpolation, so motion stays smooth at any frame rate.\nUnlimited + VSync off lets the GPU render as many frames as it can; your monitor still shows at most its refresh rate (e.g. 144 Hz)."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(800, 0)
@@ -771,18 +771,18 @@ func _build_settings() -> void:
 func _build_achievements() -> void:
 	for c in _ach_box.get_children():
 		c.queue_free()
-	var h := _font_label(36, Color(1.0, 0.8, 0.3), 0)
+	var h = _font_label(36, Color(1.0, 0.8, 0.3), 0)
 	h.text = "ACHIEVEMENTS  %d / %d" % [Game.unlocked.size(), Game.ACHIEVEMENTS.size()]
 	_ach_box.add_child(h)
 	for id: String in Game.ACHIEVEMENTS:
 		var a: Array = Game.ACHIEVEMENTS[id]
-		var got := Game.unlocked.has(id)
-		var l := _font_label(20, Color(1.0, 0.9, 0.5) if got else Color(0.6, 0.6, 0.65), 2)
+		var got = Game.unlocked.has(id)
+		var l = _font_label(20, Color(1.0, 0.9, 0.5) if got else Color(0.6, 0.6, 0.65), 2)
 		l.text = ("🏆 " if got else "🔒 ") + "%s — %s" % [a[0], a[1]]
 		_ach_box.add_child(l)
 
 func toggle_pause() -> void:
-	var on := not pause_menu.visible
+	var on = not pause_menu.visible
 	pause_menu.visible = on
 	get_tree().paused = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else (Input.MOUSE_MODE_CAPTURED if not Game.qa_mode else Input.MOUSE_MODE_VISIBLE)

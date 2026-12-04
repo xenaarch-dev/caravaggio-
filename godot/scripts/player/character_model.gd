@@ -9,24 +9,24 @@ const CHAR_DIR := "res://assets/characters/"
 static var _manifest: Array = []
 static var _scene_cache: Dictionary = {}
 
-var id := ""
+var id: String = ""
 var info: Dictionary = {}
 var model: Node3D
 var skeleton: Skeleton3D
 var anim: AnimationPlayer
 var tree: AnimationTree
 var procedural: ProceduralPose
-var speed := 0.0                # m/s, drives the blend
-var sprinting := false
-var crouched := false
-var female := false
-var height := 1.75
+var speed = 0.0                # m/s, drives the blend
+var sprinting: bool = false
+var crouched: bool = false
+var female: bool = false
+var height: float = 1.75
 var _ragdoll: PhysicalBoneSimulator3D
-var ragdolled := false
+var ragdolled: bool = false
 
 static func manifest() -> Array:
 	if _manifest.is_empty():
-		var f := FileAccess.open(CHAR_DIR + "characters.json", FileAccess.READ)
+		var f = FileAccess.open(CHAR_DIR + "characters.json", FileAccess.READ)
 		if f:
 			var d: Variant = JSON.parse_string(f.get_as_text())
 			if d is Array:
@@ -48,7 +48,7 @@ static func pick_ped(rng: RandomNumberGenerator, hint: String = "", gender: Stri
 		if gender != "" and String(e.get("g", "")) != gender:
 			continue
 		if hint != "":
-			var ok := false
+			var ok: bool = false
 			for p: String in e.get("parts", []):
 				if p.to_lower().contains(hint):
 					ok = true
@@ -67,7 +67,7 @@ func setup(cid: String) -> bool:
 	id = cid
 	info = info_of(cid)
 	female = String(info.get("g", "")) == "f" or cid == "frida"
-	var path := CHAR_DIR + cid + ".glb"
+	var path = CHAR_DIR + cid + ".glb"
 	var ps: PackedScene = _scene_cache.get(path)
 	if ps == null:
 		if not ResourceLoader.exists(path):
@@ -77,11 +77,11 @@ func setup(cid: String) -> bool:
 		_scene_cache[path] = ps
 	model = ps.instantiate() as Node3D
 	add_child(model)
-	var sk := model.find_children("*", "Skeleton3D", true, false)
+	var sk = model.find_children("*", "Skeleton3D", true, false)
 	if sk.is_empty():
 		return false
 	skeleton = sk[0]
-	var ap := model.find_children("*", "AnimationPlayer", true, false)
+	var ap = model.find_children("*", "AnimationPlayer", true, false)
 	if not ap.is_empty():
 		anim = ap[0]
 	# Godot forward is -Z: models whose toes point to +Z are turned around
@@ -99,35 +99,35 @@ func setup(cid: String) -> bool:
 	return true
 
 func _normalize_height() -> void:
-	var head := _bone("Head")
-	var foot := _bone("LeftToeBase")
+	var head = _bone("Head")
+	var foot = _bone("LeftToeBase")
 	if head < 0:
 		return
-	var rel := rel_xform(skeleton, model)
-	var hy := (rel * skeleton.get_bone_global_rest(head)).origin.y
-	var fy := 0.0
+	var rel = rel_xform(skeleton, model)
+	var hy = (rel * skeleton.get_bone_global_rest(head)).origin.y
+	var fy: float = 0.0
 	if foot >= 0:
 		fy = (rel * skeleton.get_bone_global_rest(foot)).origin.y
-	var head_to_top := 0.16
-	var raw_h := hy - fy + head_to_top
-	var target := float(info.get("height", 1.75))
+	var head_to_top: float = 0.16
+	var raw_h = hy - fy + head_to_top
+	var target: float = float(info.get("height", 1.75))
 	if id == "rafa":
 		target = 1.82
 	elif id == "frida":
 		target = 1.68
 	target = clampf(target, 1.5, 2.0)
 	if raw_h > 0.2:
-		var s := target / raw_h
+		var s = target / raw_h
 		if absf(s - 1.0) > 0.03:
 			model.scale = Vector3.ONE * s
 		height = target
 	# put the feet on the ground
-	var feet_y := fy * model.scale.y - 0.05
+	var feet_y = fy * model.scale.y - 0.05
 	model.position.y = -feet_y if absf(feet_y) > 0.02 else 0.0
 
 ## Transform of `node` relative to `ancestor` (works before the nodes enter the scene tree).
 static func rel_xform(node: Node3D, ancestor: Node3D) -> Transform3D:
-	var t := Transform3D.IDENTITY
+	var t = Transform3D.IDENTITY
 	var n: Node = node
 	while n != null and n != ancestor:
 		if n is Node3D:
@@ -137,17 +137,17 @@ static func rel_xform(node: Node3D, ancestor: Node3D) -> Transform3D:
 
 func _fix_materials() -> void:
 	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
+		var mi: MeshInstance3D = n as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(s)
+			var m = mi.mesh.surface_get_material(s)
 			if m is StandardMaterial3D:
-				var sm := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+				var sm: StandardMaterial3D = (m as StandardMaterial3D).duplicate() as StandardMaterial3D
 				sm.metallic = 0.0
 				if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 					sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 					sm.alpha_scissor_threshold = 0.45
 					sm.cull_mode = BaseMaterial3D.CULL_DISABLED
-				var nm := sm.resource_name.to_lower()
+				var nm = sm.resource_name.to_lower()
 				if nm.contains("body") or nm.contains("skin"):
 					sm.roughness = 0.55
 					sm.subsurf_scatter_enabled = true
@@ -157,7 +157,7 @@ func _fix_materials() -> void:
 func _bone(short: String) -> int:
 	if skeleton == null:
 		return -1
-	var i := skeleton.find_bone("mixamorig" + short)
+	var i = skeleton.find_bone("mixamorig" + short)
 	if i < 0:
 		i = skeleton.find_bone("mixamorig_" + short)
 	if i < 0:
@@ -175,42 +175,42 @@ func _setup_animation() -> void:
 	add_child(tree)
 	tree.anim_player = tree.get_path_to(anim)
 	# resolve track paths ("Skeleton3D:mixamorigHips") from the same root the imported AnimationPlayer uses
-	var anim_root := anim.get_node_or_null(anim.root_node)
+	var anim_root = anim.get_node_or_null(anim.root_node)
 	if anim_root:
 		tree.root_node = tree.get_path_to(anim_root)
-	var root := AnimationNodeBlendTree.new()
-	var loco := AnimationNodeBlendSpace1D.new()
+	var root: AnimationNodeBlendTree = AnimationNodeBlendTree.new()
+	var loco: AnimationNodeBlendSpace1D = AnimationNodeBlendSpace1D.new()
 	loco.min_space = 0.0
 	loco.max_space = 8.0
 	for pt: Array in [["Idle", 0.0], ["Walk", 1.45], ["Run", 4.2]]:
-		var a := AnimationNodeAnimation.new()
+		var a: AnimationNodeAnimation = AnimationNodeAnimation.new()
 		a.animation = StringName(pt[0])
 		loco.add_blend_point(a, pt[1])
-	var sneak_bs := AnimationNodeBlendSpace1D.new()
+	var sneak_bs: AnimationNodeBlendSpace1D = AnimationNodeBlendSpace1D.new()
 	sneak_bs.min_space = 0.0
 	sneak_bs.max_space = 4.0
-	var a_idle := AnimationNodeAnimation.new()
+	var a_idle: AnimationNodeAnimation = AnimationNodeAnimation.new()
 	a_idle.animation = &"Sneak"
 	sneak_bs.add_blend_point(a_idle, 0.0)
-	var a_walk := AnimationNodeAnimation.new()
+	var a_walk: AnimationNodeAnimation = AnimationNodeAnimation.new()
 	a_walk.animation = &"Walk"
 	sneak_bs.add_blend_point(a_walk, 1.5)
 	root.add_node(&"loco", loco, Vector2(0, 0))
 	root.add_node(&"sneak", sneak_bs, Vector2(0, 200))
-	var crouch_blend := AnimationNodeBlend2.new()
+	var crouch_blend: AnimationNodeBlend2 = AnimationNodeBlend2.new()
 	root.add_node(&"crouch", crouch_blend, Vector2(250, 100))
-	var ts := AnimationNodeTimeScale.new()
+	var ts: AnimationNodeTimeScale = AnimationNodeTimeScale.new()
 	root.add_node(&"speed", ts, Vector2(450, 100))
-	var gesture := AnimationNodeOneShot.new()
+	var gesture: AnimationNodeOneShot = AnimationNodeOneShot.new()
 	gesture.fadein_time = 0.25
 	gesture.fadeout_time = 0.35
 	root.add_node(&"gesture", gesture, Vector2(650, 100))
-	var gesture_anim := AnimationNodeAnimation.new()
+	var gesture_anim: AnimationNodeAnimation = AnimationNodeAnimation.new()
 	gesture_anim.animation = &"Agree"
 	root.add_node(&"gesture_anim", gesture_anim, Vector2(450, 300))
-	var dance := AnimationNodeBlend2.new()
+	var dance: AnimationNodeBlend2 = AnimationNodeBlend2.new()
 	root.add_node(&"dance", dance, Vector2(850, 100))
-	var dance_anim := AnimationNodeAnimation.new()
+	var dance_anim: AnimationNodeAnimation = AnimationNodeAnimation.new()
 	dance_anim.animation = &"Samba"
 	root.add_node(&"dance_anim", dance_anim, Vector2(650, 300))
 	root.connect_node(&"crouch", 0, &"loco")
@@ -225,15 +225,15 @@ func _setup_animation() -> void:
 	tree.active = true
 	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 
-var _crouch_w := 0.0
-var _dance_w := 0.0
-var dancing := false
+var _crouch_w: float = 0.0
+var _dance_w: float = 0.0
+var dancing: bool = false
 
 func _process(delta: float) -> void:
 	if tree == null or ragdolled:
 		return
-	var s := speed
-	var scale_t := 1.0
+	var s = speed
+	var scale_t: float = 1.0
 	if s > 4.2:
 		scale_t = s / 4.2       # sprint: run faster rather than blending into nothing
 	elif s > 0.05 and s < 1.45:
@@ -250,8 +250,8 @@ func _process(delta: float) -> void:
 func gesture(name: String) -> void:
 	if tree == null or not anim.has_animation(name):
 		return
-	var root := tree.tree_root as AnimationNodeBlendTree
-	var node := root.get_node(&"gesture_anim") as AnimationNodeAnimation
+	var root: AnimationNodeBlendTree = tree.tree_root as AnimationNodeBlendTree
+	var node: AnimationNodeAnimation = root.get_node(&"gesture_anim") as AnimationNodeAnimation
 	node.animation = StringName(name)
 	tree.set("parameters/gesture/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
@@ -274,12 +274,12 @@ func go_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
 		return
 	_ragdoll = PhysicalBoneSimulator3D.new()
 	skeleton.add_child(_ragdoll)
-	var gs := skeleton.global_transform.basis.get_scale().x
+	var gs = skeleton.global_transform.basis.get_scale().x
 	for short: String in RAG_BONES:
-		var bi := _bone(short)
+		var bi = _bone(short)
 		if bi < 0:
 			continue
-		var pb := PhysicalBone3D.new()
+		var pb: PhysicalBone3D = PhysicalBone3D.new()
 		pb.name = "PB_" + short
 		pb.set("bone_name", skeleton.get_bone_name(bi))
 		pb.mass = 8.0 if short in ["Hips", "Spine", "Spine2"] else 3.0
@@ -290,21 +290,21 @@ func go_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
 		pb.collision_mask = 1
 		pb.joint_type = PhysicalBone3D.JOINT_TYPE_CONE if short in ["Neck", "Head", "LeftArm", "RightArm", "LeftUpLeg", "RightUpLeg", "Spine", "Spine2"] else PhysicalBone3D.JOINT_TYPE_HINGE
 		_ragdoll.add_child(pb)
-		var cs := CollisionShape3D.new()
+		var cs: CollisionShape3D = CollisionShape3D.new()
 		var child_short: String = RAG_CHILD.get(short, "")
-		var ci := _bone(child_short) if child_short != "" else -1
+		var ci = _bone(child_short) if child_short != "" else -1
 		if ci >= 0:
-			var d := skeleton.get_bone_rest(ci).origin
-			var length := d.length()
-			var cap := CapsuleShape3D.new()
+			var d = skeleton.get_bone_rest(ci).origin
+			var length = d.length()
+			var cap: CapsuleShape3D = CapsuleShape3D.new()
 			cap.radius = clampf(length * gs * 0.22, 0.04, 0.14) / maxf(gs, 0.0001)
 			cap.height = maxf(length, cap.radius * 2.1)
 			cs.shape = cap
-			var y := d.normalized()
-			var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+			var y = d.normalized()
+			var x = y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
 			cs.transform = Transform3D(Basis(x, y, x.cross(y)).orthonormalized(), d * 0.5)
 		else:
-			var sph := SphereShape3D.new()
+			var sph: SphereShape3D = SphereShape3D.new()
 			sph.radius = 0.1 / maxf(gs, 0.0001)
 			cs.shape = sph
 			cs.position = Vector3(0, 0.08 / maxf(gs, 0.0001), 0)
@@ -316,7 +316,7 @@ func go_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
 				(pb as PhysicalBone3D).apply_central_impulse(impulse * (0.12 if pb.name.contains("Spine") or pb.name.contains("Hips") else 0.05))
 
 func _fall_over() -> void:
-	var tw := create_tween()
+	var tw = create_tween()
 	tw.tween_property(self, "rotation:x", -PI * 0.5, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(self, "position:y", 0.25, 0.6)
 
@@ -334,7 +334,7 @@ func stop_ragdoll() -> void:
 		procedural.active = true
 
 func hips_global() -> Vector3:
-	var h := _bone("Hips")
+	var h = _bone("Hips")
 	if h < 0:
 		return global_position
 	return (skeleton.global_transform * skeleton.get_bone_global_pose(h)).origin

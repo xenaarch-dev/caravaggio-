@@ -8,8 +8,8 @@ var data: WorldData
 var world: WorldBuilder
 var player: Player
 var cars: Array[Car] = []
-var rng := RandomNumberGenerator.new()
-var _t := 0.0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _t: float = 0.0
 const CIVIL := ["compact", "coupe", "hatch", "sedan", "wagon", "offroad", "pickup", "suv", "taxi", "taxi", "sedan", "compact", "postvan", "citybus"]
 const RARE := ["goblin", "hero", "concept1"]
 
@@ -29,7 +29,7 @@ func _physics_process(delta: float) -> void:
 	if _t > 0.0 or player == null:
 		return
 	_t = 0.5
-	var pp := player.global_position
+	var pp = player.global_position
 	for c in cars.duplicate():
 		if not is_instance_valid(c):
 			cars.erase(c)
@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 		if c.global_position.distance_to(pp) > 340.0 or c.global_position.y < -20.0:
 			cars.erase(c)
 			c.queue_free()
-	var guard := 0
+	var guard: int = 0
 	while cars.size() < target_count() and guard < 6:
 		guard += 1
 		_spawn_near(pp)
@@ -48,7 +48,7 @@ func _physics_process(delta: float) -> void:
 func _spawn_near(pp: Vector3) -> void:
 	# pick a random traffic edge 120-280 m away, out of the camera's sight if possible
 	for attempt in 12:
-		var ei := rng.randi() % data.edges.size()
+		var ei = rng.randi() % data.edges.size()
 		var e: Dictionary = data.edges[ei]
 		if int(e.get("tr", 0)) != 1 or String(e.get("h", "")) in ["living_street"]:
 			continue
@@ -56,21 +56,21 @@ func _spawn_near(pp: Vector3) -> void:
 		var L: float = e["len"]
 		if L < 25.0:
 			continue
-		var s := rng.randf_range(8.0, L - 8.0)
-		var forward := true
+		var s = rng.randf_range(8.0, L - 8.0)
+		var forward: bool = true
 		if int(e.get("o", 0)) == 0 and rng.randf() < 0.5:
 			forward = false
-		var pd := WorldData.along(poly, s if forward else L - s)
+		var pd = WorldData.along(poly, s if forward else L - s)
 		var p2: Vector2 = pd[0]
-		var dist := p2.distance_to(Vector2(pp.x, pp.z))
+		var dist = p2.distance_to(Vector2(pp.x, pp.z))
 		if dist < 110.0 or dist > 290.0:
 			continue
-		var ai := TrafficAI.new()
+		var ai: TrafficAI = TrafficAI.new()
 		ai.setup(data, world, ei, forward, s)
-		var lane_pt := ai.lane_point(s)
-		var dir := ai.lane_dir(s)
-		var id := CIVIL[rng.randi() % CIVIL.size()] if rng.randf() > 0.03 else RARE[rng.randi() % RARE.size()]
-		var car := Car.new()
+		var lane_pt = ai.lane_point(s)
+		var dir = ai.lane_dir(s)
+		var id = CIVIL[rng.randi() % CIVIL.size()] if rng.randf() > 0.03 else RARE[rng.randi() % RARE.size()]
+		var car: Car = Car.new()
 		car.name = "Car_%s_%d" % [id, Time.get_ticks_msec() % 100000]
 		add_child(car)
 		if not car.setup(id):
@@ -84,7 +84,7 @@ func _spawn_near(pp: Vector3) -> void:
 
 ## A parked vehicle (not part of the traffic pool).
 func park(id: String, pos: Vector3, yaw: float) -> Car:
-	var car := Car.new()
+	var car: Car = Car.new()
 	add_child(car)
 	if not car.setup(id):
 		car.queue_free()
