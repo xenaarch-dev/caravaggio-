@@ -17,7 +17,7 @@ jobs:
       - name: Dependency audit (shipped code)
         run: npm audit --omit=dev --audit-level=high
       - run: npm run build
-      - uses: browser-actions/setup-chrome@v1
+      - uses: browser-actions/setup-chrome@v2
         id: chrome
       - name: Headless playthrough
         env: { CHROME_PATH: "${{ steps.chrome.outputs.chrome-path }}" }
