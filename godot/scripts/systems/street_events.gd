@@ -70,6 +70,8 @@ func _start_random() -> void:
 
 func _spot_ahead(min_d: float, max_d: float) -> Vector3:
 	# a sidewalk point on the road graph roughly in front of the player
+	if data.edges.is_empty():
+		return Vector3.INF
 	var fwd: Vector3 = -player.model.global_transform.basis.z
 	var here: Vector2 = Vector2(player.global_position.x, player.global_position.z)
 	for attempt in 24:
