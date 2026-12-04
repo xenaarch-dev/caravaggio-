@@ -26,6 +26,6 @@ jobs:
       - name: Headless playthrough
         env: { CHROME_PATH: "${{ steps.chrome.outputs.chrome-path }}" }
         run: node test/qa.mjs --quick
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: qa-report, path: test/out/qa.json, if-no-files-found: ignore }

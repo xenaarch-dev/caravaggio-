@@ -19,7 +19,7 @@ jobs:
         with:
           upload: ${{ github.event.repository.private && 'never' || 'always' }}
           output: codeql-results
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: codeql-sarif, path: codeql-results }
       - name: Fail on findings
         run: |
