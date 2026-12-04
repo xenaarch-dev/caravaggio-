@@ -32,6 +32,13 @@ var _talk_partner: NPC = null
 var _dead_t: float = 0.0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var crowd: Node = null
+# perception (gangs, cartel, cops): awareness builds while they can see you, decays when they can't
+var awareness: float = 0.0
+var last_known: Vector3 = Vector3.ZERO
+var _seen_t: float = 99.0           # seconds since they last saw the player
+var _perc_t: float = 0.0
+var _react_t: float = -1.0          # pending reaction (human reaction delay)
+var _suspicious: bool = false
 
 const BARKS := {
 	"bump": ["Hey, watch it!", "Excuse me?", "Seriously?", "Eyes up, pal.", "Ay, cuidado!", "Do you mind?"],
@@ -52,7 +59,7 @@ func setup(r: String, cid: String, wd: WorldData, seed: int) -> void:
 	data = wd
 	rng.seed = seed
 	collision_layer = 1 << 2
-	collision_mask = 1 | (1 << 1) | (1 << 2) | (1 << 3)
+	collision_mask = 1 | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 6)
 	floor_max_angle = deg_to_rad(66.0)
 	floor_snap_length = 0.4
 	var cs: CollisionShape3D = CollisionShape3D.new()
@@ -159,6 +166,8 @@ func _physics_process(delta: float) -> void:
 			return
 	if not far and state != S.DEAD:
 		_react_to_player(player, delta)
+		if role in ["gang", "cartel", "cop"]:
+			_perceive(player, delta)
 
 func _move_toward(goal: Vector3, speed: float, delta: float, far: bool = false) -> void:
 	var to = goal - global_position
@@ -200,9 +209,29 @@ func _do_walk(delta: float, far: bool) -> void:
 		hang_spot = global_position
 		state = S.HANG
 
+var _idle: String = ""
+var _idle_t: float = 0.0
+
 func _do_hang(delta: float) -> void:
 	_move_toward(hang_spot, 1.2, delta)
-	if _gesture_cd <= 0.0:
+	# idle life: scroll the phone, wave at someone, chat with gestures, glance around
+	_idle_t -= delta
+	if _idle_t <= 0.0:
+		model.procedural.set_pose("phone", false)
+		model.procedural.set_pose("wave", false)
+		var roll: float = rng.randf()
+		if roll < 0.35 and role != "cop":
+			_idle = "phone"
+			_idle_t = rng.randf_range(6.0, 16.0)
+			model.procedural.set_pose("phone", true)
+		elif roll < 0.42:
+			_idle = "wave"
+			_idle_t = rng.randf_range(1.2, 2.2)
+			model.procedural.set_pose("wave", true)
+		else:
+			_idle = "chat"
+			_idle_t = rng.randf_range(4.0, 10.0)
+	if _idle == "chat" and _gesture_cd <= 0.0:
 		_gesture_cd = rng.randf_range(4.0, 11.0)
 		model.gesture(["Agree", "HeadShake", "Agree"][rng.randi() % 3])
 	if role in ["tourist", "civilian", "shopper"] and _timer <= 0.0 and edge >= 0:
@@ -268,6 +297,17 @@ func _do_shoot(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		state = S.HANG
 		return
+	# lost sight of the player: go to where they were last seen, then give up
+	if target == Game.player and _seen_t > 2.5 and last_known != Vector3.ZERO:
+		model.procedural.set_pose("aim", false)
+		_move_toward(last_known, 3.2, delta)
+		if global_position.distance_to(last_known) < 2.0 and _seen_t > 9.0:
+			hostile = false
+			state = S.HANG
+			hang_spot = global_position
+			awareness = 0.45
+			bark("cop" if role == "cop" else "gang_warn")
+		return
 	var to = target.global_position - global_position
 	var d = to.length()
 	model.rotation.y = lerp_angle(model.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-10.0 * delta))
@@ -293,8 +333,28 @@ func _do_shoot(delta: float) -> void:
 		var chance: float = clampf(0.55 - d * 0.01 - moving * 0.25, 0.08, 0.6)
 		if String(Game.settings.difficulty) == "relaxed":
 			chance *= 0.6
-		if not hit.is_empty() and hit.collider == target and rng.randf() < chance and target.has_method("take_hit"):
+		if target is Player:
+			chance *= (target as Player).cover_factor()
+		var muzzle: Vector3 = global_position + Vector3(0, 1.42, 0) + to.normalized() * 0.7
+		var aim_at: Vector3 = target.global_position + Vector3(0, 1.2, 0)
+		var landed: bool = not hit.is_empty() and hit.collider == target and rng.randf() < chance and target.has_method("take_hit")
+		var fx: CombatFX = CombatFX.inst
+		if landed:
 			target.take_hit(12.0, to.normalized() * 2.0, self)
+			if fx:
+				fx.tracer(muzzle, aim_at)
+		elif fx:
+			# near miss: the round cracks past and kicks up the ground or wall behind the target
+			var miss: Vector3 = aim_at + Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(-1.1, 0.8), rng.randf_range(-1.2, 1.2))
+			var mq = PhysicsRayQueryParameters3D.create(muzzle, muzzle + (miss - muzzle).normalized() * 80.0, 1)
+			var mh: Dictionary = space.intersect_ray(mq)
+			if not mh.is_empty():
+				fx.tracer(muzzle, mh["position"])
+				fx.impact(mh["position"], mh["normal"], "concrete")
+			if rng.randf() < 0.3 and (miss - aim_at).length() < 1.4:
+				Audio.play_at("ricochet", aim_at, -6.0)
+		if fx:
+			fx.muzzle_flash(muzzle, to.normalized())
 	if d > 70.0:
 		model.procedural.set_pose("aim", false)
 		state = S.HANG
@@ -329,16 +389,6 @@ func _react_to_player(player: Player, _delta: float) -> void:
 		model.gesture("HeadShake")
 		bark("bump")
 		velocity += (global_position - player.global_position).normalized() * 2.0
-	if role == "gang" and state == S.HANG and d < 9.0 and _bark_cd <= 0.0 and not Game.flags.get("truce", false):
-		_bark_cd = 10.0
-		bark("gang_warn")
-		if Game.night_factor() > 0.6 and d < 4.0:
-			provoke(player)
-	if role == "cartel" and state == S.HANG and d < 14.0 and _bark_cd <= 0.0:
-		_bark_cd = 8.0
-		bark("cartel_warn")
-		if d < 7.0 and Game.night_factor() > 0.4:
-			provoke(player)
 	if role == "cop" and player.wanted and player.wanted.get("level") > 0 and d < 35.0 and state != S.SHOOT and state != S.FIGHT:
 		target = player
 		hostile = true
@@ -347,6 +397,77 @@ func _react_to_player(player: Player, _delta: float) -> void:
 		_bark_cd = 25.0
 		var bank = "night" if Game.night_factor() > 0.5 else (role if BARKS.has(role) else "hello")
 		bark(bank)
+
+## Sight-based awareness at ~8 Hz with a view cone, line of sight, distance, darkness and stance.
+## Thresholds use hysteresis (suspicious at 0.35, calm again below 0.2) and alerts wait a human
+## reaction delay before they act.
+func _perceive(player: Player, delta: float) -> void:
+	_seen_t += delta
+	if _react_t >= 0.0:
+		_react_t -= delta
+		if _react_t < 0.0 and not hostile and state != S.DEAD:
+			provoke(player)
+	_perc_t -= delta
+	if _perc_t > 0.0:
+		return
+	var dt: float = 0.125 + rng.randf() * 0.02
+	_perc_t = dt
+	if player.state == Player.State.DEAD:
+		awareness = maxf(0.0, awareness - dt * 0.5)
+		return
+	var to: Vector3 = player.global_position - global_position
+	var d: float = to.length()
+	var sight: float = lerpf(40.0, 22.0, Game.night_factor())
+	if player.model and player.model.crouched:
+		sight *= 0.6
+	var visible: bool = false
+	if d < sight:
+		var fwd: Vector3 = -model.global_transform.basis.z
+		var cone_ok: bool = d < 3.0 or fwd.dot(to.normalized()) > 0.5
+		if cone_ok:
+			var q = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), player.global_position + Vector3(0, 1.2, 0), 1)
+			q.exclude = [get_rid()]
+			visible = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var threat: bool = _player_aims_at_me(player)
+	if visible:
+		_seen_t = 0.0
+		last_known = player.global_position
+		var gain: float = (1.25 - d / sight)
+		if threat:
+			gain *= 3.0
+		if player.model and player.model.speed > 6.0:
+			gain *= 1.4
+		awareness = clampf(awareness + gain * dt, 0.0, 1.0)
+	else:
+		awareness = maxf(0.0, awareness - dt * (0.12 if hostile else 0.2))
+	# suspicious: watch the player, warn them off
+	if not _suspicious and awareness > 0.35:
+		_suspicious = true
+		if not hostile and _bark_cd <= 0.0:
+			_bark_cd = 9.0
+			bark("cartel_warn" if role == "cartel" else ("cop" if role == "cop" else "gang_warn"))
+	elif _suspicious and awareness < 0.2:
+		_suspicious = false
+	if _suspicious and not hostile and state in [S.HANG, S.WALK]:
+		model.procedural.look_target = model.global_transform.affine_inverse() * (player.global_position + Vector3(0, 1.6, 0))
+	# alerted: does the situation justify a fight?
+	if awareness > 0.85 and not hostile and _react_t < 0.0:
+		var trigger: bool = threat
+		if role == "gang" and not Game.flags.get("truce", false):
+			trigger = trigger or (Game.night_factor() > 0.6 and d < 4.0)
+		elif role == "cartel":
+			trigger = trigger or (Game.night_factor() > 0.4 and d < 7.0)
+		elif role == "cop":
+			trigger = player.wanted != null and int(player.wanted.get("level")) > 0
+		if trigger:
+			_react_t = rng.randf_range(0.25, 0.5)
+
+func _player_aims_at_me(player: Player) -> bool:
+	if player.weapon == WeaponData.FISTS or not Input.is_action_pressed("aim") or player.cam == null:
+		return false
+	var cam: Camera3D = player.cam.camera
+	var to: Vector3 = (global_position + Vector3(0, 1.3, 0) - cam.global_position)
+	return to.length() < 45.0 and (-cam.global_transform.basis.z).dot(to.normalized()) > 0.985
 
 func bark(bank: String) -> void:
 	var lines: Array = BARKS.get(bank, BARKS["hello"])
@@ -357,11 +478,15 @@ func hear_danger(at: Vector3) -> void:
 	if state == S.DEAD:
 		return
 	if role in ["cop", "cartel"] or (role == "gang" and global_position.distance_to(at) < 25.0):
-		if Game.player:
-			provoke(Game.player)
+		awareness = 1.0
+		last_known = at
+		_seen_t = minf(_seen_t, 1.0)
+		if Game.player and _react_t < 0.0 and not hostile:
+			_react_t = rng.randf_range(0.2, 0.45)
 		return
 	danger = at
 	_timer = rng.randf_range(6.0, 10.0)
+	_clear_idle()
 	state = S.FLEE
 	if _bark_cd <= 0.0 and rng.randf() < 0.4:
 		_bark_cd = 5.0
@@ -372,7 +497,15 @@ func hear_horn(_at: Vector3) -> void:
 		_bark_cd = 8.0
 		bark("horn")
 
+func _clear_idle() -> void:
+	_idle = ""
+	_idle_t = 0.0
+	if model and model.procedural:
+		model.procedural.set_pose("phone", false)
+		model.procedural.set_pose("wave", false)
+
 func provoke(who: Node3D) -> void:
+	_clear_idle()
 	target = who
 	hostile = true
 	state = S.SHOOT if armed and role != "cop" else S.FIGHT
@@ -395,6 +528,10 @@ func take_hit(amount: float, impulse: Vector3, from: Node) -> void:
 			(from as Player).wanted.crime("kill_cop" if role == "cop" else "kill", global_position)
 		return
 	velocity += impulse * 0.4
+	# hit reaction: snap the torso away from the impact direction
+	if model and model.procedural and impulse.length_squared() > 0.01:
+		model.procedural.flinch_dir = (model.global_transform.basis.inverse() * impulse.normalized()).normalized()
+		model.procedural.pulse("flinch")
 	if from is Player:
 		if role in ["gang", "cartel", "cop"] or rng.randf() < 0.2:
 			provoke(from as Node3D)
@@ -405,6 +542,9 @@ func take_hit(amount: float, impulse: Vector3, from: Node) -> void:
 			bark("gun")
 	if amount > 30.0:
 		_die(impulse)
+
+func is_dead() -> bool:
+	return state == S.DEAD
 
 func _die(impulse: Vector3) -> void:
 	state = S.DEAD

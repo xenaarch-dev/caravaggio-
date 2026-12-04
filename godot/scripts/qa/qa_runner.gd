@@ -3,7 +3,8 @@ extends Node
 ## Automated playthrough (run: Godot --path godot -- --qa). Drives the real game with simulated input,
 ## asserts outcomes, saves screenshots to user://qa/ and a report.json, prints a summary and exits with the
 ## number of failures. Scenarios: boot, walk/sprint, curb, jump, mantle, ladder+truck rooftop climb, drive with
-## cargo, swim/dive, cat petting/purr, dog fetch, crowd roles, conversation, traffic, mission flow, night, perf.
+## cargo, swim/dive, cat petting/purr, dog fetch, crowd roles, conversation, traffic, mission flow, night,
+## gunplay + car damage, melee combo, smashable street furniture, hook-loop systems, neon signs, perf.
 
 var main: Node
 var p: Player
@@ -25,7 +26,8 @@ func run(m: Node) -> void:
 	var scenarios = [
 		["boot", _boot], ["walk", _walk], ["curb", _curb], ["jump", _jump], ["ladder_truck", _ladder_truck], ["drive", _drive],
 		["swim", _swim], ["cat", _cat], ["dog", _dog], ["crowd", _crowd], ["talk", _talk], ["traffic", _traffic],
-		["mission", _mission], ["night", _night], ["perf", _perf],
+		["mission", _mission], ["night", _night], ["combat", _combat], ["melee", _melee], ["furniture", _furniture],
+		["systems", _systems], ["neon", _neon], ["perf", _perf],
 	]
 	for sc: Array in scenarios:
 		if not only.is_empty() and not only.has(sc[0]):
@@ -87,6 +89,7 @@ func _teleport(pos: Vector3, yaw: float = 0.0) -> void:
 		(p.vehicle as Car).exit_driver()
 	p.state = Player.State.NORMAL
 	p.global_position = pos
+	p.reset_physics_interpolation()
 	p.velocity = Vector3.ZERO
 	p.model.rotation.y = yaw
 	p.cam.yaw = yaw
@@ -364,3 +367,110 @@ func _perf() -> Array:
 	var fps = float(Engine.get_frames_drawn() - frames) / ((Time.get_ticks_msec() - t) / 1000.0)
 	await _shot("perf_ocean_drive")
 	return [fps >= 45.0, "average %.0f FPS uncapped on Ocean Drive (%s)" % [fps, RenderingServer.get_video_adapter_name()]]
+
+func _combat() -> Array:
+	# buy an SMG, aim at a parked car and empty magazines into it until it burns and explodes
+	var od = main.data.spawn_point("collins", Vector2(273, 289))
+	await _teleport(Vector3(od.x, main.data.walk_y + 0.4, od.y), 0.0)
+	p.give_weapon(WeaponData.SMG, 300)
+	p.weapon = WeaponData.SMG
+	var fwd: Vector3 = Vector3(-sin(p.cam.yaw), 0, -cos(p.cam.yaw))
+	var car: Car = main.traffic.park("sedan", p.global_position + fwd * 9.0, p.cam.yaw)
+	if car == null:
+		return [false, "could not park a target car"]
+	await _wait(1.0)
+	p.cam.pitch = -0.12
+	var hp0: float = car.health
+	Input.action_press("aim")
+	await _wait(0.4)
+	Input.action_press("attack")
+	var t0: int = Time.get_ticks_msec()
+	var shot_mid: bool = false
+	while Time.get_ticks_msec() - t0 < 14000 and not car.has_meta("wrecked"):
+		await _frames(4)
+		var to: Vector3 = car.global_position + Vector3(0, 0.6, 0) - p.cam.camera.global_position
+		p.cam.yaw = atan2(-to.x, -to.z)
+		if not shot_mid and Time.get_ticks_msec() - t0 > 900:
+			shot_mid = true
+			await _shot("combat_firing")
+	Input.action_release("attack")
+	Input.action_release("aim")
+	await _wait(1.6)
+	await _shot("combat_wreck")
+	var wrecked: bool = car.has_meta("wrecked")
+	return [wrecked or car.health < hp0 - 30.0, "car health %.0f -> %.0f, wrecked %s, decals/fx node %s" % [hp0, car.health, wrecked, CombatFX.inst != null]]
+
+func _melee() -> Array:
+	var od = main.data.spawn_point("washington", Vector2(211, -12))
+	await _teleport(Vector3(od.x + 14.0, main.data.walk_y + 0.4, od.y + 6.0), 0.0)
+	p.weapon = WeaponData.FISTS
+	var fwd: Vector3 = -p.model.global_transform.basis.z
+	var npc: NPC = main.crowd._make("civilian", CharacterModel.pick_ped(RandomNumberGenerator.new()))
+	npc.global_position = p.global_position + fwd * 0.9
+	npc.reset_physics_interpolation()
+	npc.start_hang(npc.global_position, -fwd)
+	npc.health = 500.0
+	await _wait(0.5)
+	var h0: float = npc.health
+	for i in 4:
+		await _tap("attack")
+		await _wait(0.42)
+	await _shot("melee_combo")
+	var dealt: float = h0 - npc.health
+	return [dealt > 20.0, "four-punch chain dealt %.0f damage (combo step now %d)" % [dealt, p._combo_i]]
+
+func _furniture() -> Array:
+	var sf: StreetFurniture = main.get_node_or_null("StreetFurniture") as StreetFurniture
+	if sf == null or sf.items.is_empty():
+		return [false, "no street furniture placed"]
+	var hydrant: Dictionary = {}
+	for it: Dictionary in sf.items:
+		if String(it["k"]) == "hydrant":
+			hydrant = it
+			break
+	if hydrant.is_empty():
+		return [false, "no hydrants among %d items" % sf.items.size()]
+	var hp: Vector3 = hydrant["p"]
+	await _teleport(hp + Vector3(3.0, 0.4, 0.0), PI * 0.5)
+	await _wait(1.0)
+	var node: Knockable = hydrant["node"] as Knockable
+	if node == null:
+		return [false, "hydrant did not stream in near the player"]
+	node.knock(Vector3(-6, 0, 0))
+	await _wait(1.5)
+	await _shot("hydrant_geyser")
+	var counts: Dictionary = {}
+	for it2: Dictionary in sf.items:
+		counts[it2["k"]] = int(counts.get(it2["k"], 0)) + 1
+	return [node.knocked and not node.freeze, "hydrant knocked, geyser on; furniture %s" % str(counts)]
+
+func _systems() -> Array:
+	var st: Stunts = main.get_node_or_null("Stunts") as Stunts
+	var pr: Properties = main.get_node_or_null("Properties") as Properties
+	var ev: StreetEvents = main.get_node_or_null("StreetEvents") as StreetEvents
+	var daily: Dictionary = Game.flags.get("daily", {})
+	var ramps: int = st.ramps.size() if st else 0
+	var props: int = pr.list.size() if pr else 0
+	var ids: int = (daily.get("ids", []) as Array).size()
+	var rep0: int = Game.rep()
+	Game.add_rep(10, "QA")
+	var ok: bool = ramps >= 3 and props >= 2 and ids == 3 and ev != null and Game.rep() == rep0 + 10
+	if st and ramps > 0:
+		var r: Dictionary = st.ramps[0]
+		var rp: Vector3 = r["pos"]
+		await _teleport(rp - (r["dir"] as Vector3) * 12.0 + Vector3(2.5, 0.4, 0), atan2(-(r["dir"] as Vector3).x, -(r["dir"] as Vector3).z))
+		await _wait(1.0)
+		await _shot("stunt_ramp")
+	return [ok, "ramps %d, properties %d, dailies %d, events %s, rep %d (%s)" % [ramps, props, ids, ev != null, Game.rep(), Game.rep_title()]]
+
+func _neon() -> Array:
+	var signs: int = main.world.neon_signs.size()
+	var od = main.data.spawn_point("ocean_drive", Vector2(465, -133))
+	await _teleport(Vector3(od.x - 6.0, main.data.walk_y + 0.4, od.y), PI * 0.5)
+	var h0: float = Game.hours
+	Game.hours = 22.0
+	await _wait(1.5)
+	await _shot("ocean_drive_neon_night")
+	Game.hours = h0
+	await _wait(0.5)
+	return [signs > 20, "%d neon sign labels in the city" % signs]

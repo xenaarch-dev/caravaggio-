@@ -247,6 +247,7 @@ func friend_spot(spot: String) -> Vector3:
 func spawn_fleeing(at: Vector3, from: Vector3) -> void:
 	var npc = _make("civilian", _char_for("civilian"))
 	npc.global_position = at
+	npc.reset_physics_interpolation()
 	npc.danger = from
 	npc._timer = 10.0
 	npc.state = NPC.S.FLEE

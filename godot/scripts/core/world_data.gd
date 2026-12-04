@@ -15,6 +15,7 @@ var signals: Array = []
 var crosswalks: Array = []
 var spawns: Dictionary = {}
 var parks: Array = []
+var shrubs: Array = []              # [x, z, kind, scale, yaw] from tools/build_shrubs.py
 var bounds: Rect2
 var water_y: float = -0.6
 var walk_y: float = 0.16
@@ -42,6 +43,7 @@ func load_file(path: String) -> bool:
 	pois = raw.get("pois", [])
 	edges = raw.get("edges", [])
 	trees = raw.get("trees", [])
+	shrubs = raw.get("shrubs", [])
 	lamps = raw.get("lamps", [])
 	signals = raw.get("signals", [])
 	crosswalks = raw.get("crosswalks", [])

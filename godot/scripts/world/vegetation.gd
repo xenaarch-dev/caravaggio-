@@ -116,3 +116,63 @@ static func coconuts(top: Vector3) -> ArrayMesh:
 		var a = TAU * k / 5.0
 		st.append_from(sm, 0, Transform3D(Basis(), top + Vector3(cos(a) * 0.18, -0.25, sin(a) * 0.18)))
 	return st.commit()
+
+## Clump of thin grass blades (sea oats): ribbons from the ground, curving out with a slight droop.
+static func blades(count: int, height: float, width: float, seed: int) -> ArrayMesh:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = 5
+	var base: int = 0
+	for f in count:
+		var yaw: float = rng.randf() * TAU
+		var lean: float = rng.randf_range(0.05, 0.45)
+		var hgt: float = height * rng.randf_range(0.6, 1.15)
+		var dirh: Vector3 = Vector3(cos(yaw), 0.0, sin(yaw))
+		var side: Vector3 = Vector3(-dirh.z, 0.0, dirh.x)
+		var root: Vector3 = Vector3(rng.randf_range(-0.12, 0.12), 0.0, rng.randf_range(-0.12, 0.12))
+		for i in n + 1:
+			var t: float = float(i) / float(n)
+			var c: Vector3 = root + dirh * (sin(lean) * hgt * t * t) + Vector3(0.0, hgt * t * cos(lean * t), 0.0)
+			st.set_normal(side.cross(Vector3.UP).normalized())
+			st.set_uv(Vector2(0.0, t))
+			st.add_vertex(c - side * width * 0.5)
+			st.set_normal(side.cross(Vector3.UP).normalized())
+			st.set_uv(Vector2(1.0, t))
+			st.add_vertex(c + side * width * 0.5)
+		for i in n:
+			var a: int = base + i * 2
+			st.add_index(a); st.add_index(a + 2); st.add_index(a + 1)
+			st.add_index(a + 1); st.add_index(a + 2); st.add_index(a + 3)
+		base += (n + 1) * 2
+	return st.commit()
+
+## Red mangrove: arching prop roots dropping into the water from a short trunk.
+static func mangrove_roots(seed: int) -> ArrayMesh:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in 9:
+		var yaw: float = rng.randf() * TAU
+		var reach: float = rng.randf_range(0.8, 1.6)
+		var top: Vector3 = Vector3(0.0, rng.randf_range(1.2, 1.8), 0.0)
+		var foot: Vector3 = Vector3(cos(yaw) * reach, -0.6, sin(yaw) * reach)
+		var prev: Vector3 = top
+		for i in range(1, 7):
+			var t: float = float(i) / 6.0
+			var p: Vector3 = top.lerp(foot, t) + Vector3(0.0, sin(t * PI) * 0.45, 0.0)
+			var seg: CylinderMesh = CylinderMesh.new()
+			seg.top_radius = 0.035
+			seg.bottom_radius = 0.035
+			seg.height = prev.distance_to(p)
+			seg.radial_segments = 5
+			seg.rings = 1
+			var mid: Vector3 = (prev + p) * 0.5
+			var y: Vector3 = (p - prev).normalized()
+			var x: Vector3 = y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+			var z: Vector3 = x.cross(y)
+			st.append_from(seg, 0, Transform3D(Basis(x, y, z), mid))
+			prev = p
+	return st.commit()

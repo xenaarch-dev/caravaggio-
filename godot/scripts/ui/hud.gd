@@ -25,6 +25,7 @@ var lbl_sub: Label
 var lbl_choices: Label
 var lbl_speed: Label
 var lbl_fps: Label
+var lbl_rep: Label
 var bar_health: ProgressBar
 var bar_breath: ProgressBar
 var toast_box: VBoxContainer
@@ -123,10 +124,15 @@ func build(d: WorldData, p: Player, m: Missions, w: Wanted, wb: WorldBuilder) ->
 	_build_texts()
 	_build_bigmap()
 	_build_pause()
+	var ch: CombatHUD = CombatHUD.new()
+	ch.name = "CombatHUD"
+	root.add_child(ch)
+	ch.setup(p)
 	Game.notified.connect(_on_notify)
 	Game.achievement_unlocked.connect(_on_achievement)
 	Game.subtitle.connect(_on_subtitle)
 	Game.money_changed.connect(_on_money)
+	Game.rep_changed.connect(_refresh_rep)
 	if missions:
 		missions.objective_changed.connect(_on_objective)
 		missions.mission_changed.connect(_on_mission)
@@ -227,6 +233,9 @@ func _build_top_right() -> void:
 	lbl_money = _font_label(38, Color(0.45, 1.0, 0.55))
 	lbl_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(lbl_money)
+	lbl_rep = _font_label(18, Color(1.0, 0.78, 0.45), 4)
+	lbl_rep.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	box.add_child(lbl_rep)
 	lbl_stars = _font_label(34, Color(1.0, 0.85, 0.3))
 	lbl_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(lbl_stars)
@@ -395,6 +404,16 @@ func _draw_blips() -> void:
 	if waypoint != Vector3.ZERO:
 		var wp = _clamp_r(_mini_pos(Vector2(waypoint.x, waypoint.z)), MINI_R - 8)
 		blips.draw_circle(wp, 8, Color(0.8, 0.45, 1.0))
+	# generic blips: properties for sale / owned, stunt ramps, events (nodes in group "map_blip")
+	for bn: Node in get_tree().get_nodes_in_group("map_blip"):
+		var b3: Node3D = bn as Node3D
+		if b3 == null:
+			continue
+		var bp = _mini_pos(Vector2(b3.global_position.x, b3.global_position.z))
+		if bp.distance_to(Vector2(MINI_R, MINI_R)) < MINI_R - 6:
+			var bc: Color = bn.get_meta("blip_color", Color(1, 1, 1))
+			blips.draw_rect(Rect2(bp - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.8))
+			blips.draw_rect(Rect2(bp - Vector2(4, 4), Vector2(8, 8)), bc)
 	# vehicles and people nearby
 	for v: Node in get_tree().get_nodes_in_group("vehicle"):
 		var vp = _mini_pos(Vector2((v as Node3D).global_position.x, (v as Node3D).global_position.z))
@@ -461,6 +480,15 @@ func _on_mission(t: String) -> void:
 
 func _refresh_money() -> void:
 	lbl_money.text = "$%s" % _commas(Game.cash)
+	_refresh_rep(Game.rep(), Game.rep_level())
+
+func _refresh_rep(r: int, lv: int) -> void:
+	if lbl_rep == null:
+		return
+	var nxt: String = ""
+	if lv + 1 < Game.REP_LEVELS.size():
+		nxt = "  %d/%d" % [r, int(Game.REP_LEVELS[lv + 1])]
+	lbl_rep.text = "%s%s" % [Game.rep_title().to_upper(), nxt]
 
 func _commas(n: int) -> String:
 	var s: String = str(absi(n))
@@ -496,7 +524,8 @@ func _on_notify(text: String, kind: String) -> void:
 	var panel: PanelContainer = PanelContainer.new()
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = {"mission": Color(0.25, 0.12, 0.02, 0.85), "money": Color(0.03, 0.2, 0.08, 0.8), "achievement": Color(0.2, 0.05, 0.25, 0.9),
-		"wanted": Color(0.3, 0.02, 0.02, 0.85), "friend": Color(0.03, 0.18, 0.2, 0.85)}.get(kind, Color(0.05, 0.05, 0.08, 0.75))
+		"wanted": Color(0.3, 0.02, 0.02, 0.85), "friend": Color(0.03, 0.18, 0.2, 0.85),
+		"event": Color(0.28, 0.08, 0.12, 0.88), "rep": Color(0.25, 0.16, 0.03, 0.85)}.get(kind, Color(0.05, 0.05, 0.08, 0.75))
 	sb.corner_radius_top_left = 8
 	sb.corner_radius_top_right = 8
 	sb.corner_radius_bottom_left = 8

@@ -16,7 +16,10 @@ const MENU := {
 	"bakery": [["guava pastelito", 3, 18], ["Cuban bread", 4, 22], ["flan", 5, 20]],
 	"convenience": [["water", 2, 12], ["sunscreen", 9, 0], ["energy drink", 4, 20]],
 	"clothes": [["sunglasses", 45, 0], ["linen shirt", 70, 0], ["straw hat", 30, 0]],
+	# bait & tackle counter with a locked case behind it: ammo and long guns (third value < 0 = special item)
+	"sports": [["9mm ammo (48)", 60, -1], ["shotgun shells (24)", 80, -2], ["SMG", 2500, -3], ["pump shotgun", 4200, -4], ["body armour", 600, -5]],
 }
+var _sel: int = 0
 
 func setup(k: String, nm: String) -> void:
 	kind = k if MENU.has(k) else "cafe"
@@ -27,10 +30,21 @@ func setup(k: String, nm: String) -> void:
 
 func interact_prompt(_p: Node) -> String:
 	var it: Array = items[_pick()]
-	return "E  Buy %s at %s ($%d)" % [it[0], shop_name if shop_name != "" else kind.capitalize(), it[1]]
+	var more: String = "   [2] next item" if kind == "sports" else ""
+	return "E  Buy %s at %s ($%d)%s" % [it[0], shop_name if shop_name != "" else kind.capitalize(), it[1], more]
 
 func _pick() -> int:
+	if kind == "sports":
+		return _sel % items.size()
 	return int(Game.hours * 3.0) % items.size()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if kind != "sports" or not event.is_action_pressed("talk_2"):
+		return
+	var pl: Player = Game.player as Player
+	if pl and pl.interact_target == self:
+		_sel = (_sel + 1) % items.size()
+		Audio.play_ui("shutter")
 
 func interact(p: Node) -> void:
 	var it: Array = items[_pick()]
@@ -44,3 +58,13 @@ func interact(p: Node) -> void:
 	var pl: Player = p as Player
 	if pl and int(it[2]) > 0:
 		pl.health = minf(pl.max_health, pl.health + float(it[2]))
+	if pl and int(it[2]) < 0:
+		match int(it[2]):
+			-1: pl.reserve["9mm"] = int(pl.reserve.get("9mm", 0)) + 48
+			-2: pl.reserve["shells"] = int(pl.reserve.get("shells", 0)) + 24
+			-3: pl.give_weapon(WeaponData.SMG, 60)
+			-4: pl.give_weapon(WeaponData.SHOTGUN, 12)
+			-5:
+				pl.max_health = 150.0
+				pl.health = 150.0
+		Game.notify("Bought %s. Scroll the mouse wheel to switch weapons, R to reload." % it[0], "info")

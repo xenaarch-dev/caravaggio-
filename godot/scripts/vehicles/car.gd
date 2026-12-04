@@ -37,6 +37,8 @@ var _cargo_last = Vector3.ZERO
 var _horn_cd: float = 0.0
 var _steer_vis: float = 0.0
 var _crash_cd: float = 0.0
+var damage: CarDamage = null
+var _prev_vel: Vector3 = Vector3.ZERO
 
 static func vehicle_list() -> Array:
 	if _list.is_empty():
@@ -99,7 +101,7 @@ func setup(id: String) -> bool:
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.45, 0)
 	collision_layer = 1 << 3
-	collision_mask = 1 | (1 << 1) | (1 << 2) | (1 << 3)
+	collision_mask = 1 | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 6)
 	contact_monitor = true
 	max_contacts_reported = 4
 	continuous_cd = true
@@ -166,6 +168,9 @@ func setup(id: String) -> bool:
 		tl.position = Vector3(sx * W * 0.36, 0.9, L * 0.5 + 0.01)
 		add_child(tl)
 	body_entered.connect(_on_body_entered)
+	damage = CarDamage.new()
+	add_child(damage)
+	damage.setup(self)
 	return true
 
 func _box(size: Vector3, pos: Vector3) -> void:
@@ -253,9 +258,11 @@ func _physics_process(delta: float) -> void:
 		# flipped: let the player right the car
 		if Input.is_action_just_pressed("jump"):
 			global_transform = Transform3D(Basis(Vector3.UP, rotation.y), global_position + Vector3(0, 1.2, 0))
+			reset_physics_interpolation()
 	_engine_audio()
 	_lights()
 	_cargo_tick()
+	_prev_vel = linear_velocity
 
 ## Place and spin a wheel mesh. `drop` = distance from the suspension top to the wheel centre.
 func _wheel_visual(w: Dictionary, drop: float) -> void:
@@ -320,6 +327,9 @@ func _near_camera(r: float) -> bool:
 func enter(p: Player) -> void:
 	if driver != null:
 		return
+	if has_meta("wrecked"):
+		Game.notify("It's a burnt-out shell", "info")
+		return
 	if ai != null and ai.has_driver:
 		# carjacking: the driver jumps out and runs
 		ai.has_driver = false
@@ -347,22 +357,46 @@ func exit_driver() -> void:
 	p.exit_vehicle(out)
 
 func _on_body_entered(body: Node) -> void:
+	if body is Knockable:
+		# smash straight through sidewalk props instead of stopping dead
+		if _prev_vel.length() > 3.0:
+			(body as Knockable).knock(_prev_vel)
+			linear_velocity = _prev_vel * 0.9
+		return
 	var v = linear_velocity.length()
 	if v > 4.0 and body.has_method("take_hit") and body != driver:
 		body.take_hit(v * 6.0, linear_velocity * 1.2, self)
 		if driver != null and (driver as Player).wanted:
 			(driver as Player).wanted.crime("hit_ped", global_position)
-	if v > 9.0 and _crash_cd <= 0.0:
+	var hit_speed: float = maxf(v, _prev_vel.length())
+	if hit_speed > 9.0 and _crash_cd <= 0.0 and not has_meta("wrecked"):
 		_crash_cd = 0.6
-		health -= v * 0.6
+		health -= hit_speed * 0.6
 		Audio.play_at("crash", global_position)
+		if damage:
+			damage.impact(_prev_vel, hit_speed)
+			damage.on_health(health)
 		var cam = get_viewport().get_camera_3d()
 		if driver and cam and cam.get_parent() is CameraRig:
 			(cam.get_parent() as CameraRig).shake(clampf(v / 25.0, 0.1, 0.6))
 
 func take_hit(amount: float, impulse: Vector3, _from: Node) -> void:
+	if has_meta("wrecked"):
+		apply_central_impulse(impulse * 4.0)
+		return
 	health -= amount * 0.2
 	apply_central_impulse(impulse * 4.0)
+	if damage:
+		damage.on_health(health)
+		if amount > 60.0:
+			damage.deform(global_transform.affine_inverse() * (global_position - impulse.normalized() * 1.2), impulse.normalized() * global_transform.basis, 0.25, 1.6)
+
+func glass_hit(pos: Vector3, dir: Vector3) -> void:
+	if damage:
+		damage.glass_hit(pos, dir)
+
+func is_dead() -> bool:
+	return has_meta("wrecked")
 
 # ---------------------------------------------------------------------------- cargo bed
 func bed_contains(p: Vector3, margin: float = 0.15) -> bool:

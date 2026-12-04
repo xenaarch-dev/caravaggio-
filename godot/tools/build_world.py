@@ -674,7 +674,7 @@ for bi, (q, m) in enumerate(bpolys):
     else:
         add_flat_polygon(q, h, 'roof', uv2=uv2)
     # ---- facade details on street-facing walls (real geometry: they cast shadows)
-    edges = street_edges(q) if style not in (3,) else []
+    sedges = street_edges(q) if style not in (3,) else []
     trim = M(key, 'trim')
     # storey layout: must match shaders/facade.gdshader exactly so ledges and balconies line up with windows
     floor_h = 3.5 if style == 2 else (3.0 if style == 8 else 3.25 + 0.2 * (variant & 1))
@@ -683,9 +683,9 @@ for bi, (q, m) in enumerate(bpolys):
     storeys = max(1, int(math.floor(upper / floor_h + 0.4)))
     floor_h = upper / storeys
     sign = None
-    if edges and a > 40:
-        longest = max(edges, key=lambda e: e[2])
-        for (p0, p1, L, (nx, nz), yaw) in edges:
+    if sedges and a > 40:
+        longest = max(sedges, key=lambda e: e[2])
+        for (p0, p1, L, (nx, nz), yaw) in sedges:
             if L > 70: continue
             ex, ez = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
             mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
@@ -935,4 +935,7 @@ world = {'credit': 'Map data (c) OpenStreetMap contributors, ODbL 1.0', 'origin_
          'height': {'res': TS, 'minx': float(gx[0]), 'minz': float(gz[0]), 'w': len(gx), 'h': len(gz),
                     'data': [round(float(v), 2) for v in HY.flatten()]}}
 json.dump(world, open(OUT_JSON, 'w'), separators=(',', ':'))
+# ground cover (sea oats, sea grape, bougainvillea, mangroves, palmettos) is placed from the mask
+import subprocess
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build_shrubs.py')], check=False)
 print('world.json MB', round(os.path.getsize(OUT_JSON) / 1e6, 2))

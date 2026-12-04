@@ -184,6 +184,7 @@ func drive(car: Car, delta: float) -> void:
 			var lp = lane_point(s + 6.0)
 			var ld = lane_dir(s + 6.0)
 			car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-ld.x, -ld.y)), Vector3(lp.x, data.road_y + 0.5, lp.y))
+			car.reset_physics_interpolation()
 			car.linear_velocity = Vector3.ZERO
 			car.angular_velocity = Vector3.ZERO
 	else:

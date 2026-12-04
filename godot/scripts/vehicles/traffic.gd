@@ -78,6 +78,7 @@ func _spawn_near(pp: Vector3) -> void:
 			return
 		car.ai = ai
 		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(lane_pt.x, data.road_y + 0.25, lane_pt.y))
+		car.reset_physics_interpolation()
 		car.linear_velocity = Vector3(dir.x, 0, dir.y) * ai.cruise * 0.6
 		cars.append(car)
 		return
@@ -90,4 +91,5 @@ func park(id: String, pos: Vector3, yaw: float) -> Car:
 		car.queue_free()
 		return null
 	car.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos + Vector3(0, 0.3, 0))
+	car.reset_physics_interpolation()
 	return car

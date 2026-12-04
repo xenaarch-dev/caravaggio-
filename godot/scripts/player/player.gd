@@ -29,8 +29,21 @@ var ladder: Prop = null              # ladder being climbed
 var ladder_s: float = 0.0
 var vehicle: Node = null
 var inside: bool = false
-var weapon = 0                       # 0 fists, 1 pistol
-var ammo: int = 48
+var weapon: int = 0                  # WeaponData.FISTS / PISTOL / SMG / SHOTGUN
+var owned: Array[int] = [WeaponData.FISTS, WeaponData.PISTOL]
+var mag: Dictionary = {WeaponData.PISTOL: 12}          # rounds in each weapon
+var reserve: Dictionary = {"9mm": 48, "shells": 0}     # spare ammo by type
+var ammo: int:                                          # legacy: spare + loaded 9mm, used by older save files and shops
+	get:
+		return int(reserve.get("9mm", 0)) + int(mag.get(WeaponData.PISTOL, 0))
+	set(v):
+		reserve["9mm"] = maxi(0, v - int(mag.get(WeaponData.PISTOL, 0)))
+var reloading: float = 0.0
+var in_cover: bool = false
+var bloom: float = 0.0               # current extra spread from sustained fire
+var _combo_i: int = 0
+var _combo_t: float = 0.0
+var _trigger_held: bool = false
 var interact_target: Node = null
 var interact_text: String = ""
 var breath: float = 30.0
@@ -50,6 +63,8 @@ var shoulder: Node3D
 var wanted: Node = null
 signal died
 signal shot_fired(origin: Vector3, hit: Vector3)
+signal hit_confirmed(kind: String)     # "hit", "head", "kill" for the HUD hit marker
+signal damaged_from(pos: Vector3)      # for the HUD damage direction arcs
 
 func _init() -> void:
 	floor_max_angle = deg_to_rad(66.0)      # curb edges count as floor, so you walk up onto sidewalks
@@ -57,7 +72,7 @@ func _init() -> void:
 	wall_min_slide_angle = deg_to_rad(10.0)
 	safe_margin = 0.02
 	collision_layer = 1 << 1
-	collision_mask = 1 | (1 << 2) | (1 << 3)
+	collision_mask = 1 | (1 << 2) | (1 << 3) | (1 << 6)
 
 func setup(world_data: WorldData, camera: CameraRig, cid: String = "frida") -> void:
 	world = world_data
@@ -99,6 +114,12 @@ func switch_character(cid: String) -> void:
 func _physics_process(delta: float) -> void:
 	_punch_cd -= delta
 	_shoot_cd -= delta
+	_combo_t -= delta
+	bloom = move_toward(bloom, 0.0, delta * 0.12)
+	if reloading > 0.0:
+		reloading -= delta
+		if reloading <= 0.0:
+			_finish_reload()
 	_talk_cd -= delta
 	_hurt_t -= delta
 	match state:
@@ -136,9 +157,10 @@ func _walk(delta: float) -> void:
 		speed = CROUCH_SPEED
 	if held != null:
 		speed = minf(speed, 3.2 if held.heavy else JOG)
-	var aiming = Input.is_action_pressed("aim") and weapon == 1 and held == null
+	var aiming = Input.is_action_pressed("aim") and weapon != WeaponData.FISTS and held == null
 	if aiming:
 		speed = minf(speed, 2.6)
+	_update_cover(crouch, aiming, delta)
 	var target_v = dir * speed * minf(1.0, in2.length())
 	var hv: Vector3 = Vector3(velocity.x, 0, velocity.z)
 	var acc = ACCEL if is_on_floor() else AIR_ACCEL
@@ -184,14 +206,19 @@ func _actions() -> void:
 		elif Input.is_action_just_pressed("drop"):
 			_drop()
 		return
-	if Input.is_action_just_pressed("slot_next") or Input.is_action_just_pressed("slot_prev"):
-		weapon = 1 - weapon
-		Game.notify("Pistol" if weapon == 1 else "Fists", "info")
-	if Input.is_action_just_pressed("attack"):
-		if weapon == 1 and Input.is_action_pressed("aim"):
+	if Input.is_action_just_pressed("slot_next"):
+		_cycle_weapon(1)
+	elif Input.is_action_just_pressed("slot_prev"):
+		_cycle_weapon(-1)
+	if Input.is_action_just_pressed("reload"):
+		_start_reload()
+	var aiming: bool = Input.is_action_pressed("aim")
+	if weapon != WeaponData.FISTS and aiming:
+		var auto: bool = bool(WeaponData.def(weapon)["auto"])
+		if Input.is_action_just_pressed("attack") or (auto and Input.is_action_pressed("attack")):
 			_shoot()
-		elif weapon == 0 or not Input.is_action_pressed("aim"):
-			_punch()
+	elif Input.is_action_just_pressed("attack"):
+		_punch()
 	if Input.is_action_just_pressed("phone_photo"):
 		_photo()
 
@@ -399,6 +426,7 @@ func exit_vehicle(at: Vector3) -> void:
 		if c is CollisionShape3D:
 			(c as CollisionShape3D).disabled = false
 	global_position = at
+	reset_physics_interpolation()
 	velocity = Vector3.ZERO
 
 func _in_vehicle(_delta: float) -> void:
@@ -442,67 +470,271 @@ func _throw() -> void:
 func _punch() -> void:
 	if _punch_cd > 0.0:
 		return
-	_punch_cd = 0.45
-	model.procedural.punch_side = -model.procedural.punch_side
+	# chain jab -> cross -> hook -> uppercut while hits keep landing inside the combo window
+	if _combo_t <= 0.0:
+		_combo_i = 0
+	var step: Dictionary = WeaponData.COMBO[_combo_i]
+	_punch_cd = float(step["cd"])
+	model.procedural.punch_style = _combo_i
+	model.procedural.punch_side = -model.procedural.punch_side if _combo_i != 2 else 1.0
 	model.procedural.pulse("punch")
+	Audio.play_at("swing", global_position + Vector3(0, 1.3, 0), -6.0, 1.0 + 0.08 * _combo_i)
 	var space = get_world_3d().direct_space_state
 	var fwd = -model.global_transform.basis.z
 	var shape: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	var sph: SphereShape3D = SphereShape3D.new()
-	sph.radius = 0.45
+	sph.radius = 0.5 if _combo_i < 2 else 0.65
 	shape.shape = sph
-	shape.transform = Transform3D(Basis(), global_position + Vector3(0, 1.3, 0) + fwd * 0.75)
-	shape.collision_mask = (1 << 2) | (1 << 3) | (1 << 5)
+	shape.transform = Transform3D(Basis(), global_position + Vector3(0, 1.3, 0) + fwd * 0.8)
+	shape.collision_mask = (1 << 2) | (1 << 3) | (1 << 5) | (1 << 6)
 	shape.exclude = [get_rid()]
+	var landed: bool = false
 	for r: Dictionary in space.intersect_shape(shape, 6):
 		var c: Object = r.collider
+		if c is Knockable:
+			(c as Knockable).knock(fwd * (1.5 + float(step["push"]) * 0.3))
+			Audio.play_at("punch", global_position, -4.0, 1.2)
+			landed = true
+			break
 		if c is Node and (c as Node).has_method("take_hit"):
-			(c as Node).take_hit(18.0, fwd * 5.0 + Vector3(0, 1.5, 0), self)
-			Audio.play_at("punch", global_position)
+			var victim: Node = c as Node
+			var was_alive: bool = not _is_dead(victim)
+			victim.take_hit(float(step["damage"]), fwd * float(step["push"]) + Vector3(0, float(step["lift"]), 0), self)
+			Audio.play_at("punch", global_position, 0.0, 1.0 - 0.06 * _combo_i)
+			CombatFX.hit_stop(int(step["stop"]))
+			if cam:
+				cam.add_trauma(float(step["trauma"]))
+			hit_confirmed.emit("kill" if was_alive and _is_dead(victim) else "hit")
 			if wanted:
 				wanted.crime("assault", global_position)
-			return
+			landed = true
+			break
 		if c is RigidBody3D:
-			(c as RigidBody3D).apply_central_impulse(fwd * 6.0)
+			(c as RigidBody3D).apply_central_impulse(fwd * (6.0 + float(step["push"])))
+			landed = true
+	if landed:
+		if _combo_i == WeaponData.COMBO.size() - 1:
+			Game.stat_add("combo_finishers", 1.0)
+		_combo_t = WeaponData.COMBO_WINDOW
+		_combo_i = (_combo_i + 1) % WeaponData.COMBO.size()
+	else:
+		_combo_i = 0
+
+func _is_dead(n: Node) -> bool:
+	if n is Player:
+		return (n as Player).state == State.DEAD
+	if n.has_method("is_dead"):
+		return bool(n.call("is_dead"))
+	var hp: Variant = n.get("health")
+	return hp != null and float(hp) <= 0.0
+
+func _cycle_weapon(step: int) -> void:
+	if reloading > 0.0:
+		reloading = 0.0
+	var i: int = owned.find(weapon)
+	i = (i + step + owned.size()) % owned.size()
+	weapon = owned[i]
+	Game.notify(WeaponData.display_name(weapon), "info")
+	Audio.play_at("reload", global_position + Vector3(0, 1.2, 0), -10.0, 1.4)
+
+func give_weapon(w: int, rounds: int = 0) -> void:
+	if not owned.has(w):
+		owned.append(w)
+		owned.sort()
+		mag[w] = int(WeaponData.def(w)["mag"])
+	var t: String = String(WeaponData.def(w).get("ammo_type", ""))
+	if t != "" and rounds > 0:
+		reserve[t] = int(reserve.get(t, 0)) + rounds
+
+func _start_reload() -> void:
+	if weapon == WeaponData.FISTS or reloading > 0.0:
+		return
+	var d: Dictionary = WeaponData.def(weapon)
+	var t: String = String(d["ammo_type"])
+	if int(mag.get(weapon, 0)) >= int(d["mag"]) or int(reserve.get(t, 0)) <= 0:
+		return
+	reloading = float(d["reload"])
+	Audio.play_at("reload", global_position + Vector3(0, 1.2, 0), -4.0)
+
+func _finish_reload() -> void:
+	reloading = 0.0
+	var d: Dictionary = WeaponData.def(weapon)
+	var t: String = String(d["ammo_type"])
+	var need: int = int(d["mag"]) - int(mag.get(weapon, 0))
+	var take: int = mini(need, int(reserve.get(t, 0)))
+	mag[weapon] = int(mag.get(weapon, 0)) + take
+	reserve[t] = int(reserve.get(t, 0)) - take
+	Audio.play_at("reload", global_position + Vector3(0, 1.2, 0), -4.0, 1.2)
+
+## Current spread cone (radians) for the crosshair and for shots.
+func current_spread() -> float:
+	if weapon == WeaponData.FISTS:
+		return 0.0
+	var d: Dictionary = WeaponData.def(weapon)
+	var move: float = clampf(Vector3(velocity.x, 0, velocity.z).length() / SPRINT, 0.0, 1.0)
+	var s: float = float(d["spread"]) + bloom + float(d["move_spread"]) * move
+	if model and model.crouched:
+		s *= 0.7
+	if not is_on_floor():
+		s += 0.05
+	return s
 
 func _shoot() -> void:
-	if _shoot_cd > 0.0 or ammo <= 0:
+	if _shoot_cd > 0.0 or reloading > 0.0 or weapon == WeaponData.FISTS:
 		return
-	_shoot_cd = 0.22
-	ammo -= 1
+	var d: Dictionary = WeaponData.def(weapon)
+	if int(mag.get(weapon, 0)) <= 0:
+		_shoot_cd = 0.25
+		Audio.play_at("dry_fire", global_position + Vector3(0, 1.3, 0), -6.0)
+		_start_reload()
+		return
+	_shoot_cd = float(d["rate"])
+	mag[weapon] = int(mag[weapon]) - 1
 	var origin = cam.camera.global_position
-	var dir = -cam.camera.global_transform.basis.z
+	var aim_dir: Vector3 = -cam.camera.global_transform.basis.z
+	var muzzle: Vector3 = global_position + Vector3(0, 1.42, 0) + aim_dir * 0.75 + model.global_transform.basis.x * 0.18
 	var space = get_world_3d().direct_space_state
-	var q = PhysicsRayQueryParameters3D.create(origin, origin + dir * 220.0, 1 | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5))
-	q.exclude = [get_rid()]
-	var hit = space.intersect_ray(q)
-	var end = origin + dir * 220.0
-	if not hit.is_empty():
-		end = hit.position
-		var c: Object = hit.collider
-		var n: Node = c as Node
-		while n != null and not n.has_method("take_hit"):
-			n = n.get_parent()
-		if n:
-			n.take_hit(40.0, dir * 9.0, self)
-		elif c is RigidBody3D:
-			(c as RigidBody3D).apply_impulse(dir * 4.0, (hit.position as Vector3) - (c as RigidBody3D).global_position)
-	shot_fired.emit(global_position + Vector3(0, 1.4, 0), end)
-	Audio.play_at("gunshot", global_position)
+	var spread: float = current_spread()
+	var cb: Basis = cam.camera.global_transform.basis
+	var pellets: int = int(d["pellets"])
+	var any_hit: String = ""
+	for i in pellets:
+		var ang: float = randf() * TAU
+		var r: float = sqrt(randf()) * spread
+		var dir: Vector3 = (aim_dir + cb.x * cos(ang) * r + cb.y * sin(ang) * r).normalized()
+		var range_m: float = float(d["range"])
+		var q = PhysicsRayQueryParameters3D.create(origin, origin + dir * range_m, 1 | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6))
+		q.exclude = [get_rid()]
+		var hit = space.intersect_ray(q)
+		var end = origin + dir * range_m
+		if not hit.is_empty():
+			end = hit.position
+			var res: String = _bullet_hit(hit, dir, origin.distance_to(end), d)
+			if res == "kill" or (res == "head" and any_hit != "kill") or (res == "hit" and any_hit == ""):
+				any_hit = res
+		if CombatFX.inst and (i == 0 or randf() < 0.35):
+			CombatFX.inst.tracer(muzzle, end)
+		if i == 0:
+			shot_fired.emit(muzzle, end)
+	if CombatFX.inst:
+		CombatFX.inst.muzzle_flash(muzzle, aim_dir, weapon == WeaponData.SHOTGUN)
+	model.procedural.pulse("recoil")
+	bloom = minf(bloom + float(d["bloom"]), 0.09)
+	Audio.play_at(String(d["sound"]), global_position)
 	if cam:
-		cam.shake(0.25)
+		cam.add_trauma(float(d["trauma"]))
+		cam.add_recoil(float(d["recoil"]) * randf_range(0.8, 1.2))
+		cam.yaw += randf_range(-1.0, 1.0) * float(d["recoil"]) * 0.25
+	if any_hit != "":
+		if any_hit == "head":
+			Game.stat_add("headshots", 1.0)
+		hit_confirmed.emit(any_hit)
+		Audio.play_ui("hit_marker")
+		CombatFX.hit_stop(1 if any_hit != "hit" else 0)
 	if wanted:
 		wanted.crime("gunfire", global_position)
 	for npc: Node in get_tree().get_nodes_in_group("npc"):
-		if (npc as Node3D).global_position.distance_to(global_position) < 45.0 and npc.has_method("hear_danger"):
+		if (npc as Node3D).global_position.distance_to(global_position) < 55.0 and npc.has_method("hear_danger"):
 			npc.hear_danger(global_position)
+	if int(mag[weapon]) == 0:
+		_start_reload()
 
-func take_hit(amount: float, impulse: Vector3, _from: Node) -> void:
+## Resolve one projectile: damage with distance falloff and headshots, surface FX, physics push.
+func _bullet_hit(hit: Dictionary, dir: Vector3, dist: float, d: Dictionary) -> String:
+	var c: Object = hit.collider
+	var pos: Vector3 = hit.position
+	var nrm: Vector3 = hit.normal
+	var n: Node = c as Node
+	while n != null and not n.has_method("take_hit"):
+		n = n.get_parent()
+	var falloff: float = clampf(1.25 - dist / float(d["range"]), 0.35, 1.0)
+	var dmg: float = float(d["damage"]) * falloff
+	var fx: CombatFX = CombatFX.inst
+	if n != null:
+		var res: String = "hit"
+		var is_char: bool = n is CharacterBody3D
+		if is_char:
+			var rel_y: float = pos.y - (n as Node3D).global_position.y
+			if rel_y > 1.52:
+				dmg *= 2.6
+				res = "head"
+			elif rel_y < 0.85:
+				dmg *= 0.7
+			if fx:
+				fx.impact(pos, nrm, "flesh", false)
+			if n.get("model") != null:
+				var m: Node = n.get("model")
+				var pr: Variant = m.get("procedural")
+				if pr != null and pr is ProceduralPose:
+					var pp: ProceduralPose = pr as ProceduralPose
+					pp.flinch_dir = ((m as Node3D).global_transform.basis.inverse() * dir).normalized()
+					pp.pulse("flinch")
+		elif fx:
+			fx.impact(pos, nrm, "metal", false)
+			if n.has_method("glass_hit") and randf() < 0.5:
+				n.call("glass_hit", pos, dir)
+		if n is Knockable:
+			n.take_hit(dmg, dir * float(d["impulse"]), self)
+			return ""
+		var was_alive: bool = not _is_dead(n)
+		n.take_hit(dmg, dir * float(d["impulse"]), self)
+		if was_alive and _is_dead(n):
+			res = "kill"
+		return res
+	if c is RigidBody3D:
+		(c as RigidBody3D).apply_impulse(dir * float(d["impulse"]) * 0.6, pos - (c as RigidBody3D).global_position)
+		if fx:
+			fx.impact(pos, nrm, "metal" if (c as Node).is_in_group("metal") else "wood", false)
+		return ""
+	if fx:
+		var surf: String = "concrete"
+		if c is Node:
+			var sm: Variant = (c as Node).get_meta("surface", "")
+			match String(sm):
+				"terrain":
+					surf = "sand" if pos.y < 0.4 else "foliage"
+				"rail", "awning":
+					surf = "glass" if String(sm) == "rail" else "foliage"
+				"pier", "pier_side":
+					surf = "wood"
+		if world and pos.y < world.water_y + 0.05 and world.is_water(pos.x, pos.z):
+			surf = "water"
+		fx.impact(pos, nrm, surf, surf != "glass")
+	return ""
+
+# ---------------------------------------------------------------------------- cover
+## Auto cover: crouching with a wall or low obstacle right in front of you. Hunkers the pose and makes
+## enemy fire much less likely to land until you pop up to aim.
+func _update_cover(crouch: bool, aiming: bool, delta: float) -> void:
+	var was: bool = in_cover
+	in_cover = false
+	if crouch and is_on_floor():
+		var space = get_world_3d().direct_space_state
+		var fwd: Vector3 = -model.global_transform.basis.z
+		var from: Vector3 = global_position + Vector3(0, 0.7, 0)
+		var q = PhysicsRayQueryParameters3D.create(from, from + fwd * 0.95, 1 | (1 << 3) | (1 << 5))
+		q.exclude = [get_rid()]
+		in_cover = not space.intersect_ray(q).is_empty()
+	model.procedural.set_pose("cover", in_cover and not aiming)
+	if in_cover and not was:
+		Audio.footstep(global_position, "concrete")
+
+func cover_factor() -> float:
+	if not in_cover:
+		return 1.0
+	return 0.55 if Input.is_action_pressed("aim") else 0.15
+
+func take_hit(amount: float, impulse: Vector3, from: Node) -> void:
+	if from is Node3D and from != self:
+		damaged_from.emit((from as Node3D).global_position)
 	take_damage(amount, impulse)
 
 func take_damage(amount: float, impulse: Vector3) -> void:
 	if state == State.DEAD:
 		return
+	if model and model.procedural and impulse.length_squared() > 0.01:
+		model.procedural.flinch_dir = (model.global_transform.basis.inverse() * impulse.normalized()).normalized()
+		model.procedural.pulse("flinch")
 	var mult = 0.5 if String(Game.settings.difficulty) == "relaxed" else 1.0
 	health -= amount * mult
 	_hurt_t = 0.0
@@ -532,12 +764,14 @@ func _dead(delta: float) -> void:
 		state = State.NORMAL
 		var p = world.spawn_point("alton", Vector2(-506, 805))
 		global_position = Vector3(p.x + 18.0, 1.0, p.y)
+		reset_physics_interpolation()
 		if wanted:
 			wanted.clear()
 
 func _respawn_safe() -> void:
 	var p = world.spawn_point("ocean_drive", Vector2(465, -133))
 	global_position = Vector3(p.x, 1.0, p.y)
+	reset_physics_interpolation()
 	velocity = Vector3.ZERO
 
 # ---------------------------------------------------------------------------- interaction
@@ -641,11 +875,27 @@ func _surface_under() -> String:
 	return "terrain"
 
 func save_state() -> Dictionary:
-	return {"x": global_position.x, "y": global_position.y + 0.5, "z": global_position.z, "hp": health, "char": character_id, "ammo": ammo}
+	var mags: Dictionary = {}
+	for k: int in mag:
+		mags[str(k)] = mag[k]
+	return {"x": global_position.x, "y": global_position.y + 0.5, "z": global_position.z, "hp": health, "char": character_id,
+		"owned": owned.duplicate(), "mag": mags, "reserve": reserve.duplicate()}
 
 func load_state(d: Dictionary) -> void:
 	if d.is_empty():
 		return
 	global_position = Vector3(float(d.get("x", global_position.x)), float(d.get("y", 1.0)), float(d.get("z", global_position.z)))
+	reset_physics_interpolation()
 	health = float(d.get("hp", max_health))
-	ammo = int(d.get("ammo", ammo))
+	if d.has("owned"):
+		owned.clear()
+		for w in d["owned"]:
+			owned.append(int(w))
+		var mags: Dictionary = d.get("mag", {})
+		for k in mags:
+			mag[int(k)] = int(mags[k])
+		var res: Dictionary = d.get("reserve", {})
+		for k in res:
+			reserve[String(k)] = int(res[k])
+	elif d.has("ammo"):
+		ammo = int(d["ammo"])

@@ -37,6 +37,8 @@ func _boot() -> void:
 	Game.world = world
 	await get_tree().process_frame
 	world.build(data)
+	var fx: CombatFX = CombatFX.new()
+	add_child(fx)
 	await get_tree().process_frame
 	_step("Frida arrives", 0.9)
 	cam = CameraRig.new()
@@ -50,8 +52,18 @@ func _boot() -> void:
 	Game.player = player
 	var start = data.spawn_point("washington", Vector2(211, -12)) + Vector2(14, 6)
 	player.global_position = Vector3(start.x, 1.0, start.y)
+	player.reset_physics_interpolation()
 	if Game.has_meta("player_state"):
 		player.load_state(Game.get_meta("player_state"))
+	var stunts: Stunts = Stunts.new()
+	add_child(stunts)
+	stunts.setup(data, player)
+	var properties: Properties = Properties.new()
+	add_child(properties)
+	properties.setup(data, player)
+	var furniture: StreetFurniture = StreetFurniture.new()
+	add_child(furniture)
+	furniture.setup(data, player)
 	dialogue = Dialogue.new()
 	dialogue.name = "Dialogue"
 	add_child(dialogue)
@@ -79,6 +91,12 @@ func _boot() -> void:
 	missions.scatter_props(Vector2(player.global_position.x, player.global_position.z))
 	missions.place_flamingos()
 	hud.build(data, player, missions, wanted, world)
+	var events: StreetEvents = StreetEvents.new()
+	add_child(events)
+	events.setup(data, player, crowd, traffic, missions, hud)
+	var dailies: Dailies = Dailies.new()
+	hud.root.add_child(dailies)
+	dailies.setup()
 	_step("Ready", 1.0)
 	await get_tree().create_timer(0.4).timeout
 	hud.hide_loading()

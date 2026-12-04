@@ -8,6 +8,7 @@ signal achievement_unlocked(id: String)
 signal stat_changed(stat: String, value: float)
 signal subtitle(speaker: String, text: String, seconds: float)
 signal settings_changed
+signal rep_changed(rep: int, level: int)
 
 const SAVE_PATH := "user://caravaggio_save.json"
 const SETTINGS_PATH := "user://caravaggio_settings.json"
@@ -29,7 +30,7 @@ var hud: Node = null
 var settings = {
 	"fps_cap": 0, "vsync": false, "quality": "high", "police": "few", "volume": 0.8, "voice_volume": 0.85,
 	"show_fps": true, "mouse_sens": 0.0025, "invert_y": false, "ragdoll": true, "traffic": 14, "crowd": 36,
-	"fov": 70.0, "difficulty": "relaxed",
+	"fov": 70.0, "difficulty": "relaxed", "screen_shake": true, "hit_stop": true,
 }
 
 # ---------------------------------------------------------------------------- achievements
@@ -65,6 +66,15 @@ const ACHIEVEMENTS := {
 	"side_hustle": ["Side Hustle", "Complete 5 side quests."],
 	"collector": ["Flamingo Collector", "Find all 12 rooftop flamingos."],
 	"photographer": ["Tourist Trap", "Take a photo at 5 landmarks."],
+	"make_it_rain": ["Make It Rain", "Knock over a fire hydrant."],
+	"headhunter": ["Headhunter", "Land 10 headshots."],
+	"demolition": ["Demolition Derby", "Blow up 5 cars."],
+	"combo_king": ["Combo King", "Finish a four-hit punch combo."],
+	"stuntman": ["Stuntman", "Land 5 stunt jumps."],
+	"landlord": ["Landlord", "Buy a property on South Beach."],
+	"good_samaritan": ["Good Samaritan", "Help out at 5 street events."],
+	"vandal": ["Vandal", "Smash 25 pieces of street furniture."],
+	"daily_grind": ["Daily Grind", "Complete 3 daily challenges."],
 	"completionist": ["Living the Dream", "Unlock every other achievement."],
 }
 
@@ -145,6 +155,7 @@ func _setup_input() -> void:
 		"talk_3": [_key(KEY_3), _joy(JOY_BUTTON_DPAD_RIGHT)],
 		"slot_next": [_mouse(MOUSE_BUTTON_WHEEL_UP), _joy(JOY_BUTTON_DPAD_RIGHT)],
 		"slot_prev": [_mouse(MOUSE_BUTTON_WHEEL_DOWN), _joy(JOY_BUTTON_DPAD_LEFT)],
+		"reload": [_key(KEY_R), _joy(JOY_BUTTON_LEFT_SHOULDER)],
 		"skip": [_key(KEY_ENTER), _key(KEY_KP_ENTER)],
 		"debug_overlay": [_key(KEY_F3)],
 	}
@@ -270,6 +281,24 @@ func _check_stat_achievements(name: String, v: float) -> void:
 			if v >= 12.0: unlock("collector")
 		"photos":
 			if v >= 5.0: unlock("photographer")
+		"hydrants_burst":
+			if v >= 1.0: unlock("make_it_rain")
+		"headshots":
+			if v >= 10.0: unlock("headhunter")
+		"cars_destroyed":
+			if v >= 5.0: unlock("demolition")
+		"combo_finishers":
+			if v >= 1.0: unlock("combo_king")
+		"stunt_jumps":
+			if v >= 5.0: unlock("stuntman")
+		"properties":
+			if v >= 1.0: unlock("landlord")
+		"events_helped":
+			if v >= 5.0: unlock("good_samaritan")
+		"props_smashed":
+			if v >= 25.0: unlock("vandal")
+		"dailies_done":
+			if v >= 3.0: unlock("daily_grind")
 
 func unlock(id: String) -> void:
 	if unlocked.has(id) or not ACHIEVEMENTS.has(id):
@@ -377,6 +406,37 @@ func load_game() -> void:
 	hours = float(d.get("hours", hours))
 	day = int(d.get("day", day))
 	set_meta("player_state", d.get("player", {}))
+
+# ---------------------------------------------------------------------------- reputation
+## Street reputation: earned from story, street events, stunts, dailies and owning property.
+## Levels unlock perks (shop discounts, property purchases, better daily rewards).
+const REP_LEVELS := [0, 150, 450, 1000, 2000, 3600, 6000]
+const REP_TITLES := ["Tourist", "Regular", "Local", "Known Face", "Player", "Big Fish", "Legend of South Beach"]
+
+func rep() -> int:
+	return int(flags.get("rep", 0))
+
+func rep_level() -> int:
+	var r: int = rep()
+	var lv: int = 0
+	for i in REP_LEVELS.size():
+		if r >= int(REP_LEVELS[i]):
+			lv = i
+	return lv
+
+func rep_title() -> String:
+	return String(REP_TITLES[rep_level()])
+
+func add_rep(amount: int, reason: String = "") -> void:
+	var before: int = rep_level()
+	flags["rep"] = maxi(0, rep() + amount)
+	var after: int = rep_level()
+	if amount != 0 and reason != "":
+		notify("%+d REP  %s" % [amount, reason], "rep")
+	if after > before:
+		notify("Reputation up: %s" % rep_title(), "achievement")
+		Audio.play_ui("achievement")
+	rep_changed.emit(rep(), after)
 
 func flag(name: String) -> Variant:
 	return flags.get(name, null)

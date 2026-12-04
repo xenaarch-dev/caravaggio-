@@ -9,7 +9,11 @@ var yaw: float = 0.0
 var pitch: float = -0.18
 var distance: float = 4.2
 var _dist: float = 4.2
-var _shake: float = 0.0
+var trauma: float = 0.0              # 0..1, shake = trauma^2 (game-feel: trauma + noise, decays in real time)
+var _noise: FastNoiseLite
+var _noise_t: float = 0.0
+var _last_us: int = 0
+var recoil_pitch: float = 0.0        # weapon kick, recovers toward 0
 var _focus = Vector3.ZERO
 var first_person: bool = false
 var vehicle_mode: bool = false
@@ -23,6 +27,11 @@ func _ready() -> void:
 	camera.fov = float(Game.settings.fov)
 	camera.current = true
 	add_child(camera)
+	_noise = FastNoiseLite.new()
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise.frequency = 1.0
+	_noise.seed = 7
+	_last_us = Time.get_ticks_usec()
 	if not Game.qa_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -32,14 +41,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var m: InputEventMouseMotion = event as InputEventMouseMotion
 		var sens: float = float(Game.settings.mouse_sens)
-		yaw -= m.relative.x * sens
-		pitch -= m.relative.y * sens * (-1.0 if Game.settings.invert_y else 1.0)
+		# screen_relative is unscaled by the window stretch, so sensitivity stays the same at any resolution
+		yaw -= m.screen_relative.x * sens
+		pitch -= m.screen_relative.y * sens * (-1.0 if Game.settings.invert_y else 1.0)
 		pitch = clampf(pitch, -1.35, 0.85)
 	if event.is_action_pressed("camera_toggle"):
 		first_person = not first_person
 
+## Legacy entry point: treat the old shake amount as trauma.
 func shake(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	add_trauma(amount)
+
+## Tiers from the game-feel guide: small 0.15-0.25, medium 0.35-0.5, large 0.7+.
+func add_trauma(amount: float) -> void:
+	if not bool(Game.settings.get("screen_shake", true)):
+		return
+	trauma = clampf(trauma + amount, 0.0, 1.0)
+
+func add_recoil(kick: float) -> void:
+	recoil_pitch += kick
 
 func _process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
@@ -49,7 +69,7 @@ func _process(delta: float) -> void:
 	pitch = clampf(pitch - look.y * 1.8 * delta, -1.35, 0.85)
 	var tpos = target.get_global_transform_interpolated().origin if target.is_inside_tree() else target.global_position
 	var p: Player = target as Player
-	var aiming = p != null and Input.is_action_pressed("aim") and p.weapon == 1 and p.state == Player.State.NORMAL
+	var aiming = p != null and Input.is_action_pressed("aim") and p.weapon > 0 and p.state == Player.State.NORMAL
 	var height: float = 1.62
 	var want_dist: float = 4.2
 	var side: float = 0.0
@@ -96,11 +116,21 @@ func _process(delta: float) -> void:
 		d = maxf(0.4, _focus.distance_to(hit.position) - 0.3)
 	_dist = lerpf(_dist, d, 1.0 - exp(-(14.0 if d < _dist else 4.0) * delta))
 	var pos = _focus + back.normalized() * _dist
-	if _shake > 0.0:
-		pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.12
-		_shake = maxf(0.0, _shake - delta * 2.5)
+	# real-time delta so hit-stop (Engine.time_scale dips) does not freeze the shake
+	var now: int = Time.get_ticks_usec()
+	var real_dt: float = clampf(float(now - _last_us) / 1000000.0, 0.0, 0.1)
+	_last_us = now
+	recoil_pitch = move_toward(recoil_pitch, 0.0, real_dt * (0.6 + recoil_pitch * 6.0))
+	var view_rot: Basis = rot * Basis(Vector3.RIGHT, recoil_pitch)
+	if trauma > 0.0:
+		_noise_t += real_dt * 24.0
+		var sh: float = trauma * trauma
+		pos += (view_rot * Vector3(_noise.get_noise_2d(1.0, _noise_t), _noise.get_noise_2d(2.0, _noise_t), 0.0)) * sh * 0.35
+		view_rot = view_rot * Basis(Vector3.FORWARD, _noise.get_noise_2d(3.0, _noise_t) * sh * 0.06)
+		view_rot = view_rot * Basis(Vector3.RIGHT, _noise.get_noise_2d(4.0, _noise_t) * sh * 0.03)
+		trauma = maxf(0.0, trauma - real_dt * 1.4)
 	global_position = pos
-	camera.global_transform = Transform3D(rot, pos)
+	camera.global_transform = Transform3D(view_rot, pos)
 	_cam_fov = lerpf(_cam_fov, fov, 1.0 - exp(-6.0 * delta))
 	camera.fov = _cam_fov
 	if p and p.model and p.state == Player.State.NORMAL:

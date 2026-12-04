@@ -310,21 +310,40 @@ func _foliage(kind: int, a: Color, b: Color) -> ShaderMaterial:
 	m.set_shader_parameter("leaf_b", b)
 	return m
 
+## Instanced meshes, split into 160 m cells so frustum culling and visibility ranges work per area
+## (one map-wide MultiMesh would be culled by its centre, making far vegetation vanish).
+const MM_CELL := 160.0
+
 func _multimesh(mesh: Mesh, xforms: Array, mat: Material, shadows: bool, vis_end: float) -> MultiMeshInstance3D:
-	var mm: MultiMesh = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = xforms.size()
-	for i in xforms.size():
-		mm.set_instance_transform(i, xforms[i])
-	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if vis_end > 0.0:
-		mmi.visibility_range_end = vis_end
-	add_child(mmi)
-	return mmi
+	var cells: Dictionary = {}
+	for xf: Transform3D in xforms:
+		var key: Vector2i = Vector2i(floori(xf.origin.x / MM_CELL), floori(xf.origin.z / MM_CELL))
+		if not cells.has(key):
+			cells[key] = []
+		(cells[key] as Array).append(xf)
+	var last: MultiMeshInstance3D = null
+	for key: Vector2i in cells:
+		var list: Array = cells[key]
+		var centre: Vector3 = Vector3((float(key.x) + 0.5) * MM_CELL, 0.0, (float(key.y) + 0.5) * MM_CELL)
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			var xf: Transform3D = list[i]
+			mm.set_instance_transform(i, Transform3D(xf.basis, xf.origin - centre))
+		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if vis_end > 0.0:
+			mmi.visibility_range_end = vis_end + MM_CELL * 0.7
+			mmi.visibility_range_end_margin = 20.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(mmi)
+		mmi.position = centre
+		last = mmi
+	return last
 
 func _make_vegetation() -> void:
 	var trunk_mat = _foliage(2, Color(0.4, 0.33, 0.25), Color(0.5, 0.44, 0.35))
@@ -370,6 +389,45 @@ func _make_vegetation() -> void:
 	_multimesh(royal_crown, groups["royal"], royal_leaf, true, 800.0)
 	_multimesh(oak_trunk, groups["oak"], trunk_mat, true, 500.0)
 	_multimesh(oak_canopy, groups["oak"], oak_leaf, true, 500.0)
+	_make_shrubs()
+
+## South Florida ground cover: sea oats on the dunes, sea grape at the beach edge, bougainvillea
+## spilling over Mediterranean walls, red mangroves on the bay, saw palmettos in the parks.
+func _make_shrubs() -> void:
+	if data.shrubs.is_empty():
+		return
+	var oats_mat: ShaderMaterial = _foliage(3, Color(0.42, 0.5, 0.24), Color(0.62, 0.62, 0.36))
+	var grape_mat: ShaderMaterial = _foliage(1, Color(0.2, 0.36, 0.12), Color(0.45, 0.52, 0.2))
+	var bougain_mat: ShaderMaterial = _foliage(4, Color(0.14, 0.3, 0.1), Color(0.26, 0.42, 0.14))
+	bougain_mat.set_shader_parameter("flower", Color(0.86, 0.12, 0.52))
+	var mangrove_mat: ShaderMaterial = _foliage(1, Color(0.08, 0.2, 0.07), Color(0.18, 0.3, 0.1))
+	var root_mat: ShaderMaterial = _foliage(2, Color(0.3, 0.25, 0.2), Color(0.4, 0.33, 0.25))
+	var palmetto_mat: ShaderMaterial = _foliage(5, Color(0.2, 0.34, 0.16), Color(0.36, 0.46, 0.22))
+	var meshes: Array = [
+		Vegetation.blades(10, 1.05, 0.035, 3),
+		Vegetation.canopy(0.95, Vector3(0, 0.75, 0), 11),
+		Vegetation.canopy(0.8, Vector3(0, 0.95, 0), 5),
+		Vegetation.canopy(1.7, Vector3(0, 2.7, 0), 8),
+		Vegetation.fronds(11, 0.95, 0.62, 0.15, 0.7, Vector3(0, 0.3, 0), 21),
+	]
+	var mats: Array = [oats_mat, grape_mat, bougain_mat, mangrove_mat, palmetto_mat]
+	var xfs: Array = [[], [], [], [], []]
+	for sh: Array in data.shrubs:
+		var k: int = int(sh[2])
+		if k < 0 or k > 4:
+			continue
+		var x: float = float(sh[0])
+		var z: float = float(sh[1])
+		var sc: float = float(sh[3])
+		var y: float = data.terrain_height(x, z)
+		if k == 3:
+			y = maxf(y, data.water_y + 0.1)
+		var b: Basis = Basis(Vector3.UP, float(sh[4])).scaled(Vector3(sc, sc * (1.25 if k == 2 else 1.0), sc))
+		(xfs[k] as Array).append(Transform3D(b, Vector3(x, y, z)))
+	var ranges: Array = [140.0, 220.0, 200.0, 420.0, 200.0]
+	for k in 5:
+		_multimesh(meshes[k], xfs[k], mats[k], k != 0, ranges[k])
+	_multimesh(Vegetation.mangrove_roots(4), xfs[3], root_mat, true, 260.0)
 
 # ---------------------------------------------------------------------------- street lamps (pooled lights)
 func _make_lamps() -> void:

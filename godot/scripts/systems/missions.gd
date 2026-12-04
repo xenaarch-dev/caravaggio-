@@ -44,6 +44,7 @@ func spawn_prop(kind: String, pos: Vector3, yaw: float = 0.0, length: float = 7.
 	var p = Prop.make(kind, length)
 	props_root.add_child(p)
 	p.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
+	p.reset_physics_interpolation()
 	return p
 
 ## A building wall next to the street with a roof height in [hmin, hmax]; returns {pos, normal, edge_dir, b}.
